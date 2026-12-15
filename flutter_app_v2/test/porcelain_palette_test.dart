@@ -136,9 +136,11 @@ void main() {
     });
 
     test('a wash is the state colour at background strength', () {
+      // 7%: strong enough to spot a problem by sweeping a thumb down the list,
+      // weak enough that the row still reads as paper rather than a highlight.
       final p = LabPalette.porcelainLight;
       final wash = p.wash(p.sage);
-      expect(wash.a, closeTo(0.055, 0.001));
+      expect(wash.a, closeTo(0.07, 0.001));
       expect(wash.r, closeTo(p.sage.r, 0.001));
       expect(wash.g, closeTo(p.sage.g, 0.001));
       expect(wash.b, closeTo(p.sage.b, 0.001));
