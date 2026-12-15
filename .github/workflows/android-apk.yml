@@ -7,6 +7,15 @@ on:
       - "flutter_app/**"
       - "flutter_app_v2/**"
       - ".github/workflows/android-apk.yml"
+  # A pull request builds exactly the same APKs and uploads them as artifacts,
+  # so a review can be tested on a phone before anything is merged. Nothing is
+  # published from here: both release steps below are gated to main, and the v2
+  # one also to a manual run.
+  pull_request:
+    paths:
+      - "flutter_app/**"
+      - "flutter_app_v2/**"
+      - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
 permissions:
