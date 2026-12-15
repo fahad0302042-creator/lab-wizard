@@ -50,6 +50,11 @@ class _ItemSheetRoute extends PageRoute<void> {
   @override
   bool get opaque => false;
 
+  /// The shelf underneath keeps its state and its scroll position while the
+  /// sheet is open, which is what makes closing feel like stepping back.
+  @override
+  bool get maintainState => true;
+
   @override
   Color? get barrierColor => const Color(0x52000000);
 
