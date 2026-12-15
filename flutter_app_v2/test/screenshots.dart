@@ -77,13 +77,38 @@ Future<void> _setUpView(WidgetTester tester) async {
   addTearDown(tester.view.reset);
 }
 
-/// The app's theme, with Kalam standing in for the system sans so the body
-/// copy is legible in a golden.
+/// The app's theme, with Kalam standing in for the system sans so the copy is
+/// legible in a golden.
+///
+/// Button labels are the exception: the app leaves them on the device's own
+/// font on purpose, and a test has no device font — they would render as a row
+/// of boxes. They are swapped onto Kalam here, and nowhere else.
+ThemeData _themeForShots(ThemeData base) {
+  ButtonStyle? relabel(ButtonStyle? style) => style?.copyWith(
+    textStyle: const WidgetStatePropertyAll<TextStyle?>(
+      TextStyle(fontFamily: 'Kalam', fontSize: 13, fontWeight: FontWeight.w600),
+    ),
+  );
+  return base.copyWith(
+    textTheme: base.textTheme.apply(fontFamily: 'Kalam'),
+    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: 'Kalam'),
+    filledButtonTheme: FilledButtonThemeData(
+      style: relabel(base.filledButtonTheme.style),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: relabel(base.textButtonTheme.style),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: relabel(base.outlinedButtonTheme.style),
+    ),
+  );
+}
+
 Widget _app({required bool dark, required Widget child}) {
   final base = dark ? LabTheme.dark() : LabTheme.light();
   return MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: base.copyWith(textTheme: base.textTheme.apply(fontFamily: 'Kalam')),
+    theme: _themeForShots(base),
     // Buttons and other widgets that inherit rather than read the theme would
     // otherwise fall back to the test font, which draws every glyph as a box.
     builder: (context, route) => DefaultTextStyle.merge(
