@@ -84,6 +84,12 @@ Widget _app({required bool dark, required Widget child}) {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: base.copyWith(textTheme: base.textTheme.apply(fontFamily: 'Kalam')),
+    // Buttons and other widgets that inherit rather than read the theme would
+    // otherwise fall back to the test font, which draws every glyph as a box.
+    builder: (context, route) => DefaultTextStyle.merge(
+      style: const TextStyle(fontFamily: 'Kalam'),
+      child: route ?? const SizedBox.shrink(),
+    ),
     home: child,
   );
 }
