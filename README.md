@@ -36,6 +36,8 @@ Future APKs use the same GitHub development signing key, so they can be installe
 
 The workflow runs after Flutter changes are pushed to `main`. It can also be started from **Actions → Build Android APK → Run workflow**, which works from a phone browser.
 
+Pull requests that touch either Flutter app build the same APKs and attach them as run artifacts, so a change can be installed and tested on a phone before it is merged. Nothing is published from a pull request: releases stay tied to `main` and to a manual run.
+
 ## Data compatibility
 
 The APK is compiled with the same public Supabase project configuration as the web app. Supabase Row Level Security restricts each signed-in user to their own rows. The public anonymous API key is not a service-role secret and is already shipped to both clients.
