@@ -233,12 +233,16 @@ class _ShelfRowState extends State<ShelfRow> {
                     if (caption.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 3),
-                        child: Text(
-                          caption,
-                          style: context.label.copyWith(
-                            color: color,
-                            fontWeight: FontWeight.w800,
-                            fontSize: LabType.micro,
+                        // The flag writes itself in rather than blinking on:
+                        // it is the one word in the row that means look here.
+                        child: WriteIn(
+                          child: Text(
+                            caption,
+                            style: context.label.copyWith(
+                              color: color,
+                              fontWeight: FontWeight.w800,
+                              fontSize: LabType.micro,
+                            ),
                           ),
                         ),
                       ),

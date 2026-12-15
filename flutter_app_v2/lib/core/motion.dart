@@ -25,6 +25,14 @@ abstract final class LabMotion {
   /// which way the app moved.
   static const pageShift = 18.0;
 
+  /// Crossing into "order" or "empty": the liquid lerps between accents rather
+  /// than swapping them, so a change of state reads as something that happened
+  /// *to* the jar.
+  static const colourShift = Duration(milliseconds: 300);
+
+  /// A word writing itself in, left to right.
+  static const write = Duration(milliseconds: 260);
+
   /// The liquid surface settle. Long enough to read as liquid, short enough
   /// that logging five things in a row doesn't feel slow.
   static const wave = Duration(milliseconds: 460);
@@ -176,6 +184,49 @@ class _LabTabArrivalState extends State<LabTabArrival>
       child: widget.child,
     );
   }
+}
+
+/// Reveals its child left to right, like a pen finishing a word.
+///
+/// Only the paint is clipped, never the layout: a caption that changed width
+/// while it appeared would nudge everything beside it. Under reduced motion
+/// the child is returned untouched.
+class WriteIn extends StatelessWidget {
+  const WriteIn({required this.child, this.duration = LabMotion.write, super.key});
+
+  final Widget child;
+
+  /// Shorter for a single word, longer for a phrase.
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    if (LabMotion.reduced(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: duration,
+      curve: LabMotion.enterCurve,
+      builder: (context, progress, child) => ClipRect(
+        clipper: _WriteClipper(progress),
+        child: child,
+      ),
+      child: child,
+    );
+  }
+}
+
+class _WriteClipper extends CustomClipper<Rect> {
+  const _WriteClipper(this.progress);
+
+  final double progress;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width * progress, size.height);
+
+  @override
+  bool shouldReclip(_WriteClipper oldClipper) =>
+      oldClipper.progress != progress;
 }
 
 /// Counts a number up or down instead of snapping.

@@ -107,16 +107,23 @@ class _GlassJarState extends State<GlassJar> with TickerProviderStateMixin {
                     ? Duration.zero
                     : LabMotion.wave,
                 curve: Curves.easeOutCubic,
-                builder: (context, fill, _) => CustomPaint(
-                  size: Size(widget.width, widget.height),
-                  painter: _JarPainter(
-                    fill: fill,
-                    notch: widget.metrics.notch,
-                    liquid: color,
-                    ink: lab.ink,
-                    card: lab.card,
-                    wavePhase: t * math.pi * 2.2,
-                    waveAmplitude: amplitude * 0.055,
+                builder: (context, fill, _) => TweenAnimationBuilder<Color?>(
+                  tween: ColorTween(end: color),
+                  duration: LabMotion.reduced(context)
+                      ? Duration.zero
+                      : LabMotion.colourShift,
+                  curve: Curves.easeOut,
+                  builder: (context, liquid, _) => CustomPaint(
+                    size: Size(widget.width, widget.height),
+                    painter: _JarPainter(
+                      fill: fill,
+                      notch: widget.metrics.notch,
+                      liquid: liquid ?? color,
+                      ink: lab.ink,
+                      card: lab.card,
+                      wavePhase: t * math.pi * 2.2,
+                      waveAmplitude: amplitude * 0.055,
+                    ),
                   ),
                 ),
               ),
