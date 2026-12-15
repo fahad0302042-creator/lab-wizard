@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-motion="full" data-scheme="store">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lab Wizard · Direction D — Liquid Store Room</title>
+<style>
+  /* ============================================================
+     FONTS — the same OFL faces already bundled in flutter_app_v2
+     ============================================================ */
+  @font-face{font-family:'Caveat';src:url('fonts/Caveat-Variable.ttf') format('truetype');font-weight:400 700;font-display:swap}
+  @font-face{font-family:'Kalam';src:url('fonts/Kalam-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
+  @font-face{font-family:'Kalam';src:url('fonts/Kalam-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
+
+  /* ============================================================
+     TOKENS — page chrome, and the app's palette (Direction C/D)
+     ============================================================ */
+  /* ============================================================
+     PALETTES — four families, each with a light and a dark face.
+     One pair of semantic accents in every scheme:
+       sage = healthy stock · clay = order · berry = empty.
+     Washes derive from the accents so a scheme can't drift.
+     ============================================================ */
+  :root{
+    /* 1 · STORE — warm bone paper, sage ink (the current app) */
+    --bone:#F0EEE7; --card:#FBFAF6; --ink:#2C2B26; --soft:#7C7769; --hair:#DCD8CB;
+    --sage:#5C7A5E; --clay:#A5632F; --berry:#9C3F4A;
+    --chrome-bg:#14140f; --chrome-line:#33332a;
+
+    --sage-w:color-mix(in srgb,var(--sage) 11%,transparent);
+    --clay-w:color-mix(in srgb,var(--clay) 11%,transparent);
+    --berry-w:color-mix(in srgb,var(--berry) 12%,transparent);
+
+    --shadow:0 1px 0 rgba(255,255,255,.7) inset, 0 6px 18px rgba(44,43,38,.05);
+    --speed:1;
+    --t-quick:calc(220ms * var(--speed));
+    --t-std:calc(320ms * var(--speed));
+    --t-wave:calc(460ms * var(--speed));
+    --t-sheet:calc(420ms * var(--speed));
+    --ease-settle:cubic-bezier(.22,1.16,.32,1);
+    --ease-sheet:cubic-bezier(.24,1.08,.36,1);
+    --ease-quick:cubic-bezier(.3,.7,.35,1);
+    --chrome-ink:#e9e7de; --chrome-soft:#a6a59c;
+  }
+
+  /* 2 · PORCELAIN — cool clinical mint, clean and bright */
+  html[data-scheme="porcelain"]{
+    --bone:#E8EFED; --card:#FAFCFB; --ink:#16211F; --soft:#5A6C65; --hair:#D2DDDB;
+    --sage:#2A7460; --clay:#8E5B22; --berry:#AE3F4E;
+    --chrome-bg:#0b1211; --chrome-line:#26302e;
+  }
+  html[data-scheme="porcelain"][data-theme="dark"]{
+    --bone:#0E1615; --card:#162020; --ink:#E5EFEC; --soft:#829691; --hair:#253230;
+    --sage:#5FB89D; --clay:#D6A25F; --berry:#DE7C88;
+  }
+
+  /* 3 · WATER — cool blue-grey, a modern bench instrument */
+  html[data-scheme="water"]{
+    --bone:#EBF0F5; --card:#FBFCFE; --ink:#1A232F; --soft:#667484; --hair:#D7DFE8;
+    --sage:#2C7189; --clay:#986829; --berry:#A63E58;
+    --chrome-bg:#0a1018; --chrome-line:#22303f;
+  }
+  html[data-scheme="water"][data-theme="dark"]{
+    --bone:#0D141C; --card:#151E29; --ink:#E4ECF5; --soft:#8394A6; --hair:#243040;
+    --sage:#58A8C0; --clay:#D2A25E; --berry:#DC7F93;
+  }
+
+  /* 4 · GRAPHITE — neutral charcoal with a mint accent (night lab) */
+  html[data-scheme="graphite"]{
+    --bone:#E8E9E5; --card:#F8F9F5; --ink:#1D2020; --soft:#6B716E; --hair:#D4D6D0;
+    --sage:#4A7D68; --clay:#996534; --berry:#A64250;
+    --chrome-bg:#101213; --chrome-line:#2b3030;
+  }
+  html[data-scheme="graphite"][data-theme="dark"]{
+    --bone:#121414; --card:#1B1E1E; --ink:#E9EDEA; --soft:#8D9592; --hair:#2A2F2E;
+    --sage:#74B79C; --clay:#D9A267; --berry:#D97E8A;
+  }
+
+  /* 1 · STORE, dark face */
+  html[data-scheme="store"][data-theme="dark"]{
+    --bone:#171613; --card:#201F1B; --ink:#EDE9DF; --soft:#9A9486; --hair:#33312B;
+    --sage:#8BA98C; --clay:#D08F5B; --berry:#D07A85;
+  }
+
+  html[data-theme="dark"]{
+    --shadow:0 1px 0 rgba(255,255,255,.03) inset, 0 8px 20px rgba(0,0,0,.28);
+  }
+  html[data-motion="reduce"]{ --speed:.001 }
+
+  *,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(900px 520px at 18% -8%,rgba(255,255,255,.055) 0%,transparent 62%),var(--chrome-bg);
+    color:var(--chrome-ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:22px 16px 70px; min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- page header + toolbar ---------- */
+  header.top{max-width:1010px;margin:0 auto 16px}
+  .eyebrow{font-size:10.5px;letter-spacing:.16em;font-weight:700;color:#7e7867;margin-bottom:8px}
+  h1{font-size:21px;letter-spacing:-.02em;margin:0 0 7px;font-weight:650}
+  h1 em{font-style:normal;color:#c7c0ac;font-weight:400}
+  header.top p{margin:0;font-size:13.5px;line-height:1.6;color:var(--chrome-soft);max-width:76ch}
+  header.top p b{color:#ddd7c8;font-weight:600}
+
+  .toolbar{
+    max-width:1010px;margin:15px auto 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+  }
+  .tool{
+    appearance:none;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;
+    background:color-mix(in srgb,var(--chrome-bg) 84%,#ffffff 7%);color:#b6b0a1;border:1px solid var(--chrome-line);
+    border-radius:999px;padding:8px 14px;display:inline-flex;gap:7px;align-items:center;
+    transition:background .15s,color .15s,border-color .15s,transform .12s;
+  }
+  .tool .k{font-size:10px;padding:1px 6px;border-radius:999px;background:#2c2c23;color:#8e8877;font-weight:700}
+  .tool[aria-pressed="true"]{background:color-mix(in srgb,var(--chrome-bg) 62%,#ffffff 16%);color:#fff;border-color:#6f6a58}
+  .tool[aria-pressed="true"] .k{background:#3d3d30;color:#d8d2c1}
+  .tool:active{transform:scale(.96)}
+  .palettes{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .palette{
+    appearance:none;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;
+    background:color-mix(in srgb,var(--chrome-bg) 84%,#ffffff 7%);color:#b6b0a1;border:1px solid var(--chrome-line);
+    border-radius:999px;padding:7px 13px 7px 10px;display:inline-flex;gap:8px;align-items:center;
+    transition:background .15s,color .15s,border-color .15s,transform .12s;
+  }
+  .palette .dots{display:flex;gap:2px}
+  .palette .dots i{width:9px;height:9px;border-radius:50%;display:block;box-shadow:0 0 0 1px rgba(0,0,0,.35) inset}
+  .palette[aria-pressed="true"]{background:#f0efe6;color:#1a1a14;border-color:#f0efe6}
+  .palette[aria-pressed="true"] .dots i{box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+  .palette:active{transform:scale(.96)}
+  .tool-hint{font-size:12px;color:#7e7867;margin-left:auto;font-style:italic}
+
+  /* ---------- stage ---------- */
+  .stage{max-width:1010px;margin:20px auto 0;display:flex;gap:34px;align-items:flex-start;flex-wrap:wrap}
+  .phone-wrap{flex:0 0 auto;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:10px}
+  .caption{font-size:11.5px;color:#7e7867;letter-spacing:.02em;text-align:center;line-height:1.5;max-width:340px}
+
+  /* ============================================================
+     THE PHONE
+     ============================================================ */
+  .phone{
+    position:relative;width:372px;
+    height:min(764px,calc(100vh - 150px));min-height:600px;
+    border-radius:38px;overflow:hidden;background:var(--bone);color:var(--ink);
+    box-shadow:0 26px 60px rgba(0,0,0,.55),0 0 0 1px #000,0 0 0 10px #22221b;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    isolation:isolate;
+  }
+  /* paper grain — barely there, gives the bone surface tooth */
+  .phone::before{
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.5;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='.055'/></svg>");
+  }
+
+  .screens{position:absolute;left:0;right:0;top:0;bottom:78px;z-index:1}
+  .screen{
+    position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;
+    opacity:0;pointer-events:none;transform:translateX(var(--dir,9%)) scale(.992);
+    transition:opacity var(--t-std) var(--ease-quick), transform var(--t-std) var(--ease-settle);
+  }
+  .screen.active{opacity:1;pointer-events:auto;transform:none}
+  .scroll{
+    overflow-y:auto;overflow-x:hidden;min-height:0;flex:1;
+    overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+    padding:8px 20px 26px;
+  }
+  .scroll::-webkit-scrollbar{display:none}
+
+  /* ---------- shared type ---------- */
+  .display{font-family:'Caveat',cursive;font-size:33px;line-height:.92;letter-spacing:-.3px;font-weight:600;margin:2px 0 0}
+  .display.sm{font-size:27px;margin:0}
+  .subtitle{font-family:'Caveat',cursive;font-size:23px;font-weight:600;margin:0;line-height:1;letter-spacing:-.1px}
+  .aside{font-family:'Caveat',cursive;font-size:17.5px;line-height:1.15;color:var(--soft)}
+  .label{font-family:'Kalam',cursive;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;font-weight:700;color:var(--soft);line-height:1.1}
+  .fig{font-family:'Kalam',cursive;font-variant-numeric:tabular-nums;font-size:22px;font-weight:700;line-height:1;letter-spacing:-.2px}
+  .unit{font-family:'Kalam',cursive;font-size:12px;font-weight:400;color:var(--soft);letter-spacing:.2px}
+  .formula{font-family:'Kalam',cursive;font-size:12.5px;color:var(--soft);letter-spacing:.1px}
+  .flag{font-family:'Kalam',cursive;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700}
+  .unit{font-style:normal}
+  .item-name{font-size:16.5px;font-weight:650;letter-spacing:-.25px;line-height:1.15;color:var(--ink)}
+
+  .card{background:var(--card);border:1px solid var(--hair);border-radius:16px;box-shadow:var(--shadow)}
+
+  /* ============================================================
+     JAR — the stock bar made of liquid
+     ============================================================ */
+  .jar{display:block;width:34px;height:44px;overflow:visible;--sig:var(--sage);flex:0 0 auto}
+  .jar .glass{fill:none;stroke:var(--hair);stroke-width:1.5}
+  .jar .neck{fill:none;stroke:var(--hair);stroke-width:1.5}
+  .jar .cap{fill:var(--soft);opacity:.38}
+  .jar .glint{stroke:rgba(255,255,255,.55);stroke-width:1.6;stroke-linecap:round;opacity:.5}
+  html[data-theme="dark"] .jar .glint{stroke:rgba(255,255,255,.14)}
+  .jar .notch{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 2;opacity:.34}
+  .jar .liquid{
+    transform:translateY(calc(12px + (1 - var(--fill,1)) * 26px));
+    transition:transform var(--t-wave) var(--ease-settle);
+  }
+  .jar .wave-path{fill:var(--sig);opacity:.9;animation:waveShift calc(3.4s * var(--speed)) linear infinite}
+  html[data-motion="reduce"] .jar .wave-path{animation:none}
+  .jar.hero{width:58px;height:75px}
+  @keyframes waveShift{from{transform:translateX(0)}to{transform:translateX(-40px)}}
+
+  /* ============================================================
+     HOME
+     ============================================================ */
+  .greet{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-top:14px}
+  .greet .display{margin-top:3px}
+  .avatar{
+    width:38px;height:38px;border-radius:50%;border:1px solid var(--hair);background:var(--card);
+    color:var(--soft);font-family:'Caveat',cursive;font-size:19px;cursor:pointer;
+    display:grid;place-items:center;flex:0 0 auto;transition:transform var(--t-quick) var(--ease-settle);
+  }
+  .avatar:active{transform:scale(.92)}
+  .sync{font-size:11.5px;color:var(--soft);margin:7px 0 0;display:flex;align-items:center;gap:6px}
+  .sync i{width:5px;height:5px;border-radius:50%;background:var(--sage);display:inline-block;flex:0 0 auto}
+
+  .health{margin-top:16px;padding:14px 15px 13px}
+  .health-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .health-bar{display:flex;height:11px;border-radius:99px;overflow:hidden;margin:11px 0 12px;background:var(--hair);gap:2px}
+  .health-bar i{display:block;height:100%;border-radius:99px;transition:width calc(700ms * var(--speed)) var(--ease-settle)}
+  .health-bar .s-sage{background:var(--sage)}
+  .health-bar .s-clay{background:var(--clay)}
+  .health-bar .s-berry{background:var(--berry)}
+  .health-legend{display:flex;gap:20px}
+  .health-legend div{display:flex;align-items:baseline;gap:6px}
+  .health-legend span{font-size:11px;color:var(--soft);letter-spacing:.02em}
+  .health-legend b{font-size:17px}
+
+  .quick{display:flex;gap:9px;margin-top:12px}
+  .quick-btn{
+    flex:1;appearance:none;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;
+    display:flex;align-items:center;justify-content:center;gap:7px;
+    padding:12px 8px;border-radius:13px;border:1px solid var(--hair);background:transparent;color:var(--ink);
+    transition:transform var(--t-quick) var(--ease-settle),background .15s;
+  }
+  .quick-btn:active{transform:scale(.965);background:var(--card)}
+  .quick-btn svg{width:17px;height:17px;stroke:var(--soft);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+  .block{margin-top:22px}
+  .block-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px}
+  .link{
+    appearance:none;border:0;background:none;font:inherit;font-size:11.5px;font-weight:600;color:var(--sage);
+    cursor:pointer;padding:2px 0;transition:opacity .15s;font-family:'Kalam',cursive;letter-spacing:.2px;
+  }
+  .link:active{opacity:.55}
+
+  .mini{display:flex;align-items:center;gap:12px;padding:11px 13px;margin-bottom:8px;cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit;
+    transition:transform var(--t-quick) var(--ease-settle),border-color .18s}
+  .mini:active{transform:scale(.985)}
+  .mini .grow{flex:1;min-width:0}
+  .mini .item-name{font-size:15px}
+  .mini .formula{margin-top:2px}
+  .mini .flag{font-family:'Kalam',cursive;font-size:10.5px;letter-spacing:1.1px;text-transform:uppercase;font-weight:700}
+  .flag-order{color:var(--clay)} .flag-empty{color:var(--berry)} .flag-fine{color:var(--sage)}
+
+  .month{display:flex;align-items:center;gap:14px;padding:13px 15px}
+  .month > div{display:flex;flex-direction:column;gap:4px}
+  .vrule{width:1px;align-self:stretch;background:var(--hair)}
+  .spark{display:flex;align-items:flex-end;gap:3px;height:30px;flex:1;justify-content:flex-end}
+  .spark i{width:6px;border-radius:2px;background:var(--sage);opacity:.55;height:var(--h,30%)}
+  .spark i:nth-child(7){opacity:.95}
+
+  .activity{list-style:none;margin:0;padding:0}
+  .activity li{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid var(--hair);align-items:flex-start}
+  .activity li:last-child{border-bottom:0}
+  .activity .dot{width:7px;height:7px;border-radius:50%;margin-top:6px;flex:0 0 auto;background:var(--sage)}
+  .activity .dot.order{background:var(--clay)} .activity .dot.empty{background:var(--berry)}
+  .activity .txt{flex:1;min-width:0}
+  .activity .txt b{display:block;font-size:13px;font-weight:550;line-height:1.35;color:var(--ink)}
+  .activity .txt b em{font-style:normal;font-family:'Kalam',cursive}
+  .activity time{font-size:10.5px;color:var(--soft);white-space:nowrap;padding-top:2px}
+
+  /* ============================================================
+     SHELF
+     ============================================================ */
+  .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px 20px 0}
+  .head .display{margin-top:2px}
+  .icon-btn{
+    width:36px;height:36px;border-radius:12px;border:1px solid var(--hair);background:var(--card);color:var(--ink);
+    display:grid;place-items:center;cursor:pointer;flex:0 0 auto;font:inherit;
+    transition:transform var(--t-quick) var(--ease-settle),background .15s;
+  }
+  .icon-btn:active{transform:scale(.9)}
+  .icon-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+  .searchwrap{margin:13px 20px 0;position:relative;display:flex;align-items:center}
+  .searchwrap svg{position:absolute;left:13px;width:16px;height:16px;stroke:var(--soft);fill:none;stroke-width:1.7;stroke-linecap:round}
+  .searchwrap input{
+    width:100%;font:inherit;font-size:13.5px;padding:12px 14px 12px 38px;border-radius:13px;
+    border:1px solid var(--hair);background:var(--card);color:var(--ink);outline:none;
+    transition:border-color .18s,box-shadow .18s,transform var(--t-quick) var(--ease-settle);
+  }
+  .searchwrap input::placeholder{color:var(--soft)}
+  .searchwrap input:focus{border-color:var(--sage);box-shadow:0 0 0 3px var(--sage-w)}
+
+  .chips{display:flex;gap:7px;padding:12px 20px 0;overflow-x:auto;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{
+    appearance:none;font:inherit;font-size:11.5px;font-weight:600;white-space:nowrap;cursor:pointer;
+    padding:7px 12px;border-radius:99px;border:1px solid var(--hair);background:transparent;color:var(--soft);
+    transition:background var(--t-quick) var(--ease-quick),color var(--t-quick),border-color var(--t-quick),transform var(--t-quick) var(--ease-settle);
+  }
+  .chip:active{transform:scale(.94)}
+  .chip.active{background:var(--ink);border-color:var(--ink);color:var(--bone)}
+
+  .rows{padding:14px 0 4px;display:flex;flex-direction:column;gap:8px}
+
+  .rowwrap{
+    position:relative;border-radius:14px;overflow:hidden;touch-action:pan-y;user-select:none;
+    outline:none;
+  }
+  .rowwrap:focus-visible{box-shadow:0 0 0 2px var(--sage)}
+  .hint{
+    position:absolute;inset:0;display:flex;align-items:center;gap:7px;padding:0 18px;
+    font-family:'Kalam',cursive;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;font-weight:700;
+    opacity:0;pointer-events:none;transition:opacity .1s;
+  }
+  .hint svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .hint-use{justify-content:flex-start;color:var(--clay);background:var(--clay-w)}
+  .hint-restock{justify-content:flex-end;color:var(--sage);background:var(--sage-w)}
+  .rowwrap.past .hint{font-size:11.5px}
+  .rowwrap.past .hint svg{transform:scale(1.12)}
+
+  .row{
+    position:relative;z-index:1;display:flex;align-items:center;gap:12px;padding:11px 13px;
+    background:var(--card);border:1px solid var(--hair);border-radius:14px;
+    box-shadow:var(--shadow);
+    transition:box-shadow .18s,border-color .18s;
+    will-change:transform;
+  }
+  .rowwrap:active .row{box-shadow:0 2px 10px rgba(44,43,38,.07)}
+  .row .grow{flex:1;min-width:0}
+  .row .item-name{font-size:16px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .meta{display:flex;gap:6px;align-items:baseline;margin-top:3px;min-width:0}
+  .row .meta .formula{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .meta .sep{color:var(--hair);font-size:10px}
+  .row .right{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:0 0 auto}
+  .row .right .fig{font-size:18px}
+  .row .right .flag{font-family:'Kalam',cursive;font-size:9.5px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700}
+  .rowwrap.past .row{border-color:var(--hair)}
+
+  .rows.no-anim .rowwrap{animation:none}
+  .footnote{text-align:center;padding:14px 0 6px;color:var(--soft)}
+
+  .rows .rowwrap{animation:rowIn calc(320ms * var(--speed)) var(--ease-settle) both;animation-delay:calc(var(--i,0) * 40ms * var(--speed))}
+  @keyframes rowIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  html[data-motion="reduce"] .rows .rowwrap{animation:none}
+
+  /* ============================================================
+     SCANNER
+     ============================================================ */
+  .viewfinder{
+    position:relative;margin:16px 20px 0;border-radius:22px;overflow:hidden;
+    aspect-ratio:1/.8;background:
+      radial-gradient(120% 90% at 50% 10%,var(--sage-w),transparent 60%),
+      var(--card);
+    border:1px solid var(--hair);
+  }
+  .viewfinder .grid{position:absolute;inset:0;opacity:.5;
+    background-image:linear-gradient(var(--hair) 1px,transparent 1px),linear-gradient(90deg,var(--hair) 1px,transparent 1px);
+    background-size:34px 34px;mask-image:radial-gradient(circle at 50% 50%,#000 30%,transparent 72%);}
+  .corner{position:absolute;width:34px;height:34px;border:2.5px solid var(--ink);opacity:.55;border-radius:4px}
+  .corner.tl{top:26px;left:26px;border-right:0;border-bottom:0;border-top-left-radius:12px}
+  .corner.tr{top:26px;right:26px;border-left:0;border-bottom:0;border-top-right-radius:12px}
+  .corner.bl{bottom:26px;left:26px;border-right:0;border-top:0;border-bottom-left-radius:12px}
+  .corner.br{bottom:26px;right:26px;border-left:0;border-top:0;border-bottom-right-radius:12px}
+  .scanline{
+    position:absolute;left:26px;right:26px;height:2px;border-radius:2px;
+    background:linear-gradient(90deg,transparent,var(--sage),transparent);
+    box-shadow:0 0 16px 3px var(--sage-w),0 0 2px var(--sage);
+    top:30%;animation:scan calc(2.9s * var(--speed)) cubic-bezier(.5,0,.5,1) infinite alternate;
+  }
+  html[data-motion="reduce"] .scanline{animation:none;top:50%}
+  @keyframes scan{from{top:30%}to{top:70%}}
+  .vf-label{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-family:'Caveat',cursive;font-size:16px;color:var(--soft)}
+  .vf-badge{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-family:'Kalam',cursive;font-size:9.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--soft);background:var(--bone);padding:3px 9px;border-radius:99px;border:1px solid var(--hair)}
+
+  .scan-actions{display:flex;gap:9px;margin:14px 20px 0}
+  .scan-actions .icon-btn{width:46px;height:46px;border-radius:14px}
+  .scan-actions .primary{flex:1}
+
+  .btn-primary{
+    appearance:none;cursor:pointer;font:inherit;font-size:13.5px;font-weight:650;letter-spacing:.1px;
+    padding:14px 18px;border-radius:14px;border:1px solid var(--ink);background:var(--ink);color:var(--bone);
+    transition:transform var(--t-quick) var(--ease-settle),opacity .15s;
+  }
+  .btn-primary:active{transform:scale(.975)}
+  .btn-ghost{
+    appearance:none;cursor:pointer;font:inherit;font-size:13px;font-weight:600;
+    padding:13px 16px;border-radius:14px;border:1px solid var(--hair);background:transparent;color:var(--ink);
+    transition:transform var(--t-quick) var(--ease-settle),background .15s;
+  }
+  .btn-ghost:active{transform:scale(.97);background:var(--card)}
+
+  .recent{display:flex;gap:7px;padding:12px 20px 0;overflow-x:auto;scrollbar-width:none}
+  .recent::-webkit-scrollbar{display:none}
+  .recent .chip{display:inline-flex;gap:6px;align-items:center}
+  .recent .chip i{width:6px;height:6px;border-radius:50%;background:var(--sage)}
+
+  .scan-result{margin:14px 20px 0;padding:13px 14px;display:flex;gap:12px;align-items:center;opacity:0;transform:translateY(12px);
+    transition:opacity var(--t-std) var(--ease-quick),transform var(--t-std) var(--ease-settle)}
+  .scan-result.show{opacity:1;transform:none}
+  .scan-result .grow{flex:1}
+
+  /* ============================================================
+     REPORTS
+     ============================================================ */
+  .months{display:flex;gap:6px;padding:14px 20px 0;overflow-x:auto;scrollbar-width:none}
+  .months::-webkit-scrollbar{display:none}
+
+  .totals{display:flex;align-items:flex-end;gap:18px;padding:16px 20px 0}
+  .totals .fig{font-size:30px}
+  .totals .aside{line-height:1}
+  .totals .spacer{flex:1}
+
+  .chart{margin:14px 20px 0;padding:16px 15px 10px}
+  .bar-row{display:flex;align-items:center;gap:10px;padding:7px 0}
+  .bname{width:96px;flex:0 0 auto;font-size:11.5px;font-weight:600;letter-spacing:-.1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .btrack{flex:1;height:9px;border-radius:99px;background:var(--hair);overflow:hidden;position:relative}
+  .bfill{display:block;height:100%;border-radius:99px;width:var(--w,0%);
+    background:linear-gradient(90deg,var(--sage),var(--sage));
+    transition:width calc(680ms * var(--speed)) var(--ease-settle)}
+  .bfill.warm{background:linear-gradient(90deg,var(--clay),color-mix(in srgb,var(--clay) 70%,var(--card)))}
+  .bval{width:44px;text-align:right;font-family:'Kalam',cursive;font-size:11px;color:var(--soft);font-variant-numeric:tabular-nums;flex:0 0 auto}
+
+  .report-foot{margin:12px 20px 0;display:flex;gap:9px}
+  .report-foot button{flex:1}
+
+  /* ============================================================
+     SETTINGS
+     ============================================================ */
+  .group{margin:16px 20px 0}
+  .group .label{display:block;margin-bottom:8px}
+  .setting{display:flex;align-items:center;gap:12px;padding:13px 14px;border-bottom:1px solid var(--hair)}
+  .setting:last-child{border-bottom:0}
+  .setting .grow{flex:1;min-width:0}
+  .setting b{display:block;font-size:13.5px;font-weight:600;letter-spacing:-.1px}
+  .setting span{display:block;font-size:11.5px;color:var(--soft);margin-top:2px;line-height:1.35}
+  .swatches{display:flex;gap:4px;flex:0 0 auto}
+  .swatches i{width:12px;height:12px;border-radius:50%;display:block;box-shadow:0 0 0 1px rgba(0,0,0,.10) inset}
+  .scheme-tick{width:16px;text-align:center;color:var(--sage);font-size:13px;font-weight:700;opacity:0;flex:0 0 auto}
+  .scheme-row[aria-pressed="true"] .scheme-tick{opacity:1}
+  .scheme-row{width:100%;border-left:0;border-right:0;border-top:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+  .scheme-row:last-child{border-bottom:0}
+  .scheme-row:active{background:var(--bone)}
+  .switch{
+    appearance:none;cursor:pointer;width:42px;height:25px;border-radius:99px;border:1px solid var(--hair);
+    background:var(--hair);position:relative;flex:0 0 auto;transition:background var(--t-quick) var(--ease-quick),border-color var(--t-quick);
+  }
+  .switch::after{
+    content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:var(--card);
+    box-shadow:0 1px 3px rgba(0,0,0,.25);
+    transition:transform var(--t-std) var(--ease-settle);
+  }
+  .switch[aria-checked="true"]{background:var(--sage);border-color:var(--sage)}
+  .switch[aria-checked="true"]::after{transform:translateX(17px)}
+
+  /* ============================================================
+     TAB BAR
+     ============================================================ */
+  .tabbar{
+    position:absolute;left:0;right:0;bottom:0;height:78px;z-index:5;
+    display:flex;align-items:flex-start;justify-content:space-around;padding:9px 8px 0;
+    background:color-mix(in srgb,var(--bone) 88%,transparent);
+    border-top:1px solid var(--hair);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  }
+  .tab{
+    position:relative;appearance:none;border:0;background:none;cursor:pointer;font:inherit;
+    display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 10px 0;flex:1;
+    color:var(--soft);transition:color var(--t-quick) var(--ease-quick);
+  }
+  .tab svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;
+    transition:transform var(--t-std) var(--ease-settle)}
+  .tab span{font-family:'Kalam',cursive;font-size:9px;letter-spacing:.7px;text-transform:uppercase;font-weight:700;opacity:.9}
+  .tab.active{color:var(--ink)}
+  .tab.active svg{transform:translateY(-2px) scale(1.08)}
+  .tab:active svg{transform:scale(.88)}
+  .tab-ind{
+    position:absolute;left:0;top:3px;height:3px;border-radius:99px;background:var(--ink);
+    transition:transform calc(420ms * var(--speed)) var(--ease-settle),width calc(420ms * var(--speed)) var(--ease-settle),opacity .2s;
+    opacity:.85;
+  }
+  .tab.center{flex:0 0 auto;margin-top:-22px}
+  .tab.center .scanbtn{
+    width:52px;height:52px;border-radius:50%;display:grid;place-items:center;
+    background:var(--ink);color:var(--bone);border:4px solid var(--bone);
+    box-shadow:0 6px 18px rgba(44,43,38,.22);
+    transition:transform var(--t-std) var(--ease-settle);
+  }
+  .tab.center.active .scanbtn{transform:scale(1.06)}
+  .tab.center:active .scanbtn{transform:scale(.92)}
+  .tab.center svg{width:22px;height:22px;transform:none!important}
+  .tab.center span{display:none}
+  .home-ind{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);width:112px;height:4px;border-radius:99px;background:var(--ink);opacity:.16;z-index:6}
+
+  /* ============================================================
+     SHEET + BACKDROP + TOAST
+     ============================================================ */
+  .backdrop{
+    position:absolute;inset:0;z-index:8;background:rgba(28,26,22,.30);opacity:0;pointer-events:none;
+    backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+    transition:opacity var(--t-std) var(--ease-quick);
+  }
+  .sheet-open .backdrop{opacity:1;pointer-events:auto}
+
+  .sheet{
+    position:absolute;left:0;right:0;bottom:0;height:88%;z-index:9;
+    background:var(--card);border-radius:26px 26px 0 0;border-top:1px solid var(--hair);
+    box-shadow:0 -14px 44px rgba(30,28,22,.20);
+    transform:translateY(102%);visibility:hidden;
+    display:flex;flex-direction:column;overflow:hidden;will-change:transform;
+  }
+  .sheet .grip{flex:0 0 auto;padding:9px 0 4px;display:grid;place-items:center;cursor:grab;touch-action:none}
+  .sheet .grip i{width:38px;height:4px;border-radius:99px;background:var(--hair);display:block}
+  .sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:0 22px 24px;flex:1;min-height:0;scrollbar-width:none;
+    opacity:0;transform:translateY(14px);
+    transition:opacity var(--t-std) var(--ease-quick),transform var(--t-std) var(--ease-settle);}
+  .sheet-body::-webkit-scrollbar{display:none}
+  .sheet.reveal .sheet-body{opacity:1;transform:none;transition-delay:calc(90ms * var(--speed))}
+
+  .sheet-head{display:flex;gap:14px;align-items:flex-start;padding-top:4px}
+  .sheet-head .grow{flex:1;min-width:0;padding-top:2px}
+  .sheet-head .display{margin:3px 0 2px;line-height:1}
+  .sheet-x{margin-left:auto}
+  .bigfig{display:flex;align-items:baseline;gap:5px;margin-top:18px}
+  .bigfig .fig{font-size:40px;letter-spacing:-1px}
+  .bigfig .unit{font-size:14px}
+  .bigfig .flag{margin-left:8px;font-family:'Kalam',cursive;font-size:10px;letter-spacing:1.3px;text-transform:uppercase;font-weight:700}
+  .level{position:relative;height:10px;border-radius:99px;background:var(--hair);margin-top:13px;overflow:visible}
+  .level .fill{display:block;height:100%;border-radius:99px;width:var(--w,0%);
+    background:linear-gradient(90deg,var(--sage),var(--sage));transition:width var(--t-wave) var(--ease-settle)}
+  .level .notch{position:absolute;top:-4px;bottom:-4px;width:2px;border-radius:2px;background:var(--ink);opacity:.4;left:var(--n,20%)}
+  .level .notch::after{content:"order";position:absolute;top:-15px;left:50%;transform:translateX(-50%);font-family:'Kalam',cursive;font-size:8px;letter-spacing:1px;text-transform:uppercase;color:var(--soft);white-space:nowrap}
+  .ticks{display:flex;gap:4px;margin-top:9px}
+  .ticks i{height:3px;flex:1;border-radius:2px;background:var(--hair)}
+  .ticks i.on{background:var(--sage);opacity:.8}
+
+  .segmented{display:flex;gap:4px;margin-top:20px;padding:4px;background:var(--bone);border-radius:13px;border:1px solid var(--hair)}
+  .seg{flex:1;appearance:none;border:0;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--soft);
+    padding:9px 6px;border-radius:9px;cursor:pointer;transition:background var(--t-quick) var(--ease-quick),color var(--t-quick),box-shadow var(--t-quick)}
+  .seg.active{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(44,43,38,.10)}
+  .seg:active{transform:scale(.97)}
+
+  .amount-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+  .step{
+    width:46px;height:46px;border-radius:14px;border:1px solid var(--hair);background:var(--card);color:var(--ink);
+    font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center;font-family:'Kalam',cursive;
+    transition:transform var(--t-quick) var(--ease-settle),background .15s;
+  }
+  .step:active{transform:scale(.9);background:var(--bone)}
+  .amount{display:flex;align-items:baseline;gap:4px}
+  .amount .num{font-family:'Kalam',cursive;font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+  .amount .unit{font-size:13px}
+  .amount-note{text-align:center;margin-top:2px}
+
+  .note{
+    width:100%;font:inherit;font-size:13.5px;padding:12px 14px;margin-top:15px;border-radius:13px;
+    border:1px solid var(--hair);background:var(--bone);color:var(--ink);outline:none;
+    transition:border-color .18s,box-shadow .18s;
+  }
+  .note:focus{border-color:var(--sage);box-shadow:0 0 0 3px var(--sage-w)}
+  .note::placeholder{color:var(--soft)}
+
+  .datechip{display:inline-flex;align-items:center;gap:6px;margin-top:11px;padding:5px 10px;border-radius:99px;
+    border:1px dashed var(--hair);font-family:'Caveat',cursive;font-size:15px;color:var(--soft);background:transparent}
+  .datechip svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.6}
+
+  .cta{width:100%;margin-top:16px;position:relative;overflow:hidden}
+  .cta .ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.35);transform:scale(0);pointer-events:none;animation:rip calc(560ms * var(--speed)) ease-out forwards}
+  html[data-motion="reduce"] .cta .ripple{animation:none}
+  @keyframes rip{to{transform:scale(1);opacity:0}}
+
+  .sheet-links{display:flex;gap:16px;margin-top:14px;justify-content:center}
+  .sheet-links button{appearance:none;border:0;background:none;font:inherit;font-family:'Kalam',cursive;font-size:11.5px;color:var(--soft);cursor:pointer;padding:4px 0;border-bottom:1px dashed var(--hair)}
+  .sheet-links button:active{opacity:.6}
+
+  .sheet-section{margin-top:24px}
+  .mini-log{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--hair);align-items:flex-start}
+  .mini-log .dot{width:6px;height:6px;border-radius:50%;margin-top:6px;background:var(--sage);flex:0 0 auto}
+  .mini-log .txt{flex:1;font-size:12px;line-height:1.4}
+  .mini-log time{font-size:10px;color:var(--soft);white-space:nowrap}
+
+  .toast{
+    position:absolute;left:14px;right:14px;bottom:88px;z-index:10;
+    display:flex;align-items:center;gap:10px;padding:12px 12px 12px 15px;border-radius:14px;
+    background:var(--ink);color:var(--bone);box-shadow:0 10px 26px rgba(20,18,14,.35);
+    transform:translateY(140%);transition:transform calc(360ms * var(--speed)) var(--ease-settle);
+    overflow:hidden;
+  }
+  .toast.show{transform:translateY(0)}
+  .toast .msg{flex:1;font-size:12.5px;line-height:1.3;font-weight:550}
+  .toast .msg em{font-style:normal;font-family:'Kalam',cursive}
+  .toast .undo{appearance:none;border:0;background:transparent;color:var(--sage);font:inherit;font-family:'Kalam',cursive;font-size:12px;font-weight:700;cursor:pointer;padding:6px 6px}
+  .toast .drain{position:absolute;left:0;bottom:0;height:2px;background:var(--sage);width:100%;transform-origin:left;opacity:.9}
+  .toast.show .drain{animation:drain calc(5s * var(--speed)) linear forwards}
+  html[data-motion="reduce"] .toast.show .drain{animation:none}
+  @keyframes drain{to{transform:scaleX(0)}}
+
+  /* ============================================================
+     NOTES COLUMN (outside the phone)
+     ============================================================ */
+  .notes{flex:1 1 300px;min-width:250px;max-width:360px;font-size:13px;line-height:1.62;color:var(--chrome-soft)}
+  .notes h3{font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;color:#7e7867;margin:22px 0 8px;font-weight:700}
+  .notes h3:first-child{margin-top:0}
+  .notes p{margin:0 0 10px}
+  .notes b{color:#ddd7c8;font-weight:600}
+  .notes ul{margin:0 0 10px;padding-left:16px}
+  .notes li{margin-bottom:5px}
+  .notes .key{color:var(--chrome-ink);font-weight:600}
+  .notes .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:#b3ac9a;background:#1d1d17;padding:1px 5px;border-radius:4px}
+
+  .tokens{display:flex;flex-direction:column;gap:7px;margin-bottom:6px}
+  .token{
+    display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;cursor:pointer;
+    background:color-mix(in srgb,var(--chrome-bg) 88%,#ffffff 5%);border:1px solid var(--chrome-line);border-radius:11px;padding:10px 12px;color:inherit;
+    transition:border-color .15s,background .15s,transform .12s;
+  }
+  .token:hover{border-color:color-mix(in srgb,var(--chrome-line) 60%,#ffffff 35%);background:color-mix(in srgb,var(--chrome-bg) 76%,#ffffff 9%)}
+  .token:active{transform:scale(.985)}
+  .token > span{flex:1;min-width:0}
+  .token b{display:block;font-size:12.5px;color:#ddd7c8;font-weight:600}
+  .token em{display:block;font-style:normal;font-size:10.5px;color:#7e7867;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:2px}
+  .demo-stage{width:66px;height:26px;flex:0 0 auto;display:grid;place-items:center;position:relative;overflow:hidden;border-radius:6px;background:color-mix(in srgb,var(--chrome-bg) 70%,#000 25%)}
+  .demo-dot{width:12px;height:12px;border-radius:50%;background:#8BA98C;display:block}
+  .demo-stack{display:flex;flex-direction:column;gap:2px;width:40px}
+  .demo-stack b{display:block;height:4px;border-radius:2px;background:#8BA98C;opacity:.4}
+  .demo-jar{width:14px;height:22px;border:1.2px solid #4a4a3b;border-radius:3px;position:relative;overflow:hidden}
+  .demo-jar i{position:absolute;left:0;right:0;bottom:0;height:60%;background:#8BA98C;border-radius:1px;transition:height 460ms cubic-bezier(.22,1.16,.32,1)}
+
+  @media (max-width:820px){
+    .notes{max-width:none;width:100%}
+    .tool-hint{margin-left:0;width:100%}
+  }
+  @media (max-width:430px){
+    body{padding:16px 10px 50px}
+    .phone{width:100%;border-radius:30px}
+    .toolbar{justify-content:center}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .jar .wave-path,.scanline{animation:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="eyebrow">LAB WIZARD · FLUTTER UI PROPOSAL</div>
+  <h1>Direction D — “Liquid Store Room” <em>· an evolution of the v2 Store Room</em></h1>
+  <p>The visual language already in <b>flutter_app_v2</b> is strong — bone paper, hairline rules, sage/clay/berry, and a jar whose liquid <i>is</i> the stock bar. This direction keeps all of it and adds the thing it's missing: <b>fluidity</b> — and now ships with <b>four palettes</b> (use the swatches above, or keys 1–4). Every state change should feel like liquid settling, never like a value being swapped. Play with the phone: drag a row, tap an item, change tabs, then inspect the motion tokens on the right.</p>
+</header>
+
+<div class="toolbar">
+  <div class="palettes" id="palettes" role="group" aria-label="Colour scheme">
+    <button class="palette" data-scheme="store" aria-pressed="true" title="Store — warm bone and sage">
+      <span class="dots"><i style="background:#F0EEE7"></i><i style="background:#5C7A5E"></i><i style="background:#9C3F4A"></i></span>
+      Store
+    </button>
+    <button class="palette" data-scheme="porcelain" aria-pressed="false" title="Porcelain — cool clinical mint">
+      <span class="dots"><i style="background:#E8EFED"></i><i style="background:#2A7460"></i><i style="background:#AE3F4E"></i></span>
+      Porcelain
+    </button>
+    <button class="palette" data-scheme="water" aria-pressed="false" title="Water — cool blue-grey">
+      <span class="dots"><i style="background:#EBF0F5"></i><i style="background:#2C7189"></i><i style="background:#A63E58"></i></span>
+      Water
+    </button>
+    <button class="palette" data-scheme="graphite" aria-pressed="false" title="Graphite — neutral charcoal and mint">
+      <span class="dots"><i style="background:#E8E9E5"></i><i style="background:#4A7D68"></i><i style="background:#A64250"></i></span>
+      Graphite
+    </button>
+  </div>
+  <button class="tool" id="btnDark" aria-pressed="false">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+    Dark <span class="k">D</span>
+  </button>
+  <button class="tool" id="btnReduce" aria-pressed="false">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12h18"/><path d="M7 8v8M17 8v8"/></svg>
+    Reduced motion <span class="k">R</span>
+  </button>
+  <button class="tool" id="btnSlow" aria-pressed="false">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2.5h6"/></svg>
+    Slow-mo ×4 <span class="k">S</span>
+  </button>
+  <span class="tool-hint">Try: drag a shelf row right/left → the sheet springs up from that row.</span>
+</div>
+
+<main class="stage">
+  <div class="phone-wrap">
+    <div class="phone" id="app">
+
+      <div class="screens" id="screens">
+
+        <!-- ═══════════════ HOME ═══════════════ -->
+        <section class="screen active" data-screen="home">
+          <div class="scroll">
+            <header class="greet">
+              <div>
+                <div class="aside" id="today">Monday, 15 December</div>
+                <h2 class="display">The store room</h2>
+              </div>
+              <button class="avatar" aria-label="Account">F</button>
+            </header>
+            <p class="sync"><i></i> No changes waiting to upload.</p>
+
+            <div class="health card">
+              <div class="health-head">
+                <span class="label">Shelf health</span>
+                <span class="aside" id="healthAside">34 jars counted</span>
+              </div>
+              <div class="health-bar" aria-hidden="true">
+                <i class="s-sage" data-w="91.2%"></i><i class="s-clay" data-w="5.9%"></i><i class="s-berry" data-w="2.9%"></i>
+              </div>
+              <div class="health-legend">
+                <div><b class="fig" data-count="31">0</b><span>fine</span></div>
+                <div><b class="fig" data-count="2">0</b><span>order</span></div>
+                <div><b class="fig" data-count="1">0</b><span>empty</span></div>
+              </div>
+            </div>
+
+            <div class="quick">
+              <button class="quick-btn" data-go="scan">
+                <svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M4 12h16"/></svg>
+                Scan a label
+              </button>
+              <button class="quick-btn" data-go="shelf">
+                <svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 4v16M5 10h14"/></svg>
+                Log a session
+              </button>
+            </div>
+
+            <section class="block">
+              <div class="block-head">
+                <h3 class="subtitle">Needs ordering</h3>
+                <button class="link" data-go="shelf">See all 2</button>
+              </div>
+              <div id="attentionList"></div>
+            </section>
+
+            <section class="block">
+              <div class="block-head"><h3 class="subtitle">This month</h3><span class="aside">December</span></div>
+              <div class="month card">
+                <div><b class="fig" data-count="18">0</b><span class="label">Logs</span></div>
+                <div class="vrule"></div>
+                <div><b class="fig">1.24 <i class="unit">L</i></b><span class="label">Poured</span></div>
+                <div class="spark" aria-hidden="true">
+                  <i style="--h:34%"></i><i style="--h:58%"></i><i style="--h:41%"></i><i style="--h:72%"></i><i style="--h:55%"></i><i style="--h:88%"></i><i style="--h:64%"></i>
+                </div>
+              </div>
+            </section>
+
+            <section class="block" style="margin-bottom:8px">
+              <div class="block-head"><h3 class="subtitle">Recent</h3></div>
+              <ol class="activity" id="activityList"></ol>
+            </section>
+          </div>
+        </section>
+
+        <!-- ═══════════════ SHELF ═══════════════ -->
+        <section class="screen" data-screen="shelf">
+          <div class="head">
+            <div>
+              <div class="label">Chemicals</div>
+              <h2 class="display sm">The shelf</h2>
+            </div>
+            <button class="icon-btn" aria-label="Add reagent">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+          <div class="searchwrap">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="search" type="search" placeholder="Search name, formula or note" aria-label="Search the shelf">
+          </div>
+          <div class="chips" id="chips">
+            <button class="chip active" data-filter="all">All 34</button>
+            <button class="chip" data-filter="low">Low 2</button>
+            <button class="chip" data-filter="empty">Empty 1</button>
+            <button class="chip" data-filter="cat:Acid">Acids</button>
+            <button class="chip" data-filter="cat:Salt">Salts</button>
+          </div>
+          <div class="scroll" style="padding-top:0" id="shelfScroll">
+            <div class="rows" id="shelfList"></div>
+            <div class="footnote aside">Swipe right to log use · left to restock</div>
+          </div>
+        </section>
+
+        <!-- ═══════════════ SCANNER ═══════════════ -->
+        <section class="screen" data-screen="scan">
+          <div class="head">
+            <div>
+              <div class="label">QR label</div>
+              <h2 class="display sm">Scan a label</h2>
+            </div>
+            <button class="icon-btn" aria-label="Flashlight">
+              <svg viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11l-1 8.5 8.5-11.5H12l1-8.5Z"/></svg>
+            </button>
+          </div>
+          <div class="viewfinder">
+            <div class="grid"></div>
+            <div class="vf-badge">CAMERA · REAR</div>
+            <div class="corner tl"></div><div class="corner tr"></div>
+            <div class="corner bl"></div><div class="corner br"></div>
+            <div class="scanline"></div>
+            <div class="vf-label">Line up the label inside the frame</div>
+          </div>
+          <div class="scan-actions">
+            <button class="icon-btn" aria-label="Flip camera">
+              <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>
+            </button>
+            <button class="btn-primary" id="simulate">Simulate a scan</button>
+          </div>
+          <div class="recent" aria-label="Recently scanned">
+            <button class="chip" data-scan="hcl"><i></i>Hydrochloric acid</button>
+            <button class="chip" data-scan="naoh"><i></i>Sodium hydroxide</button>
+            <button class="chip" data-scan="etoh"><i></i>Ethanol 96%</button>
+          </div>
+          <div class="scan-result card" id="scanResult">
+            <div id="scanJar"></div>
+            <div class="grow">
+              <div class="item-name" id="scanName">—</div>
+              <div class="formula" id="scanMeta">—</div>
+            </div>
+            <span class="flag flag-fine" id="scanFlag">fine</span>
+          </div>
+          <div class="footnote aside" style="margin-top:auto">The found item rises into place — same sheet, same jar.</div>
+        </section>
+
+        <!-- ═══════════════ REPORTS ═══════════════ -->
+        <section class="screen" data-screen="reports">
+          <div class="head">
+            <div>
+              <div class="label">Monthly report</div>
+              <h2 class="display sm">December</h2>
+            </div>
+            <button class="icon-btn" aria-label="Share report">
+              <svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+            </button>
+          </div>
+          <div class="months" id="months">
+            <button class="chip active" data-month="0">December</button>
+            <button class="chip" data-month="1">November</button>
+            <button class="chip" data-month="2">October</button>
+          </div>
+          <div class="totals">
+            <div>
+              <div class="fig"><span id="monthTotal">18</span> <span class="unit">logs</span></div>
+              <div class="aside" id="monthAside">2 items need ordering</div>
+            </div>
+            <div class="spacer"></div>
+            <div style="text-align:right">
+              <div class="fig" style="font-size:20px"><span id="monthVol">1.24</span> <span class="unit">L</span></div>
+              <div class="label" style="margin-top:4px">Poured</div>
+            </div>
+          </div>
+          <div class="chart card" id="chart"></div>
+          <div class="report-foot">
+            <button class="btn-ghost">Close month</button>
+            <button class="btn-primary">Share order list</button>
+          </div>
+          <div class="footnote aside" style="margin-top:12px">Bars fill like liquid, not like a progress dialog.</div>
+        </section>
+
+        <!-- ═══════════════ MORE ═══════════════ -->
+        <section class="screen" data-screen="more">
+          <div class="head">
+            <div>
+              <div class="label">Settings</div>
+              <h2 class="display sm">Preferences</h2>
+            </div>
+            <button class="avatar" aria-label="Account">F</button>
+          </div>
+          <div class="scroll">
+            <div class="group">
+              <span class="label">Motion</span>
+              <div class="card">
+                <div class="setting">
+                  <div class="grow"><b>Reduce motion</b><span>Honours Android's animation setting too.</span></div>
+                  <button class="switch" role="switch" aria-checked="false" data-pref="reduce"></button>
+                </div>
+                <div class="setting">
+                  <div class="grow"><b>Slow motion ×4</b><span>Debugging aid: inspect every spring.</span></div>
+                  <button class="switch" role="switch" aria-checked="false" data-pref="slow"></button>
+                </div>
+                <div class="setting">
+                  <div class="grow"><b>Dark store room</b><span>Warm low-light, not a flat invert.</span></div>
+                  <button class="switch" role="switch" aria-checked="false" data-pref="dark"></button>
+                </div>
+              </div>
+            </div>
+            <div class="group">
+              <span class="label">Palette</span>
+              <div class="card" id="paletteList">
+                <button class="setting scheme-row" data-scheme="store">
+                  <div class="grow"><b>Store</b><span>Warm bone paper · sage ink</span></div>
+                  <span class="swatches"><i style="background:#F0EEE7"></i><i style="background:#5C7A5E"></i><i style="background:#A5632F"></i><i style="background:#9C3F4A"></i></span>
+                  <span class="scheme-tick">✓</span>
+                </button>
+                <button class="setting scheme-row" data-scheme="porcelain">
+                  <div class="grow"><b>Porcelain</b><span>Cool clinical mint · bright</span></div>
+                  <span class="swatches"><i style="background:#E8EFED"></i><i style="background:#2A7460"></i><i style="background:#8E5B22"></i><i style="background:#AE3F4E"></i></span>
+                  <span class="scheme-tick">✓</span>
+                </button>
+                <button class="setting scheme-row" data-scheme="water">
+                  <div class="grow"><b>Water</b><span>Cool blue-grey · instrument</span></div>
+                  <span class="swatches"><i style="background:#EBF0F5"></i><i style="background:#2C7189"></i><i style="background:#986829"></i><i style="background:#A63E58"></i></span>
+                  <span class="scheme-tick">✓</span>
+                </button>
+                <button class="setting scheme-row" data-scheme="graphite">
+                  <div class="grow"><b>Graphite</b><span>Neutral charcoal · mint accent</span></div>
+                  <span class="swatches"><i style="background:#E8E9E5"></i><i style="background:#4A7D68"></i><i style="background:#996534"></i><i style="background:#A64250"></i></span>
+                  <span class="scheme-tick">✓</span>
+                </button>
+              </div>
+            </div>
+            <div class="group">
+              <span class="label">Haptics</span>
+              <div class="card">
+                <div class="setting">
+                  <div class="grow"><b>Gesture ticks</b><span>A light click when a swipe passes its threshold.</span></div>
+                  <button class="switch" role="switch" aria-checked="true"></button>
+                </div>
+                <div class="setting">
+                  <div class="grow"><b>Commit thumps</b><span>Medium impact when a log is written.</span></div>
+                  <button class="switch" role="switch" aria-checked="true"></button>
+                </div>
+              </div>
+            </div>
+            <div class="group">
+              <span class="label">About</span>
+              <div class="card" style="padding:14px 15px">
+                <p style="margin:0;font-size:12.5px;line-height:1.55;color:var(--soft)">
+                  Lab Wizard 2.0 · build 2026.12<br>
+                  Supabase synced · SQLite cache holding <b style="color:var(--ink)">34</b> items.
+                </p>
+              </div>
+            </div>
+            <div class="footnote aside" style="padding-bottom:20px">Made for the bench, not the boardroom.</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- tab bar -->
+      <nav class="tabbar" id="tabbar" aria-label="Primary">
+        <span class="tab-ind" id="tabInd"></span>
+        <button class="tab active" data-go="home" aria-label="Home">
+          <svg viewBox="0 0 24 24"><path d="M4 11.4 12 4l8 7.4"/><path d="M6 10v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9"/><path d="M10 20v-5h4v5"/></svg>
+          <span>Store</span>
+        </button>
+        <button class="tab" data-go="shelf" aria-label="Shelf">
+          <svg viewBox="0 0 24 24"><path d="M8 4h8v2H8zM7 6h10l1 13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1Z"/><path d="M8.5 13h7"/></svg>
+          <span>Shelf</span>
+        </button>
+        <button class="tab center" data-go="scan" aria-label="Scan">
+          <span class="scanbtn"><svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M4 12h16"/></svg></span>
+        </button>
+        <button class="tab" data-go="reports" aria-label="Reports">
+          <svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 20v-6M12 20V8M17 20v-9"/></svg>
+          <span>Reports</span>
+        </button>
+        <button class="tab" data-go="more" aria-label="More">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4l3 2"/></svg>
+          <span>More</span>
+        </button>
+      </nav>
+      <div class="home-ind"></div>
+
+      <!-- overlays -->
+      <div class="backdrop" id="backdrop"></div>
+
+      <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Item">
+        <div class="grip" id="sheetGrip"><i></i></div>
+        <div class="sheet-body" id="sheetBody"></div>
+      </div>
+
+      <div class="toast" id="toast" role="status" aria-live="polite">
+        <span class="msg" id="toastMsg"></span>
+        <button class="undo" id="undoBtn">Undo</button>
+        <i class="drain"></i>
+      </div>
+    </div>
+    <p class="caption">Interactive prototype · drag a row, tap an item, press <b>Simulate a scan</b>, switch tabs.</p>
+  </div>
+
+  <aside class="notes">
+    <h3>The idea in one line</h3>
+    <p>Nothing in this app should <em>swap</em>. Liquid settles, jars travel, and the sheet grows out of the row you touched — <b>continuity over decoration</b>.</p>
+
+    <h3>Five motion rules</h3>
+    <ul>
+      <li><span class="key">Continuity.</span> A tap on a row morphs that exact jar into the sheet header. The user never loses the object.</li>
+      <li><span class="key">Liquidity.</span> Stock only ever moves with a surface wave. Change a level and it sloshes, then settles in <span class="mono">460 ms</span>.</li>
+      <li><span class="key">Momentum.</span> A swipe pours: dragging right literally drains the jar under your thumb. Release before the threshold and it springs back — nothing is written.</li>
+      <li><span class="key">Stagger.</span> Rows arrive 40 ms apart, like jars being set down. Headers and figures arrive first.</li>
+      <li><span class="key">Restraint.</span> Springs only where a thing comes to rest. No looping decoration, no bounce on numbers, haptics confirm the commit.</li>
+    </ul>
+
+    <h3>Live motion tokens</h3>
+    <div class="tokens">
+      <button class="token" data-demo="settle">
+        <span><b>Settle spring</b><em>mass 1 · stiffness 180 · damping 18</em></span>
+        <span class="demo-stage"><i class="demo-dot"></i></span>
+      </button>
+      <button class="token" data-demo="wave">
+        <span><b>Liquid settle</b><em>460 ms · wave then rest</em></span>
+        <span class="demo-stage"><span class="demo-jar"><i></i></span></span>
+      </button>
+      <button class="token" data-demo="stagger">
+        <span><b>Shelf arrival</b><em>320 ms · 40 ms stagger</em></span>
+        <span class="demo-stage"><span class="demo-stack"><b></b><b></b><b></b></span></span>
+      </button>
+      <button class="token" data-demo="pour">
+        <span><b>Pour</b><em>drag → drain → undo</em></span>
+        <span class="demo-stage"><span class="demo-jar"><i></i></span></span>
+      </button>
+    </div>
+
+    <h3>How this lands in Flutter</h3>
+    <ul>
+      <li><span class="mono">lib/core/motion.dart</span> — keep <span class="mono">LabMotion</span> as the single source of timing; add a sheet spring and a <span class="mono">slowMotion</span> factor.</li>
+      <li><span class="mono">lib/core/widgets/glass_jar.dart</span> — already paints the wave; expose it as the <b>Hero</b> payload so the row jar and sheet jar are one widget.</li>
+      <li><span class="mono">lib/features/shelf/presentation/shelf_screen.dart</span> — replace <span class="mono">Dismissible</span> with a <span class="mono">GestureDetector</span> + <span class="mono">AnimationController</span> so the drag can drive the jar's fill (Dismissible can't expose progress mid-drag without rebuilding).</li>
+      <li><span class="mono">lib/features/shelf/presentation/item_sheet.dart</span> — <span class="mono">showModalBottomSheet</span> with <span class="mono">isScrollControlled</span> + a <span class="mono">SpringSimulation</span> drag-to-dismiss; content fades in 90 ms after the jar lands.</li>
+      <li><span class="mono">lib/app/home_tabs.dart</span> — a custom tab indicator on a single <span class="mono">AnimationController</span>; screens cross-fade 9% in the tab's direction.</li>
+      <li><span class="mono">animations</span> (already a dependency) + <span class="mono">flutter_animate</span> for stagger, <span class="mono">Hero</span> for the jar, <span class="mono">TweenAnimationBuilder</span> for figures.</li>
+    </ul>
+
+    <h3>Guardrails</h3>
+    <ul>
+      <li>Reduced motion collapses every duration to zero and skips the hero morph — the sheet simply appears.</li>
+      <li>A swipe is <b>a shortcut to the panel, never a commit</b> — matches the rule already written into <span class="mono">ShelfRow</span>.</li>
+      <li>Springs for arrivals, curves for exits. Exits are always faster (<span class="mono">220 ms</span>) than entries.</li>
+      <li>No animation longer than <span class="mono">460 ms</span> except the 5 s undo window.</li>
+    </ul>
+
+    <h3>Try this next</h3>
+    <p>Turn on <b>Slow-mo ×4</b>, then drag a jar halfway and let go. Then turn on <b>Reduced motion</b> and repeat — same information, no theatre.</p>
+  </aside>
+</main>
+
+<script>
+/* ============================================================
+   Data — shaped like the app's ItemView / JarMetrics
+   ============================================================ */
+const items = [
+  {id:'hcl',  name:'Hydrochloric acid', formula:'HCl',          cat:'Acid',    qty:450, cap:500,  unit:'mL', order:100},
+  {id:'naoh', name:'Sodium hydroxide',  formula:'NaOH',         cat:'Base',    qty:120, cap:500,  unit:'g',  order:150},
+  {id:'etoh', name:'Ethanol 96%',       formula:'C₂H₅OH',       cat:'Solvent', qty:800, cap:1000, unit:'mL', order:200},
+  {id:'cuso4',name:'Copper sulfate',    formula:'CuSO₄·5H₂O',   cat:'Salt',    qty:0,   cap:250,  unit:'g',  order:50},
+  {id:'nacl', name:'Sodium chloride',   formula:'NaCl',         cat:'Salt',    qty:950, cap:1000, unit:'g'},
+  {id:'beak', name:'Beaker, 250 mL',    formula:'Glassware',    cat:'Glassware', qty:3, cap:5,    unit:'pcs', order:2, piece:true},
+  {id:'h2so4',name:'Sulfuric acid',     formula:'H₂SO₄',        cat:'Acid',    qty:210, cap:500,  unit:'mL', order:100},
+];
+
+let activity = [
+  {id:'a1', item:'hcl',  kind:'use',     text:'Logged 50 mL',   name:'Hydrochloric acid', meta:'12 min ago'},
+  {id:'a2', item:'etoh', kind:'restock', text:'Restocked 500 mL', name:'Ethanol 96%',    meta:'1 h ago'},
+  {id:'a3', item:'beak', kind:'use',     text:'Logged breakage',name:'Beaker, 250 mL',   meta:'Yesterday'},
+];
+
+const monthly = [
+  {total:18, vol:'1.24', aside:'2 items need ordering', bars:[
+    ['Hydrochloric acid',86,'1.20 L'],['Ethanol 96%',64,'0.90 L'],['Sodium hydroxide',38,'0.45 L'],
+    ['Sodium chloride',18,'0.20 L'],['Copper sulfate',7,'75 mL']]},
+  {total:14, vol:'0.86', aside:'All above order level', bars:[
+    ['Ethanol 96%',72,'0.72 L'],['Hydrochloric acid',41,'0.40 L'],['Sulfuric acid',26,'0.28 L'],
+    ['Sodium chloride',12,'0.12 L'],['Sodium hydroxide',6,'60 mL']]},
+  {total:11, vol:'0.61', aside:'1 item went empty', bars:[
+    ['Hydrochloric acid',55,'0.55 L'],['Sodium hydroxide',22,'0.24 L'],['Ethanol 96%',15,'0.15 L'],
+    ['Copper sulfate',6,'40 mL'],['Sodium chloride',3,'20 mL']]},
+];
+
+/* ============================================================
+   Helpers
+   ============================================================ */
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const fillOf = it => it.cap > 0 ? clamp(it.qty / it.cap) : 0;
+/* Stock signal, same rule as JarMetrics: zero is empty, at-or-below order is clay. */
+const signalFor = it => it.qty <= 0 ? 'berry' : (it.order && it.qty <= it.order ? 'clay' : 'sage');
+const flagWord = it => it.qty <= 0 ? 'empty' : (it.order && it.qty <= it.order ? 'order' : (it.order ? 'fine' : 'fine'));
+const amountFor = (it, mode) => {
+  if (it.piece) return 1;
+  if (mode === 'restock') {
+    const gap = Math.round(it.cap - it.qty);
+    return gap > 0 ? gap : Math.max(1, Math.round(it.cap * 0.25));
+  }
+  return Math.max(5, Math.round(it.cap * 0.1));
+};
+const fmt = n => (Math.round(n * 10) / 10).toString();
+
+let uid = 0;
+function jarHTML(it, cls = '') {
+  const fill = fillOf(it);
+  const sig = signalFor(it);
+  const id = 'jc' + (++uid);
+  const notch = it.order ? clamp(it.order / (it.cap || 1)) : null;
+  const notchY = 12 + (1 - (notch ?? 0)) * 26;
+  return `<svg class="jar ${cls}" viewBox="0 0 34 44" aria-hidden="true" style="--sig:var(--${sig})">
+    <defs><clipPath id="${id}"><rect x="2" y="12" width="30" height="26" rx="5"/></clipPath></defs>
+    <g clip-path="url(#${id})">
+      <g class="liquid" style="--fill:${fill.toFixed(4)}">
+        <path class="wave-path" d="M-40 0 q10 -2.4 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 L120 72 L-40 72 Z"/>
+      </g>
+    </g>
+    <rect class="glass" x="2" y="12" width="30" height="26" rx="5"/>
+    <path class="neck" d="M11.5 12 V8 a2 2 0 0 1 2 -2 h7 a2 2 0 0 1 2 2 v4"/>
+    <rect class="cap" x="9.5" y="2.4" width="15" height="4.6" rx="1.6"/>
+    <path class="glint" d="M6.2 17 v12"/>
+    ${notch !== null ? `<line class="notch" x1="0.5" y1="${notchY.toFixed(2)}" x2="33.5" y2="${notchY.toFixed(2)}"/>` : ''}
+  </svg>`;
+}
+
+function setFillIn(container, fill) {
+  const liquid = $('.liquid', container);
+  if (liquid) liquid.style.setProperty('--fill', clamp(fill).toFixed(4));
+}
+
+function countUp(el, to, dur = 800) {
+  const from = Number(el.textContent) || 0;
+  const t0 = performance.now();
+  const d = Math.max(1, dur * speedFactor());
+  function tick(t) {
+    const p = clamp((t - t0) / d);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(from + (to - from) * eased);
+    if (p < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ============================================================
+   Preferences
+   ============================================================ */
+const prefs = {dark:false, reduce:false, slow:false, scheme:'store'};
+const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+if (mq.matches) prefs.reduce = true;
+
+const speedFactor = () => prefs.reduce ? 0.001 : (prefs.slow ? 4 : 1);
+
+function applyPrefs() {
+  const html = document.documentElement;
+  html.dataset.scheme = prefs.scheme;
+  html.dataset.theme = prefs.dark ? 'dark' : 'light';
+  html.dataset.motion = prefs.reduce ? 'reduce' : 'full';
+  html.style.setProperty('--speed', speedFactor());
+  $('#btnDark').setAttribute('aria-pressed', prefs.dark);
+  $('#btnReduce').setAttribute('aria-pressed', prefs.reduce);
+  $('#btnSlow').setAttribute('aria-pressed', prefs.slow);
+  $$('.switch[data-pref]').forEach(sw => sw.setAttribute('aria-checked', String(!!prefs[sw.dataset.pref])));
+  $$('[data-scheme]').forEach(el => {
+    if (el.classList.contains('palette') || el.classList.contains('scheme-row')) {
+      el.setAttribute('aria-pressed', String(el.dataset.scheme === prefs.scheme));
+    }
+  });
+  $$('.switch:not([data-pref])').forEach(sw => {
+    if (!sw.dataset.init) { sw.dataset.init = '1'; sw.setAttribute('aria-checked', 'true'); }
+  });
+}
+
+function togglePref(key) {
+  prefs[key] = !prefs[key];
+  applyPrefs();
+}
+$$('[data-scheme]').forEach(btn => {
+  if (!(btn.classList.contains('palette') || btn.classList.contains('scheme-row'))) return;
+  btn.onclick = () => { prefs.scheme = btn.dataset.scheme; applyPrefs(); };
+});
+$('#btnDark').onclick   = () => togglePref('dark');
+$('#btnReduce').onclick = () => togglePref('reduce');
+$('#btnSlow').onclick   = () => togglePref('slow');
+
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'd') togglePref('dark');
+  if (k === 'r') togglePref('reduce');
+  if (k === 's') togglePref('slow');
+  if (['1','2','3','4'].includes(k)) { prefs.scheme = ['store','porcelain','water','graphite'][Number(k) - 1]; applyPrefs(); }
+  if (e.key === 'Escape') closeSheet();
+});
+
+/* ============================================================
+   Home render
+   ============================================================ */
+function renderHome() {
+  const counts = {fine: 0, order: 0, empty: 0};
+  items.forEach(it => { counts[signalFor(it)]++; });
+  const total = items.length || 1;
+  const segs = $$('.health-bar i');
+  segs[0].style.width = (counts.sage / total * 100).toFixed(1) + '%';
+  segs[1].style.width = (counts.clay / total * 100).toFixed(1) + '%';
+  segs[2].style.width = (counts.berry / total * 100).toFixed(1) + '%';
+  $('#healthAside').textContent = `${total} jars counted`;
+
+  $$('.health-legend b').forEach((b, i) => {
+    const target = [counts.sage, counts.clay, counts.berry][i];
+    b.dataset.count = target;
+    countUp(b, target, 700 + i * 90);
+  });
+
+  const attention = items.filter(it => signalFor(it) !== 'sage');
+  $('#attentionList').innerHTML = attention.map((it, i) => `
+    <button class="mini card" data-open="${it.id}" style="animation:rowIn calc(320ms * var(--speed)) var(--ease-settle) both;animation-delay:calc(${i} * 40ms * var(--speed))">
+      ${jarHTML(it)}
+      <span class="grow">
+        <span class="item-name" style="display:block">${it.name}</span>
+        <span class="formula" style="display:block">${it.formula}${it.order ? ` · order at ${it.order} ${it.unit}` : ''}</span>
+      </span>
+      <span class="flag flag-${signalFor(it) === 'berry' ? 'empty' : signalFor(it) === 'clay' ? 'order' : 'fine'}">${signalFor(it) === 'berry' ? 'empty' : signalFor(it) === 'clay' ? 'order' : 'fine'}</span>
+    </button>`).join('');
+
+  $$('#attentionList [data-open]').forEach(b => b.onclick = () => openSheet(b.dataset.open, {}));
+
+  $('#activityList').innerHTML = activity.slice(0, 4).map((a, i) => `
+    <li style="animation:rowIn calc(320ms * var(--speed)) var(--ease-settle) both;animation-delay:calc(${i} * 40ms * var(--speed))">
+      <span class="dot ${a.kind === 'restock' ? '' : ''}"></span>
+      <span class="txt"><b>${a.text} <em>${a.name}</em></b></span>
+      <time>${a.meta}</time>
+    </li>`).join('');
+
+  // date
+  const now = new Date();
+  $('#today').textContent = now.toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'});
+}
+
+/* ============================================================
+   Shelf render
+   ============================================================ */
+let filter = 'all';
+let query = '';
+
+function visibleItems() {
+  return items.filter(it => {
+    if (filter === 'low' && signalFor(it) !== 'clay') return false;
+    if (filter === 'empty' && signalFor(it) !== 'berry') return false;
+    if (filter.startsWith('cat:') && it.cat !== filter.slice(4)) return false;
+    if (query && !(it.name + ' ' + it.formula + ' ' + it.cat).toLowerCase().includes(query.toLowerCase())) return false;
+    return true;
+  });
+}
+
+function renderShelf(animate = false) {
+  const list = $('#shelfList');
+  list.classList.toggle('no-anim', !animate);
+  const vis = visibleItems();
+  list.innerHTML = vis.map((it, i) => {
+    const sig = signalFor(it);
+    const mode = it.piece ? 'use' : 'use';
+    const amt = amountFor(it, mode);
+    const word = it.qty <= 0 ? 'empty' : (it.order && it.qty <= it.order) ? 'order' : 'fine';
+    return `
+    <div class="rowwrap" data-id="${it.id}" style="--i:${i}" tabindex="0" role="button"
+         aria-label="${it.name}, ${fmt(it.qty)} ${it.unit}${it.order ? `, order at ${it.order}` : ''}">
+      <div class="hint hint-use">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        Log use · ${amt} ${it.unit}
+      </div>
+      <div class="hint hint-restock">
+        Restock · +${amountFor(it, 'restock')} ${it.unit}
+        <svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+      </div>
+      <div class="row">
+        ${jarHTML(it)}
+        <span class="grow">
+          <span class="item-name">${it.name}</span>
+          <span class="meta">
+            <span class="formula">${it.formula}</span>
+            <span class="sep">·</span>
+            <span class="formula">${it.cat}</span>
+          </span>
+        </span>
+        <span class="right">
+          <span class="fig" data-qty="${it.id}">${fmt(it.qty)}<span class="unit"> ${it.unit}</span></span>
+          <span class="flag flag-${word === 'empty' ? 'empty' : word === 'order' ? 'order' : 'fine'}">${word}</span>
+        </span>
+      </div>
+    </div>`;
+  }).join('');
+
+  if (!vis.length) {
+    list.innerHTML = `<div style="padding:40px 20px;text-align:center">
+      <p class="aside" style="font-size:20px;margin:0 0 4px">Nothing matches.</p>
+      <p class="formula" style="margin:0">Try another name or formula.</p>
+    </div>`;
+  }
+
+  $$('.rowwrap').forEach(bindRow);
+}
+
+/* refresh one row in place (no entrance replay) */
+function updateRow(it) {
+  const wrap = $(`.rowwrap[data-id="${it.id}"]`);
+  if (!wrap) { renderShelf(false); return; }
+  setFillIn(wrap, fillOf(it));
+  const fig = $('[data-qty]', wrap);
+  if (fig) fig.innerHTML = `${fmt(it.qty)}<span class="unit"> ${it.unit}</span>`;
+  const flag = $('.flag', wrap);
+  const word = it.qty <= 0 ? 'empty' : (it.order && it.qty <= it.order) ? 'order' : 'fine';
+  if (flag) { flag.textContent = word; flag.className = `flag flag-${word}`; }
+  wrap.setAttribute('aria-label', `${it.name}, ${fmt(it.qty)} ${it.unit}`);
+}
+
+function setChip(el) {
+  $$('#chips .chip').forEach(c => c.classList.toggle('active', c === el));
+}
+
+$('#chips').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip || !chip.dataset.filter) return;
+  filter = chip.dataset.filter;
+  setChip(chip);
+  renderShelf(true);
+});
+
+$('#search').addEventListener('input', e => {
+  query = e.target.value.trim();
+  renderShelf(true);
+});
+
+/* ============================================================
+   Swipe — drag pours, release opens the sheet (never commits)
+   ============================================================ */
+function bindRow(wrap) {
+  wrap.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    const item = items.find(i => i.id === wrap.dataset.id);
+    if (!item) return;
+    drag = {
+      wrap, item,
+      row: wrap.querySelector('.row'),
+      jarEl: wrap.querySelector('.jar'),
+      useHint: wrap.querySelector('.hint-use'),
+      restockHint: wrap.querySelector('.hint-restock'),
+      startX: e.clientX, startY: e.clientY, dx: 0,
+      decided: false, horizontal: false,
+      baseFill: fillOf(item),
+    };
+    drag.row.style.transition = 'none';
+  });
+
+  wrap.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet(wrap.dataset.id, {}); }
+  });
+}
+
+/* One drag at a time, handled globally — rows are rebuilt on every filter
+   change, so per-row window listeners would pile up. */
+let drag = null;
+
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const ddx = e.clientX - drag.startX;
+  const ddy = e.clientY - drag.startY;
+
+  if (!drag.decided) {
+    if (Math.abs(ddx) < 7 && Math.abs(ddy) < 7) return;
+    drag.decided = true;
+    drag.horizontal = Math.abs(ddx) > Math.abs(ddy) * 1.15;
+    if (!drag.horizontal) { drag.row.style.transition = ''; drag = null; return; }
+    drag.wrap.style.touchAction = 'none';
+  }
+
+  drag.dx = ddx;
+  const lim = 128;
+  let x = ddx;
+  if (Math.abs(x) > lim) x = Math.sign(x) * (lim + (Math.abs(x) - lim) * 0.32);
+  drag.row.style.transform = `translateX(${x}px)`;
+
+  const past = Math.abs(ddx) > 92;
+  drag.wrap.classList.toggle('past', past);
+  const p = clamp(Math.abs(ddx) / 92);
+  drag.useHint.style.opacity = ddx > 0 ? p : 0;
+  drag.restockHint.style.opacity = ddx < 0 ? p : 0;
+
+  // the pour: liquid follows the thumb, preview only
+  const preview = ddx > 0 ? drag.baseFill - ddx / 300 : drag.baseFill + (-ddx / 300);
+  setFillIn(drag.jarEl, preview);
+
+  if (past && !drag.wrap.dataset.ticked) {
+    drag.wrap.dataset.ticked = '1';
+    drag.row.animate?.(
+      [{ transform: `${drag.row.style.transform} scale(1)` },
+       { transform: `${drag.row.style.transform} scale(1.012)` },
+       { transform: `${drag.row.style.transform} scale(1)` }],
+      { duration: 140 * speedFactor(), easing: 'ease-out' });
+  }
+  if (!past) delete drag.wrap.dataset.ticked;
+});
+
+function endDrag() {
+  if (!drag) return;
+  const wrap = drag.wrap;
+  const past = Math.abs(drag.dx) > 92;
+  const dir = drag.dx > 0 ? 'use' : 'restock';
+  const wasTap = Math.abs(drag.dx) < 8;
+  const id = wrap.dataset.id;
+  const baseFill = drag.baseFill;
+
+  drag.row.style.transition = 'transform calc(360ms * var(--speed)) var(--ease-settle)';
+  drag.row.style.transform = 'translateX(0)';
+  setFillIn(drag.jarEl, baseFill);
+  wrap.classList.remove('past');
+  delete wrap.dataset.ticked;
+  drag.useHint.style.opacity = 0;
+  drag.restockHint.style.opacity = 0;
+  wrap.style.removeProperty('touch-action');
+  drag = null;
+
+  if (past) openSheet(id, { mode: dir });
+  else if (wasTap) openSheet(id, {});
+}
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
+
+/* ============================================================
+   Screens + tab bar
+   ============================================================ */
+let current = 'home';
+const order = ['home', 'shelf', 'scan', 'reports', 'more'];
+
+function moveIndicator() {
+  const btn = $(`.tab[data-go="${current}"]`);
+  const ind = $('#tabInd');
+  if (!btn || !ind) return;
+  if (current === 'scan') { ind.style.opacity = '0'; return; }
+  const bar = $('#tabbar').getBoundingClientRect();
+  const r = btn.getBoundingClientRect();
+  ind.style.opacity = '.85';
+  ind.style.width = Math.min(22, r.width * 0.36) + 'px';
+  ind.style.transform = `translateX(${r.left - bar.left + r.width / 2 - Math.min(22, r.width * 0.36) / 2}px)`;
+}
+
+function setScreen(name) {
+  if (name === current) return;
+  const from = order.indexOf(current);
+  const to = order.indexOf(name);
+  const dir = to > from ? 1 : -1;
+
+  const old = $(`.screen[data-screen="${current}"]`);
+  const next = $(`.screen[data-screen="${name}"]`);
+  if (!next) return;
+
+  if (old) {
+    old.style.setProperty('--dir', dir > 0 ? '-7%' : '9%');
+    old.classList.remove('active');
+  }
+  next.style.setProperty('--dir', dir > 0 ? '9%' : '-7%');
+  next.classList.add('active');
+  // force a reflow so the entry transition runs from the offset
+  void next.offsetWidth;
+
+  current = name;
+  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.go === name));
+  moveIndicator();
+
+  if (name === 'home') renderHome();
+  if (name === 'shelf') { renderShelf(false); }
+  if (name === 'reports') renderChart(0);
+}
+
+$$('[data-go]').forEach(btn => btn.addEventListener('click', () => setScreen(btn.dataset.go)));
+window.addEventListener('resize', moveIndicator);
+
+/* ============================================================
+   Scanner
+   ============================================================ */
+function simulateScan(id = null) {
+  const pool = items.filter(i => i.qty > 0);
+  const item = id ? items.find(i => i.id === id) : pool[Math.floor(Math.random() * pool.length)];
+  const box = $('#scanResult');
+  $('#scanJar').innerHTML = jarHTML(item);
+  $('#scanName').textContent = item.name;
+  $('#scanMeta').textContent = `${item.formula} · ${fmt(item.qty)} ${item.unit} left`;
+  const word = item.qty <= 0 ? 'empty' : (item.order && item.qty <= item.order) ? 'order' : 'fine';
+  const flag = $('#scanFlag');
+  flag.textContent = word;
+  flag.className = `flag flag-${word}`;
+  box.classList.remove('show');
+  void box.offsetWidth;
+  box.classList.add('show');
+}
+$('#simulate').onclick = () => simulateScan();
+$$('[data-scan]').forEach(b => b.addEventListener('click', () => simulateScan(b.dataset.scan)));
+
+/* ============================================================
+   Reports
+   ============================================================ */
+let chartMonth = 0;
+function renderChart(m) {
+  chartMonth = m;
+  const data = monthly[m];
+  $('#monthTotal').textContent = data.total;
+  $('#monthAside').textContent = data.aside;
+  $('#monthVol').textContent = data.vol;
+  const chart = $('#chart');
+  const max = 88;
+  chart.innerHTML = data.bars.map(([name, pct, val], i) => `
+    <div class="bar-row">
+      <span class="bname">${name}</span>
+      <span class="btrack"><i class="bfill ${pct > 60 ? 'warm' : ''}" data-w="${Math.min(100, pct / max * 100).toFixed(1)}%" style="--w:0%"></i></span>
+      <span class="bval">${val}</span>
+    </div>`).join('');
+  requestAnimationFrame(() => {
+    $$('.bfill', chart).forEach((f, i) => {
+      setTimeout(() => { f.style.width = f.dataset.w; }, i * 60 * speedFactor());
+    });
+  });
+}
+$('#months').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  $$('#months .chip').forEach(c => c.classList.toggle('active', c === chip));
+  renderChart(Number(chip.dataset.month));
+});
+
+/* ============================================================
+   Sheet
+   ============================================================ */
+let sheetState = null;
+let sheetOpen = false;
+let lastSheetTrigger = null;
+
+function sheetMarkup(it, mode, amount) {
+  const sig = signalFor(it);
+  const word = it.qty <= 0 ? 'empty' : (it.order && it.qty <= it.order) ? 'order' : 'fine';
+  const ticks = it.cap > 0 ? Math.max(it.qty > 0 ? 1 : 0, Math.floor(fillOf(it) * 5)) : 0;
+  const logs = activity.filter(a => a.item === it.id).slice(0, 3);
+
+  return `
+    <div class="sheet-head">
+      ${jarHTML(it, 'hero')}
+      <div class="grow">
+        <div class="label">${it.cat} · ${it.unit}</div>
+        <h2 class="display sm">${it.name}</h2>
+        <div class="formula">${it.formula}</div>
+      </div>
+      <button class="icon-btn sheet-x" aria-label="Close" data-close>
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="bigfig">
+      <span class="fig" id="sheetQty">${fmt(it.qty)}</span>
+      <span class="unit">${it.unit}</span>
+      <span class="flag flag-${word}" id="sheetFlag">${word}</span>
+    </div>
+    <div class="aside" style="margin-top:3px">
+      of ${it.cap} ${it.unit}${it.order ? ` · order at ${it.order} ${it.unit}` : ' · no order level set'}
+    </div>
+
+    <div class="level">
+      <i class="fill" id="sheetLevel" style="--w:${(fillOf(it) * 100).toFixed(1)}%"></i>
+      ${it.order ? `<i class="notch" style="--n:${(clamp(it.order / it.cap) * 100).toFixed(1)}%"></i>` : ''}
+    </div>
+    <div class="ticks" id="sheetTicks">
+      ${[0,1,2,3,4].map(i => `<i class="${i < ticks ? 'on' : ''}"></i>`).join('')}
+    </div>
+
+    <div class="segmented" id="seg">
+      <button class="seg ${mode === 'use' ? 'active' : ''}" data-mode="use">${it.piece ? 'Log use' : 'Log use'}</button>
+      <button class="seg ${mode === 'restock' ? 'active' : ''}" data-mode="restock">Restock</button>
+    </div>
+
+    <div class="amount-row">
+      <button class="step" data-step="-1" aria-label="Less">−</button>
+      <div>
+        <div class="amount"><span class="num" id="amt">${amount}</span><span class="unit">${it.unit}</span></div>
+        <div class="amount-note"><span class="aside" style="font-size:15px" id="amtNote">${mode === 'restock' ? 'top up to full' : 'a tenth of the bottle'}</span></div>
+      </div>
+      <button class="step" data-step="1" aria-label="More">+</button>
+    </div>
+
+    <input class="note" placeholder="Note — optional" aria-label="Note">
+    <div class="datechip">
+      <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
+      Today · now
+    </div>
+
+    <button class="btn-primary cta" id="cta">${mode === 'restock' ? 'Restock' : 'Log'} ${amount} ${it.unit}${mode === 'restock' ? '' : ' use'}</button>
+
+    <div class="sheet-links">
+      <button>Set order level</button>
+      <button>QR label</button>
+      <button>Correct entry</button>
+    </div>
+
+    <div class="sheet-section">
+      <div class="label">Recent for this item</div>
+      ${logs.length ? logs.map(a => `
+        <div class="mini-log">
+          <span class="dot"></span>
+          <span class="txt">${a.text} <span class="formula">· ${a.name}</span></span>
+          <time>${a.meta}</time>
+        </div>`).join('') : `
+        <div class="mini-log"><span class="dot"></span><span class="txt" style="color:var(--soft)">Nothing logged yet.</span></div>`}
+    </div>
+  `;
+}
+
+function renderSheet() {
+  const {item, mode, amount} = sheetState;
+  $('#sheetBody').innerHTML = sheetMarkup(item, mode, amount);
+  wireSheet();
+}
+
+function wireSheet() {
+  const {item} = sheetState;
+  $('#sheetBody [data-close]').onclick = closeSheet;
+
+  $$('#seg .seg').forEach(b => b.onclick = () => {
+    if (sheetState.mode === b.dataset.mode) return;
+    sheetState.mode = b.dataset.mode;
+    sheetState.amount = amountFor(item, sheetState.mode);
+    renderSheet();
+  });
+
+  $$('#sheetBody .step').forEach(b => b.onclick = () => {
+    const step = item.piece ? 1 : Math.max(5, Math.round(item.cap * 0.02));
+    sheetState.amount = Math.max(0, sheetState.amount + Number(b.dataset.step) * step);
+    $('#amt').textContent = sheetState.amount;
+    const note = $('#amtNote');
+    note.textContent = sheetState.mode === 'use'
+      ? `${fmt(item.qty)} ${item.unit} available`
+      : (sheetState.amount + item.qty >= item.cap ? 'tops the jar up to full' : 'adds to the jar');
+    updateCtaLabel();
+  });
+
+  const cta = $('#cta');
+  if (cta) cta.onclick = commit;
+  updateCtaLabel();
+}
+
+function updateCtaLabel() {
+  const {item, mode, amount} = sheetState;
+  const cta = $('#cta');
+  if (!cta) return;
+  cta.textContent = mode === 'restock' ? `Restock ${amount} ${item.unit}` : `Log ${amount} ${item.unit} use`;
+}
+
+function openSheet(id, opts = {}) {
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  const mode = opts.mode || 'use';
+  sheetState = {item, mode, amount: opts.amount != null ? opts.amount : amountFor(item, mode)};
+
+  const srcJar = $(`.rowwrap[data-id="${id}"] .jar`) || $(`[data-open="${id}"] .jar`);
+  lastSheetTrigger = srcJar;
+
+  const sheet = $('#sheet');
+  const body = $('#sheetBody');
+  renderSheet();
+
+  // --- show + measure the target jar while off-screen ---
+  sheet.style.visibility = 'visible';
+  sheet.style.transition = 'none';
+  sheet.style.transform = 'translateY(102%)';
+  void sheet.offsetWidth;
+
+  // measure in the open pose
+  sheet.style.transform = 'translateY(0)';
+  const target = $('#sheetBody .jar.hero');
+  const targetRect = target ? target.getBoundingClientRect() : null;
+  sheet.style.transform = 'translateY(102%)';
+  void sheet.offsetWidth;
+
+  // --- animate in ---
+  sheet.style.transition = `transform var(--t-sheet) var(--ease-sheet)`;
+  sheet.style.transform = 'translateY(0)';
+  $('#app').classList.add('sheet-open');
+  requestAnimationFrame(() => sheet.classList.add('reveal'));
+  sheetOpen = true;
+  hideToast();
+
+  // --- morph the tapped jar into the header ---
+  if (srcJar && target && targetRect && !prefs.reduce) {
+    const sr = srcJar.getBoundingClientRect();
+    if (sr.width > 0) {
+      target.style.opacity = '0';
+      const clone = srcJar.cloneNode(true);
+      clone.style.cssText += `position:fixed;left:${sr.left}px;top:${sr.top}px;width:${sr.width}px;height:${sr.height}px;z-index:70;margin:0;pointer-events:none;transform-origin:top left;`;
+      document.body.appendChild(clone);
+      const scale = targetRect.width / sr.width;
+      requestAnimationFrame(() => {
+        clone.style.transition = `transform calc(400ms * var(--speed)) var(--ease-sheet)`;
+        clone.style.transform = `translate(${targetRect.left - sr.left}px, ${targetRect.top - sr.top}px) scale(${scale})`;
+      });
+      setTimeout(() => {
+        clone.remove();
+        target.style.transition = 'opacity 90ms linear';
+        target.style.opacity = '1';
+      }, 400 * speedFactor() + 40);
+    }
+  } else if (target) {
+    target.style.opacity = '1';
+  }
+
+  // close on backdrop
+  $('#backdrop').onclick = closeSheet;
+}
+
+function closeSheet() {
+  if (!sheetOpen) return;
+  sheetOpen = false;
+  const sheet = $('#sheet');
+  sheet.classList.remove('reveal');
+  sheet.style.transition = `transform calc(300ms * var(--speed)) cubic-bezier(.4,0,.5,1)`;
+  sheet.style.transform = 'translateY(102%)';
+  $('#app').classList.remove('sheet-open');
+  setTimeout(() => {
+    if (!sheetOpen) { sheet.style.visibility = 'hidden'; }
+  }, 300 * speedFactor() + 20);
+  sheetState = null;
+  if (lastSheetTrigger) { lastSheetTrigger.focus?.(); lastSheetTrigger = null; }
+}
+
+/* --- sheet drag-to-dismiss --- */
+(() => {
+  const sheet = $('#sheet');
+  const grip = $('#sheetGrip');
+  let startY = 0, dy = 0, dragging = false;
+
+  grip.addEventListener('pointerdown', e => {
+    dragging = true; startY = e.clientY; dy = 0;
+    sheet.style.transition = 'none';
+    grip.setPointerCapture(e.pointerId);
+  });
+  grip.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    dy = Math.max(0, e.clientY - startY);
+    sheet.style.transform = `translateY(${dy}px)`;
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    if (dy > 110) closeSheet();
+    else {
+      sheet.style.transition = `transform var(--t-sheet) var(--ease-sheet)`;
+      sheet.style.transform = 'translateY(0)';
+    }
+    dy = 0;
+  };
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+})();
+
+/* ============================================================
+   Commit + undo
+   ============================================================ */
+let undoState = null;
+
+function commit() {
+  if (!sheetState) return;
+  const {item, mode, amount} = sheetState;
+  const before = item.qty;
+  const beforeActivities = activity.slice();
+
+  const delta = mode === 'restock' ? amount : -Math.min(amount, item.qty);
+  item.qty = Math.max(0, Math.round((item.qty + delta) * 10) / 10);
+
+  activity.unshift({
+    id: 'a' + Date.now(),
+    item: item.id,
+    kind: mode,
+    text: mode === 'restock' ? `Restocked ${amount} ${item.unit}` : `Logged ${amount} ${item.unit}`,
+    name: item.name,
+    meta: 'Just now',
+  });
+
+  // liquid response in the sheet
+  const qtyEl = $('#sheetQty');
+  if (qtyEl) countUp(qtyEl, item.qty, 520);
+  const level = $('#sheetLevel');
+  if (level) level.style.setProperty('--w', (fillOf(item) * 100).toFixed(1) + '%');
+  const heroJar = $('#sheetBody .jar.hero');
+  if (heroJar) setFillIn(heroJar, fillOf(item));
+
+  const flag = $('#sheetFlag');
+  if (flag) {
+    const word = item.qty <= 0 ? 'empty' : (item.order && item.qty <= item.order) ? 'order' : 'fine';
+    flag.textContent = word;
+    flag.className = `flag flag-${word}`;
+  }
+  const ticksEl = $('#sheetTicks');
+  if (ticksEl) {
+    const t = item.cap > 0 ? Math.max(item.qty > 0 ? 1 : 0, Math.floor(fillOf(item) * 5)) : 0;
+    $$('#sheetTicks i').forEach((el, i) => el.classList.toggle('on', i < t));
+  }
+
+  const label = mode === 'restock' ? `Restocked ${amount} ${item.unit} · ${item.name}` : `Logged ${amount} ${item.unit} · ${item.name}`;
+  undoState = {item, before, beforeActivities, label};
+
+  updateRow(item);
+  renderHome();
+
+  setTimeout(() => {
+    closeSheet();
+    showToast(label, true);
+  }, 700 * speedFactor());
+}
+
+let toastTimer = null;
+function showToast(msg, undoable) {
+  const toast = $('#toast');
+  $('#toastMsg').innerHTML = msg;
+  $('#undoBtn').style.display = undoable ? '' : 'none';
+  toast.classList.remove('show');
+  void toast.offsetWidth;
+  toast.classList.add('show');
+  const drain = toast.querySelector('.drain');
+  drain.style.animation = 'none';
+  void drain.offsetWidth;
+  drain.style.animation = '';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 5000 * speedFactor());
+}
+function hideToast() {
+  $('#toast').classList.remove('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = null;
+}
+$('#undoBtn').onclick = () => {
+  if (!undoState) return;
+  const {item, before, beforeActivities} = undoState;
+  item.qty = before;
+  activity = beforeActivities;
+  updateRow(item);
+  renderHome();
+  hideToast();
+  undoState = null;
+  if (sheetOpen) { renderSheet(); }
+};
+
+/* ============================================================
+   Motion token demos (outside the phone)
+   ============================================================ */
+$$('.token').forEach(tok => {
+  tok.addEventListener('click', () => {
+    const kind = tok.dataset.demo;
+    const stage = tok.querySelector('.demo-stage');
+    const dot = tok.querySelector('.demo-dot');
+    const jar = tok.querySelector('.demo-jar');
+    const bars = $$('.demo-stack b');
+
+    if (kind === 'settle' && dot) {
+      dot.style.transition = 'none';
+      dot.style.transform = 'translateX(-22px)';
+      void dot.offsetWidth;
+      dot.style.transition = `transform calc(700ms * var(--speed)) cubic-bezier(.22,1.28,.32,1)`;
+      dot.style.transform = 'translateX(14px)';
+      setTimeout(() => {
+        dot.style.transition = 'transform 220ms ease';
+        dot.style.transform = 'translateX(0px)';
+      }, 720 * speedFactor());
+    }
+
+    if ((kind === 'wave' || kind === 'pour') && jar) {
+      const liquid = jar.querySelector('i');
+      const go = () => {
+        liquid.style.height = kind === 'pour' ? '14%' : '32%';
+        setTimeout(() => { liquid.style.height = '78%'; }, 520 * speedFactor());
+      };
+      if (kind === 'pour') liquid.style.height = '78%';
+      go();
+    }
+
+    if (kind === 'stagger') {
+      bars.forEach((b, i) => {
+        b.style.transition = 'none';
+        b.style.opacity = '0';
+        b.style.transform = 'translateY(-8px)';
+        setTimeout(() => {
+          b.style.transition = `opacity calc(200ms * var(--speed)) ease, transform calc(320ms * var(--speed)) var(--ease-settle)`;
+          b.style.opacity = '.4';
+          b.style.transform = 'none';
+        }, 60 + i * 40 * speedFactor());
+      });
+    }
+    stage.animate?.([{opacity: .6}, {opacity: 1}], {duration: 180 * speedFactor()});
+  });
+});
+
+/* ============================================================
+   Boot
+   ============================================================ */
+applyPrefs();
+renderHome();
+renderShelf(true);
+renderChart(0);
+moveIndicator();
+</script>
+</body>
+</html>
