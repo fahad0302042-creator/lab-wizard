@@ -186,13 +186,16 @@ class _JarPainter extends CustomPainter {
         ..lineTo(body.left, body.bottom)
         ..close();
 
-      canvas.drawPath(path, Paint()..color = liquid.withValues(alpha: .34));
+      // The liquid has to be readable as a *level* on a near-white row at
+      // 30 logical pixels wide, so it carries more weight than the sheet's
+      // larger jar would need on its own.
+      canvas.drawPath(path, Paint()..color = liquid.withValues(alpha: .5));
 
       // A slightly darker meniscus so the surface reads as a surface.
       canvas.drawPath(
         path,
         Paint()
-          ..color = liquid.withValues(alpha: .55)
+          ..color = liquid.withValues(alpha: .72)
           ..style = PaintingStyle.stroke
           ..strokeWidth = .9,
       );

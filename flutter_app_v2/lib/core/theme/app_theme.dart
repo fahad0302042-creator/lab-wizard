@@ -52,7 +52,7 @@ class LabPalette extends ThemeExtension<LabPalette> {
   /// A state colour at background strength. Used to tint a whole row, so a
   /// problem can be spotted by sweeping a thumb down the list without reading
   /// a single word.
-  Color wash(Color color, [double alpha = .055]) =>
+  Color wash(Color color, [double alpha = .07]) =>
       color.withValues(alpha: alpha);
 
   /// The colour a stock state is drawn in — the single source of truth so the

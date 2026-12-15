@@ -92,9 +92,12 @@ class _PaletteScreen extends StatelessWidget {
       backgroundColor: lab.bone,
       body: RepaintBoundary(
         key: const ValueKey<String>('shot'),
-        child: SizedBox(
+        // The background belongs inside the boundary: everything outside it is
+        // transparent, and a transparent golden is saved with black behind it.
+        child: Container(
           width: 390,
           height: 844,
+          color: lab.bone,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
             child: Column(
