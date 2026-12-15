@@ -55,6 +55,24 @@ Future<void> _pump(
 double _fill(WidgetTester tester) =>
     tester.widget<GlassJar>(find.byType(GlassJar)).metrics.fill;
 
+/// A drag as the gesture system sees one: a press, then movement in steps.
+/// A single large move never leaves the touch slop behind, so the recogniser
+/// would have nothing to report.
+Future<TestGesture> _startDrag(WidgetTester tester) =>
+    tester.startGesture(tester.getCenter(find.byType(ShelfRow)));
+
+Future<void> _moveBy(
+  WidgetTester tester,
+  TestGesture gesture,
+  double dx, {
+  int steps = 8,
+}) async {
+  for (var i = 0; i < steps; i++) {
+    await gesture.moveBy(Offset(dx / steps, 0));
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
 void main() {
   testWidgets('swiping right pours the jar, without logging anything', (
     tester,
@@ -63,10 +81,8 @@ void main() {
     await _pump(tester, onSwipe: (_) => swipes++);
     final before = _fill(tester);
 
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.byType(ShelfRow)),
-    );
-    await gesture.moveBy(const Offset(60, 0));
+    final gesture = await _startDrag(tester);
+    await _moveBy(tester, gesture, 60);
     await tester.pump();
 
     expect(_fill(tester), lessThan(before));
@@ -86,10 +102,8 @@ void main() {
     await _pump(tester, onSwipe: (_) => swipes++);
     final before = _fill(tester);
 
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.byType(ShelfRow)),
-    );
-    await gesture.moveBy(const Offset(-60, 0));
+    final gesture = await _startDrag(tester);
+    await _moveBy(tester, gesture, -60);
     await tester.pump();
 
     expect(_fill(tester), greaterThan(before));
@@ -107,10 +121,8 @@ void main() {
     final opened = <RowSwipe>[];
     await _pump(tester, onSwipe: opened.add);
 
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.byType(ShelfRow)),
-    );
-    await gesture.moveBy(const Offset(260, 0));
+    final gesture = await _startDrag(tester);
+    await _moveBy(tester, gesture, 260, steps: 13);
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();
@@ -128,10 +140,8 @@ void main() {
       item: _chemical(quantity: 20, capacity: 500, threshold: 100),
     );
 
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.byType(ShelfRow)),
-    );
-    await gesture.moveBy(const Offset(280, 0));
+    final gesture = await _startDrag(tester);
+    await _moveBy(tester, gesture, 280, steps: 14);
     await tester.pump();
 
     expect(_fill(tester), greaterThanOrEqualTo(0));

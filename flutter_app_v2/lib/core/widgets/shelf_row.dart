@@ -104,9 +104,8 @@ class _ShelfRowState extends State<ShelfRow> {
         if (!mounted) return;
         setState(() {
           _progress = details.progress;
-          final direction = details.direction;
-          if (direction != null && direction != DismissDirection.none) {
-            _swipe = direction;
+          if (details.direction != DismissDirection.none) {
+            _swipe = details.direction;
           }
         });
         if (!_ticked && details.progress >= .42) {
