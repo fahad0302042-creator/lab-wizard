@@ -260,6 +260,7 @@ class _ShelfScreenState extends ConsumerState<ShelfScreen> {
                           index: index,
                           child: ShelfRow(
                             item: item,
+                            heroTag: _jarTag(item),
                             compact: ref.watch(preferencesProvider).compactRows,
                             onTap: () {
                               _rememberSearch(_search.text);
@@ -430,8 +431,20 @@ class _ShelfScreenState extends ConsumerState<ShelfScreen> {
     );
   }
 
+  /// The tag the row's jar flies under.
+  ///
+  /// One per item per kind: the row and the item sheet have to agree on it, and
+  /// nothing else on screen may share it — a duplicated tag is a framework
+  /// assertion, not a merge.
+  static Object _jarTag(ItemView item) => 'jar:${item.kind.name}:${item.id}';
+
   Future<void> _openDetail(BuildContext context, ItemView item) =>
-      showItemSheet(context, itemId: item.id, kind: item.kind);
+      showItemSheet(
+        context,
+        itemId: item.id,
+        kind: item.kind,
+        heroTag: _jarTag(item),
+      );
 
   Future<void> _addItem(BuildContext context, WidgetRef ref) async {
     await showModalBottomSheet<void>(

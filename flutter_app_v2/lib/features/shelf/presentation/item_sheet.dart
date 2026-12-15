@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -15,36 +17,143 @@ import 'edit_item_sheet.dart';
 import 'log_sheet.dart';
 
 /// The item page, opened from a row, a scan, or a search result.
+///
+/// [heroTag] makes the jar fly from wherever it was tapped into the sheet's
+/// header. The caller must pass the *same* tag here and to the [Hero] around
+/// the jar that was tapped, and every tag must be unique: two visible jars
+/// sharing one is an assertion error, not a merge.
 Future<void> showItemSheet(
   BuildContext context, {
   required String itemId,
   required ItemKind kind,
+  Object? heroTag,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: context.lab.bone,
-    // A sheet should be felt before it is read: it rises on the same curve the
-    // rows settle on, and leaves faster than it arrived.
-    sheetAnimationStyle: AnimationStyle(
-      duration: LabMotion.sheet,
-      reverseDuration: LabMotion.quick,
-      curve: LabMotion.enterCurve,
-      reverseCurve: Curves.easeInCubic,
-    ),
-    builder: (_) => _ItemSheet(itemId: itemId, kind: kind),
+  return Navigator.of(context).push<void>(
+    _ItemSheetRoute(itemId: itemId, kind: kind, heroTag: heroTag),
   );
 }
 
-class _ItemSheet extends ConsumerWidget {
-  const _ItemSheet({required this.itemId, required this.kind});
+/// A sheet that is a real page route.
+///
+/// `showModalBottomSheet` cannot fly a hero — Flutter only animates heroes
+/// between page routes — and the jar leaving the row is the whole point of
+/// opening the sheet. The trade is that the material fades in instead of
+/// sliding up: the jar supplies the movement, and a sliding sheet underneath
+/// it would be two animations arguing over the same third of a second.
+class _ItemSheetRoute extends PageRoute<void> {
+  _ItemSheetRoute({required this.itemId, required this.kind, this.heroTag});
 
   final String itemId;
   final ItemKind kind;
+  final Object? heroTag;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  bool get opaque => false;
+
+  @override
+  Color? get barrierColor => const Color(0x52000000);
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  String? get barrierLabel => 'Close item';
+
+  @override
+  Duration get transitionDuration => LabMotion.sheet;
+
+  @override
+  Duration get reverseTransitionDuration => LabMotion.quick;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) => _ItemSheet(itemId: itemId, kind: kind, heroTag: heroTag);
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return FadeTransition(
+      opacity: CurvedAnimation(
+        parent: animation,
+        curve: LabMotion.enterCurve,
+        reverseCurve: Curves.easeInCubic,
+      ),
+      child: child,
+    );
+  }
+}
+
+class _ItemSheet extends ConsumerStatefulWidget {
+  const _ItemSheet({required this.itemId, required this.kind, this.heroTag});
+
+  final String itemId;
+  final ItemKind kind;
+  final Object? heroTag;
+
+  @override
+  ConsumerState<_ItemSheet> createState() => _ItemSheetState();
+}
+
+class _ItemSheetState extends ConsumerState<_ItemSheet>
+    with SingleTickerProviderStateMixin {
+  /// How far the sheet has been pulled down, in logical pixels.
+  double _drag = 0;
+
+  /// Where the last pull ended, so the spring back has somewhere to start.
+  double _released = 0;
+
+  /// Pull past this and letting go closes the sheet.
+  static const _dismissAt = 96.0;
+
+  /// Returns a pull that was not confident enough to close anything.
+  late final AnimationController _returning = AnimationController(
+    vsync: this,
+    duration: LabMotion.quick,
+  )..addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() => _drag = 0);
+      }
+    });
+
+  @override
+  void dispose() {
+    _returning.dispose();
+    super.dispose();
+  }
+
+  double get _offset => _returning.isAnimating
+      ? _released * (1 - Curves.easeOutCubic.transform(_returning.value))
+      : _drag;
+
+  void _onHandleDrag(DragUpdateDetails details) {
+    setState(() {
+      _returning.stop();
+      _drag = math.max(0, _drag + details.delta.dy);
+    });
+  }
+
+  void _onHandleRelease(DragEndDetails details) {
+    final thrown = details.velocity.pixelsPerSecond.dy > 700;
+    if (_drag > _dismissAt || thrown) {
+      Navigator.of(context).pop();
+      return;
+    }
+    _released = _drag;
+    _returning.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final itemId = widget.itemId;
+    final kind = widget.kind;
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     final lab = context.lab;
     final state = ref.watch(inventoryProvider);
     final views = kind == ItemKind.chemical
@@ -66,279 +175,305 @@ class _ItemSheet extends ConsumerWidget {
     final restocks = logs.where((log) => log.action == InventoryAction.restock);
     final lastRestock = restocks.isEmpty ? null : restocks.first;
 
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: .74,
-      minChildSize: .44,
-      maxChildSize: .95,
-      builder: (context, controller) => ListView(
-        controller: controller,
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 26),
-        children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 18),
-              decoration: BoxDecoration(
-                color: lab.hair,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Transform.translate(
+      offset: Offset(0, _offset),
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: .74,
+        minChildSize: .44,
+        maxChildSize: .95,
+        builder: (context, controller) => Material(
+          color: lab.bone,
+          elevation: 8,
+          clipBehavior: Clip.antiAlias,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          child: ListView(
+            controller: controller,
+            padding: EdgeInsets.fromLTRB(20, 10, 20, 26 + bottomInset),
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name,
-                      style: TextStyle(
-                        fontSize: 26,
-                        height: 1.06,
-                        letterSpacing: -1,
-                        fontWeight: FontWeight.w600,
-                        color: lab.ink,
+              // The handle is the only thing that pulls the sheet down.
+              // Everywhere else belongs to the list, and a drag that has to
+              // guess whether it scrolls or closes gets both wrong.
+              GestureDetector(
+                key: const ValueKey<String>('item-sheet-handle'),
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragUpdate: _onHandleDrag,
+                onVerticalDragEnd: _onHandleRelease,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: lab.hair,
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Text(
-                        item.subtitle,
-                        style: context.formula.copyWith(fontSize: 14),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-              if (item.isChemical && item.qrCode.trim().isNotEmpty)
-                IconButton(
-                  tooltip: 'Show QR code',
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (dialogContext) => AlertDialog(
-                      title: Text(item.name),
-                      content: ColoredBox(
-                        color: Colors.white,
-                        child: QrImageView(
-                          data: 'labwizard:chemical:${item.qrCode}',
-                          size: 200,
-                          backgroundColor: Colors.white,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.name,
+                          style: TextStyle(
+                            fontSize: 26,
+                            height: 1.06,
+                            letterSpacing: -1,
+                            fontWeight: FontWeight.w600,
+                            color: lab.ink,
+                          ),
                         ),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialogContext),
-                          child: const Text('Close'),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            item.subtitle,
+                            style: context.formula.copyWith(fontSize: 14),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  icon: const Icon(Icons.qr_code_2),
+                  if (item.isChemical && item.qrCode.trim().isNotEmpty)
+                    IconButton(
+                      tooltip: 'Show QR code',
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: Text(item.name),
+                          content: ColoredBox(
+                            color: Colors.white,
+                            child: QrImageView(
+                              data: 'labwizard:chemical:${item.qrCode}',
+                              size: 200,
+                              backgroundColor: Colors.white,
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dialogContext),
+                              child: const Text('Close'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      icon: const Icon(Icons.qr_code_2),
+                    ),
+                  if (widget.heroTag == null)
+                GlassJar(metrics: metrics, width: 46, height: 58)
+              else
+                Hero(
+                  tag: widget.heroTag!,
+                  child: GlassJar(metrics: metrics, width: 46, height: 58),
                 ),
-              GlassJar(metrics: metrics, width: 46, height: 58),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                formatQuantity(item.quantity),
-                style: TextStyle(
-                  fontSize: 40,
-                  height: .95,
-                  letterSpacing: -2,
-                  fontWeight: FontWeight.w600,
-                  color: lab.ink,
-                ),
+                ],
               ),
-              Padding(
-                padding: const EdgeInsets.only(left: 6, bottom: 6),
-                child: Text(
-                  item.unit,
-                  style: context.label.copyWith(fontSize: 11),
-                ),
-              ),
-              const Spacer(),
-              JarTicks(
-                count: metrics.ticks,
-                color: lab.forState(metrics.signal),
-                width: 18,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _OrderLevelRow(item: item),
-          if (lastRestock != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Last restocked ${DateFormat('d MMM yyyy').format(lastRestock.loggedAt.toLocal())}',
-                style: context.aside.copyWith(fontSize: 14),
-              ),
-            ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => _log(
-                    context,
-                    ref,
-                    item,
-                    item.isChemical
-                        ? InventoryAction.consume
-                        : InventoryAction.breakage,
+              const SizedBox(height: 18),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    formatQuantity(item.quantity),
+                    style: TextStyle(
+                      fontSize: 40,
+                      height: .95,
+                      letterSpacing: -2,
+                      fontWeight: FontWeight.w600,
+                      color: lab.ink,
+                    ),
                   ),
-                  child: Text(item.isChemical ? 'Log use' : 'Log breakage'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () =>
-                      _log(context, ref, item, InventoryAction.restock),
-                  child: const Text('Restock'),
-                ),
-              ),
-            ],
-          ),
-          if (item.isChemical) ...[
-            const SizedBox(height: 22),
-            Text('QR LABEL', style: context.label),
-            const SizedBox(height: 6),
-            if (item.qrCode.trim().isEmpty)
-              Text(
-                'No QR code is saved for this chemical.',
-                style: context.aside.copyWith(fontSize: 15),
-              )
-            else ...[
-              Text(
-                'Scan or screenshot this code to find this chemical.',
-                style: context.aside.copyWith(fontSize: 15),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6, bottom: 6),
+                    child: Text(
+                      item.unit,
+                      style: context.label.copyWith(fontSize: 11),
+                    ),
+                  ),
+                  const Spacer(),
+                  JarTicks(
+                    count: metrics.ticks,
+                    color: lab.forState(metrics.signal),
+                    width: 18,
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
-              Center(
-                child: Semantics(
-                  label: 'QR code for ${item.name}',
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
+              _OrderLevelRow(item: item),
+              if (lastRestock != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Last restocked ${DateFormat('d MMM yyyy').format(lastRestock.loggedAt.toLocal())}',
+                    style: context.aside.copyWith(fontSize: 14),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => _log(
+                        context,
+                        ref,
+                        item,
+                        item.isChemical
+                            ? InventoryAction.consume
+                            : InventoryAction.breakage,
+                      ),
+                      child: Text(item.isChemical ? 'Log use' : 'Log breakage'),
                     ),
-                    child: QrImageView(
-                      data: 'labwizard:chemical:${item.qrCode}',
-                      size: 152,
-                      backgroundColor: Colors.white,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () =>
+                          _log(context, ref, item, InventoryAction.restock),
+                      child: const Text('Restock'),
+                    ),
+                  ),
+                ],
+              ),
+              if (item.isChemical) ...[
+                const SizedBox(height: 22),
+                Text('QR LABEL', style: context.label),
+                const SizedBox(height: 6),
+                if (item.qrCode.trim().isEmpty)
+                  Text(
+                    'No QR code is saved for this chemical.',
+                    style: context.aside.copyWith(fontSize: 15),
+                  )
+                else ...[
+                  Text(
+                    'Scan or screenshot this code to find this chemical.',
+                    style: context.aside.copyWith(fontSize: 15),
+                  ),
+                  const SizedBox(height: 10),
+                  Center(
+                    child: Semantics(
+                      label: 'QR code for ${item.name}',
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: QrImageView(
+                          data: 'labwizard:chemical:${item.qrCode}',
+                          size: 152,
+                          backgroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+              const SizedBox(height: 22),
+              Text('HISTORY · TAP AN ENTRY TO CORRECT', style: context.label),
+              const SizedBox(height: 8),
+              if (logs.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Text(
+                    'Nothing logged yet. Swipe a row to log use.',
+                    style: context.aside.copyWith(fontSize: 16),
+                  ),
+                )
+              else
+                ...logs.map(
+                  (log) => InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => showLogSheet(
+                      context,
+                      log: log,
+                      itemName: item.name,
+                      unit: item.unit,
+                    ),
+                    child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 7,
+                      horizontal: 2,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          switch (log.action) {
+                            InventoryAction.restock => Icons.add,
+                            InventoryAction.consume => Icons.remove,
+                            InventoryAction.breakage => Icons.close,
+                          },
+                          size: 14,
+                          color: lab.soft,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            log.note.isEmpty
+                                ? log.action.name
+                                : '${log.action.name} · ${log.note}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 13, color: lab.ink),
+                          ),
+                        ),
+                        Text(
+                          DateFormat('d MMM yyyy').format(log.loggedAt.toLocal()),
+                          style: context.aside.copyWith(fontSize: 15),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 44,
+                          child: Text(
+                            formatQuantity(log.amount),
+                            textAlign: TextAlign.right,
+                            style: context.figure.copyWith(fontSize: 14),
+                          ),
+                        ),
+                      ],
+                    ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ],
-          const SizedBox(height: 22),
-          Text('HISTORY · TAP AN ENTRY TO CORRECT', style: context.label),
-          const SizedBox(height: 8),
-          if (logs.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Text(
-                'Nothing logged yet. Swipe a row to log use.',
-                style: context.aside.copyWith(fontSize: 16),
-              ),
-            )
-          else
-            ...logs.map(
-              (log) => InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => showLogSheet(
-                  context,
-                  log: log,
-                  itemName: item.name,
-                  unit: item.unit,
+              if (item.notes.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Text('NOTES', style: context.label),
+                const SizedBox(height: 6),
+                Text(
+                  item.notes,
+                  style: TextStyle(fontSize: 13, height: 1.5, color: lab.soft),
                 ),
-                child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 7,
-                  horizontal: 2,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      switch (log.action) {
-                        InventoryAction.restock => Icons.add,
-                        InventoryAction.consume => Icons.remove,
-                        InventoryAction.breakage => Icons.close,
-                      },
-                      size: 14,
-                      color: lab.soft,
+              ],
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => showEditItemSheet(context, item: item),
+                      icon: const Icon(Icons.edit_outlined, size: 17),
+                      label: const Text('Edit item'),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        log.note.isEmpty
-                            ? log.action.name
-                            : '${log.action.name} · ${log.note}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13, color: lab.ink),
-                      ),
-                    ),
-                    Text(
-                      DateFormat('d MMM yyyy').format(log.loggedAt.toLocal()),
-                      style: context.aside.copyWith(fontSize: 15),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 44,
-                      child: Text(
-                        formatQuantity(log.amount),
-                        textAlign: TextAlign.right,
-                        style: context.figure.copyWith(fontSize: 14),
-                      ),
-                    ),
-                  ],
-                ),
-                ),
-              ),
-            ),
-          if (item.notes.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            Text('NOTES', style: context.label),
-            const SizedBox(height: 6),
-            Text(
-              item.notes,
-              style: TextStyle(fontSize: 13, height: 1.5, color: lab.soft),
-            ),
-          ],
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => showEditItemSheet(context, item: item),
-                  icon: const Icon(Icons.edit_outlined, size: 17),
-                  label: const Text('Edit item'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _delete(context, ref, item),
-                  icon: Icon(Icons.delete_outline, size: 17, color: lab.berry),
-                  label: Text(
-                    'Delete',
-                    style: TextStyle(color: lab.berry),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _delete(context, ref, item),
+                      icon: Icon(Icons.delete_outline, size: 17, color: lab.berry),
+                      label: Text(
+                        'Delete',
+                        style: TextStyle(color: lab.berry),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }

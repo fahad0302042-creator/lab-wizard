@@ -29,6 +29,7 @@ class ShelfRow extends StatefulWidget {
     required this.onSwipe,
     this.onLongPress,
     this.compact = false,
+    this.heroTag,
     super.key,
   });
 
@@ -37,6 +38,12 @@ class ShelfRow extends StatefulWidget {
 
   /// Drops the subtitle and the tick row, so a long shelf fits more per screen.
   final bool compact;
+
+  /// When set, the jar flies into the item sheet's header on tap. Pass the
+  /// same tag to `showItemSheet`. Tags must be unique across everything on
+  /// screen — one per row, per list — because two jars sharing a tag is a
+  /// framework assertion, not a merge.
+  final Object? heroTag;
 
   /// Right means use, left means restock. The caller opens the matching panel.
   final ValueChanged<RowSwipe> onSwipe;
@@ -90,6 +97,16 @@ class _ShelfRowState extends State<ShelfRow> {
         ? stockCaption(metrics, piecewiseUnit: item.piecewise)
         : '';
     final compact = widget.compact;
+    final jar = GlassJar(
+      metrics: _draggedMetrics(metrics),
+      width: compact ? 22 : 30,
+      height: compact ? 30 : 40,
+      onTap: widget.onTap,
+      semanticLabel:
+          '${item.name}, ${formatQuantity(item.quantity)} '
+          '${item.unit}'
+          '${caption.isEmpty ? '' : ', $caption'}',
+    );
 
     return Semantics(
       hint: 'Tap to open. Hold for more actions. Swipe opens a confirmation panel.',
@@ -163,16 +180,10 @@ class _ShelfRowState extends State<ShelfRow> {
             ),
             child: Row(
               children: [
-                GlassJar(
-                  metrics: _draggedMetrics(metrics),
-                  width: compact ? 22 : 30,
-                  height: compact ? 30 : 40,
-                  onTap: widget.onTap,
-                  semanticLabel:
-                      '${item.name}, ${formatQuantity(item.quantity)} '
-                      '${item.unit}'
-                      '${caption.isEmpty ? '' : ', $caption'}',
-                ),
+                if (widget.heroTag == null)
+                  jar
+                else
+                  Hero(tag: widget.heroTag!, child: jar),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
