@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lab_wizard_v2/app/providers.dart';
 import 'package:lab_wizard_v2/core/theme/app_theme.dart';
 import 'package:lab_wizard_v2/core/widgets/glass_jar.dart';
 import 'package:lab_wizard_v2/core/widgets/jar_metrics.dart';
 import 'package:lab_wizard_v2/core/widgets/shelf_row.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/item_view.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
+import 'package:lab_wizard_v2/features/shelf/presentation/item_sheet.dart';
 
 /// Screenshots of the real widgets, rendered on a runner and uploaded as an
 /// artifact so a phone-only review can see the UI without installing it.
@@ -17,6 +20,28 @@ import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_loadFonts);
+
+  testWidgets('the item sheet', (tester) async {
+    await _setUpView(tester);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const ValueKey<String>('shot'),
+        child: ProviderScope(
+          overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
+          child: _app(dark: false, child: const _SheetDemo()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open hydrochloric acid'));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byKey(const ValueKey<String>('shot')),
+      matchesGoldenFile('goldens/item_sheet.png'),
+    );
+  });
 
   for (final dark in [false, true]) {
     testWidgets('porcelain ${dark ? 'dark' : 'light'}', (tester) async {
@@ -339,3 +364,58 @@ const _rows = <ItemView>[
     threshold: 2,
   ),
 ];
+
+/// One shelf's worth of data, so the sheet can be rendered without a database.
+class _DemoInventory extends InventoryController {
+  @override
+  InventoryState build() => InventoryState(
+    chemicals: [
+      Chemical(
+        id: 'hcl',
+        name: 'Hydrochloric acid',
+        formula: 'HCl',
+        unit: 'mL',
+        quantity: 450,
+        initialQuantity: 500,
+        lowStockThreshold: 100,
+        notes: 'Keep in the acid cabinet.',
+        qrCode: '',
+        createdAt: DateTime(2026),
+      ),
+      Chemical(
+        id: 'naoh',
+        name: 'Sodium hydroxide',
+        formula: 'NaOH',
+        unit: 'g',
+        quantity: 80,
+        initialQuantity: 500,
+        lowStockThreshold: 100,
+        notes: '',
+        qrCode: '',
+        createdAt: DateTime(2026),
+      ),
+    ],
+  );
+}
+
+class _SheetDemo extends StatelessWidget {
+  const _SheetDemo();
+
+  @override
+  Widget build(BuildContext context) {
+    final lab = context.lab;
+    return Scaffold(
+      backgroundColor: lab.bone,
+      body: Center(
+        child: TextButton(
+          onPressed: () => showItemSheet(
+            context,
+            itemId: 'hcl',
+            kind: ItemKind.chemical,
+          ),
+          child: const Text('Open hydrochloric acid'),
+        ),
+      ),
+    );
+  }
+}
