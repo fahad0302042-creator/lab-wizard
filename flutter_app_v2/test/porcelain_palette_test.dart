@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lab_wizard_v2/core/theme/app_theme.dart';
 
-/// Porcelain is the palette picked from the HTML prototype
-/// (`design_preview/fluid-motion.html`). These hexes are copied here on purpose
+/// Porcelain is the palette this app ships. These hexes are copied here on purpose
 /// instead of read back from [LabPalette]: changing a colour has to be a
 /// deliberate act that edits this file too, and every value below is then run
 /// through the contrast checks — not just the one that changed.
