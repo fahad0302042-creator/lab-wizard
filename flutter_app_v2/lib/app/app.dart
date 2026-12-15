@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/motion.dart';
 import '../core/notifications/notification_service.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/presentation/auth_screen.dart';
@@ -117,13 +118,19 @@ class _HomeShellState extends ConsumerState<HomeShell>
           // Keep very wide screens readable while allowing a two-column shelf.
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1000),
-            child: IndexedStack(
+            // The stack keeps every tab alive (scroll, search, scroll
+            // position); the arrival widget animates whichever one is now on
+            // screen, so a tab change reads as movement rather than a swap.
+            child: LabTabArrival(
               index: index,
-              sizing: StackFit.expand,
-              children: List.generate(
-                pages.length,
-                (page) =>
-                    TickerMode(enabled: page == index, child: pages[page]),
+              child: IndexedStack(
+                index: index,
+                sizing: StackFit.expand,
+                children: List.generate(
+                  pages.length,
+                  (page) =>
+                      TickerMode(enabled: page == index, child: pages[page]),
+                ),
               ),
             ),
           ),

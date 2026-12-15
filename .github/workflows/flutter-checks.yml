@@ -132,3 +132,39 @@ jobs:
       - name: Fail if the tests do not pass
         if: steps.test.outcome == 'failure'
         run: cat "$RUNNER_TEMP/test.txt" && exit 1
+
+  # Renders the real widgets to PNGs so a review can look at the UI from a
+  # phone, without waiting for an APK. Goldens are produced here, never
+  # compared: a Skia or font difference on a runner must not fail a build.
+  screenshots:
+    name: Render UI screenshots
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter_app_v2
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.4
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Render screenshots
+        continue-on-error: true
+        run: flutter test --update-goldens test/screenshots.dart
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: flutter_app_v2/test/goldens/
+          if-no-files-found: warn

@@ -5,6 +5,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/error_text.dart';
+import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/glass_jar.dart';
 import '../../inventory/domain/item_view.dart';
@@ -24,6 +25,14 @@ Future<void> showItemSheet(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: context.lab.bone,
+    // A sheet should be felt before it is read: it rises on the same curve the
+    // rows settle on, and leaves faster than it arrived.
+    sheetAnimationStyle: AnimationStyle(
+      duration: LabMotion.sheet,
+      reverseDuration: LabMotion.quick,
+      curve: LabMotion.enterCurve,
+      reverseCurve: Curves.easeInCubic,
+    ),
     builder: (_) => _ItemSheet(itemId: itemId, kind: kind),
   );
 }

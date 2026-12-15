@@ -47,8 +47,37 @@ class ShelfRow extends StatefulWidget {
 }
 
 class _ShelfRowState extends State<ShelfRow> {
+  /// How far the row has been dragged, 0–1 of the dismissal distance.
   double _progress = 0;
+
+  /// Which way it is being dragged, so the jar knows whether it is pouring out
+  /// or being topped up.
+  DismissDirection _swipe = DismissDirection.startToEnd;
+
   bool _ticked = false;
+
+  /// How much of the jar a full swipe would move, as a fraction of capacity.
+  /// Deliberately short of the whole jar: a swipe is a gesture towards a
+  /// number, not the number itself.
+  static const _pourDepth = .42;
+
+  /// The jar the thumb is dragging towards.
+  ///
+  /// The liquid follows the gesture so the swipe previews its own result — but
+  /// only the *drawing* moves. The stored quantity is untouched until a button
+  /// in the panel is pressed, which is the rule this row has always had.
+  JarMetrics _draggedMetrics(JarMetrics base) {
+    if (_progress <= 0) return base;
+    final pourOut = _swipe == DismissDirection.startToEnd;
+    final delta = (pourOut ? -1 : 1) * _progress * _pourDepth;
+    return JarMetrics(
+      fill: (base.fill + delta).clamp(0.0, 1.0),
+      notch: base.notch,
+      ticks: base.ticks,
+      signal: base.signal,
+      hasLimit: base.hasLimit,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +102,13 @@ class _ShelfRowState extends State<ShelfRow> {
       },
       onUpdate: (details) {
         if (!mounted) return;
-        setState(() => _progress = details.progress);
+        setState(() {
+          _progress = details.progress;
+          final direction = details.direction;
+          if (direction != null && direction != DismissDirection.none) {
+            _swipe = direction;
+          }
+        });
         if (!_ticked && details.progress >= .42) {
           _ticked = true;
           HapticFeedback.selectionClick();
@@ -130,7 +165,7 @@ class _ShelfRowState extends State<ShelfRow> {
             child: Row(
               children: [
                 GlassJar(
-                  metrics: metrics,
+                  metrics: _draggedMetrics(metrics),
                   width: compact ? 22 : 30,
                   height: compact ? 30 : 40,
                   onTap: widget.onTap,

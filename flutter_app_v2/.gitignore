@@ -9,3 +9,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Screenshots rendered by CI (flutter test --update-goldens test/screenshots.dart).
+# They are build output, published as an artifact, not sources.
+/test/goldens/
