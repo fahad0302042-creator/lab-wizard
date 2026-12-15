@@ -1,7 +1,9 @@
 # Lab Wizard 2 — design spec
 
-Direction **C · The Store Room**. This file is the contract I build against: the jar
-maths, the gestures, the motion. No database changes are required for any of it.
+Direction **D · Porcelain** — the store-room layout re-glazed, following the clickable
+prototype in `../design_preview/fluid-motion.html`. This file is the contract I build
+against: the jar maths, the gestures, the motion. No database changes are required for
+any of it.
 
 ---
 
@@ -62,6 +64,28 @@ worst possible result.
 
 The nudge matters — it's how the app gets smarter over time instead of staying
 permanently blind. See §3.
+
+### Colour — Porcelain
+
+The job of the palette is unchanged: one quiet accent that only turns clay or berry when
+a row actually needs attention. What changed is the cast — cool clinical porcelain
+instead of warm paper.
+
+| Token | Daylight | After dark | Job |
+|---|---|---|---|
+| `bone` | `#E8EFED` | `#0E1615` | page background |
+| `card` | `#FAFCFB` | `#162020` | row and sheet surface |
+| `ink` | `#16211F` | `#E5EFEC` | primary text |
+| `soft` | `#5A6C65` | `#829691` | secondary text, quiet labels |
+| `hair` | `#D2DDDB` | `#253230` | hairline dividers |
+| `sage` | `#2A7460` | `#5FB89D` | healthy stock |
+| `clay` | `#8E5B22` | `#D6A25F` | below the order level |
+| `berry` | `#AE3F4E` | `#DE7C88` | empty |
+
+Every text pair clears WCAG AA (4.5:1) on **both** surfaces it can sit on — including the
+ten-pixel flag words, which land directly on the page in the dashboard summary.
+`test/porcelain_palette_test.dart` holds these hexes and the contrast maths, so a future
+colour tweak cannot quietly make "order" unreadable.
 
 ### The threshold notch
 

@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 
-/// Direction C — "The Store Room".
+/// Direction D — "Porcelain".
 ///
-/// Warm bone paper, hairline rules, one sage accent that only becomes clay or
-/// berry when a row actually needs attention. Colours are exposed through a
-/// [LabPalette] theme extension so light and dark can lerp instead of being
-/// switched with booleans.
+/// The store-room layout, re-glazed: cool clinical porcelain instead of warm
+/// paper. The page is a pale mint-grey, rows are near-white, and ink is a deep
+/// blue-green. One accent still carries the whole app — a teal-sage for healthy
+/// stock that only becomes clay or berry when a row actually needs attention.
+/// Colours are exposed through a [LabPalette] theme extension so light and dark
+/// can lerp instead of being switched with booleans.
+///
+/// Every text pair in both faces clears WCAG AA (4.5:1) against the surface it
+/// actually sits on. `test/porcelain_palette_test.dart` holds the exact hexes
+/// and fails the build if a future tweak drops a flag word below that line.
 @immutable
 class LabPalette extends ThemeExtension<LabPalette> {
   const LabPalette({
@@ -57,27 +63,38 @@ class LabPalette extends ThemeExtension<LabPalette> {
     StockSignal.empty => berry,
   };
 
-  static const light = LabPalette(
-    bone: Color(0xFFF0EEE7),
-    card: Color(0xFFFBFAF6),
-    ink: Color(0xFF2C2B26),
-    soft: Color(0xFF8C887C),
-    hair: Color(0xFFDCD8CB),
-    sage: Color(0xFF5C7A5E),
-    clay: Color(0xFFB4703F),
-    berry: Color(0xFF9C3F4A),
+  /// Porcelain, daylight face.
+  ///
+  /// The accents are deliberately deeper than they look in isolation: a flag
+  /// word is ten pixels tall, so sage and clay have to hold 4.5:1 on *both* the
+  /// near-white row and the mint-grey page behind it.
+  static const porcelainLight = LabPalette(
+    bone: Color(0xFFE8EFED),
+    card: Color(0xFFFAFCFB),
+    ink: Color(0xFF16211F),
+    soft: Color(0xFF5A6C65),
+    hair: Color(0xFFD2DDDB),
+    sage: Color(0xFF2A7460),
+    clay: Color(0xFF8E5B22),
+    berry: Color(0xFFAE3F4E),
   );
 
-  static const dark = LabPalette(
-    bone: Color(0xFF171613),
-    card: Color(0xFF201F1B),
-    ink: Color(0xFFEDE9DF),
-    soft: Color(0xFF9A9486),
-    hair: Color(0xFF33312B),
-    sage: Color(0xFF8BA98C),
-    clay: Color(0xFFD08F5B),
-    berry: Color(0xFFD07A85),
+  /// Porcelain after dark: the same cool cast dropped to near-black, with the
+  /// accents lifted so they glow instead of disappearing.
+  static const porcelainDark = LabPalette(
+    bone: Color(0xFF0E1615),
+    card: Color(0xFF162020),
+    ink: Color(0xFFE5EFEC),
+    soft: Color(0xFF829691),
+    hair: Color(0xFF253230),
+    sage: Color(0xFF5FB89D),
+    clay: Color(0xFFD6A25F),
+    berry: Color(0xFFDE7C88),
   );
+
+  /// The pair the app runs on.
+  static const light = porcelainLight;
+  static const dark = porcelainDark;
 
   @override
   LabPalette copyWith({
@@ -114,6 +131,27 @@ class LabPalette extends ThemeExtension<LabPalette> {
       berry: Color.lerp(berry, other.berry, t)!,
     );
   }
+
+  /// Value equality, so an animating palette compares by colour rather than by
+  /// identity. `lerp(t: 0)` and `lerp(t: 1)` then land exactly on the faces they
+  /// started from instead of allocating a look-alike.
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is LabPalette &&
+        other.bone == bone &&
+        other.card == card &&
+        other.ink == ink &&
+        other.soft == soft &&
+        other.hair == hair &&
+        other.sage == sage &&
+        other.clay == clay &&
+        other.berry == berry;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(bone, card, ink, soft, hair, sage, clay, berry);
 }
 
 /// The size ladder. Five steps, fixed. Anything on screen picks one of these
