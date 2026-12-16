@@ -239,7 +239,8 @@ class _CopilotScreenState extends ConsumerState<CopilotScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
       _scroll.animateTo(
-        _scroll.position.maxScrollExtent,
+        // Zero, not maxScrollExtent: the list is reversed.
+        0,
         duration: LabMotion.of(context, LabMotion.standard),
         curve: LabMotion.enterCurve,
       );
@@ -268,14 +269,18 @@ class _CopilotScreenState extends ConsumerState<CopilotScreen> {
             Expanded(
               child: _turns.isEmpty
                   ? _opening(lab, aside)
+                  // Reversed: the newest exchange sits against the talk bar
+                  // and the thread grows upward, so a short conversation is a
+                  // conversation rather than two lines in an empty room.
                   : ListView.builder(
                       controller: _scroll,
-                      padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
+                      reverse: true,
+                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
                       itemCount: _turns.length,
                       itemBuilder: (context, index) {
-                        final turn = _turns[index];
+                        final turn = _turns[_turns.length - 1 - index];
                         return Padding(
-                          padding: const EdgeInsets.only(bottom: 22),
+                          padding: const EdgeInsets.only(top: 22),
                           child: _TurnView(
                             key: ValueKey(turn),
                             turn: turn,
