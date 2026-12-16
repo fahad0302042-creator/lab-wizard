@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lab_wizard_v2/core/theme/app_theme.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
+import 'package:lab_wizard_v2/features/reports/data/report_pdf.dart';
 import 'package:lab_wizard_v2/features/reports/domain/monthly_report.dart';
 import 'package:lab_wizard_v2/features/reports/presentation/usage_bars.dart';
 
@@ -108,6 +109,17 @@ void main() {
       expect(bars.map((bar) => bar.row.name), ['Ammonia', 'Zinc powder']);
     });
 
+    test('a share prints as a whole percentage', () {
+      expect(
+        _report([_row(id: 'a', name: 'A', used: 460)]).usageBars().single.percent,
+        92,
+      );
+      expect(
+        _report([_row(id: 'a', name: 'A', used: 500)]).usageBars().single.percent,
+        100,
+      );
+    });
+
     test('at most five bars, and none for a month with no use', () {
       final many = _report([
         for (var i = 0; i < 9; i++)
@@ -119,6 +131,30 @@ void main() {
         _row(id: 'a', name: 'A', added: 100),
       ]).usageBars();
       expect(restockOnly, isEmpty);
+    });
+  });
+
+  group('printing the bars', () {
+    test('the sheet that goes on the wall carries them', () async {
+      final used = _report([
+        _row(id: 'hcl', name: 'Hydrochloric acid', used: 460),
+        _row(id: 'naoh', name: 'Sodium hydroxide', used: 320, unit: 'g'),
+      ]);
+      final quiet = _report([_row(id: 'cuso4', name: 'Copper sulfate')]);
+
+      final withBars = await ReportPdf.build(
+        reports: [used],
+        generatedAt: DateTime(2027, 1),
+      );
+      final withoutBars = await ReportPdf.build(
+        reports: [quiet],
+        generatedAt: DateTime(2027, 1),
+      );
+
+      expect(String.fromCharCodes(withBars.take(4)), '%PDF');
+      // The section adds drawn content: a longer file is the cheapest honest
+      // check that it was wired in at all.
+      expect(withBars.length, greaterThan(withoutBars.length));
     });
   });
 
