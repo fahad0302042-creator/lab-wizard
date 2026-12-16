@@ -26,6 +26,10 @@ dependencies:
   printing: ^5.15.0
   share_plus: ^13.3.0
   collection: ^1.19.1
+  # Speech stays on the device: the phone's own recogniser, asked for on-device
+  # results first. The range pins the 7.x line, which is where listenOptions
+  # (the on-device switch) lives.
+  speech_to_text: ^7.3.0
   shared_preferences: ^2.5.5
   # Range rather than a caret: the low-stock warning only needs the stable
   # show/request-permission surface, which has not moved across these majors.

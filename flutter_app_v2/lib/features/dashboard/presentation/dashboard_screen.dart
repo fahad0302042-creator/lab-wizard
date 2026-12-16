@@ -8,6 +8,7 @@ import '../../../app/providers.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/glass_jar.dart';
+import '../../copilot/presentation/copilot_screen.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
 import '../../reports/data/order_list.dart';
@@ -88,6 +89,8 @@ class DashboardScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 16),
+          const _AskCard(),
+          const SizedBox(height: 12),
           ShelfRowIn(
             index: 0,
             child: _OrderCard(ordering: ordering, onOpenTab: onOpenTab),
@@ -561,6 +564,77 @@ class _Note extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// The door to the copilot.
+///
+/// It reads as an invitation rather than a search field: the sentence you would
+/// actually say is already written in it, so the first thing the user does is
+/// recognise their own words.
+class _AskCard extends StatelessWidget {
+  const _AskCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final lab = context.lab;
+    return WriteIn(
+      child: Material(
+        color: lab.card,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.of(context).push(CopilotScreen.route()),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: lab.hair),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: lab.sage.withValues(alpha: .12),
+                  ),
+                  child: Icon(
+                    Icons.mic_none_rounded,
+                    size: 18,
+                    color: lab.sage,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Ask the copilot',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          color: lab.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        '“used 200 mL of HCl” · “how much ethanol”',
+                        style: TextStyle(fontSize: 12, color: lab.soft),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.arrow_forward_rounded, size: 17, color: lab.soft),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
