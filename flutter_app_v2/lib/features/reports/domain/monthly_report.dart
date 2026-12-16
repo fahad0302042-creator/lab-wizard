@@ -57,6 +57,10 @@ class UsageBar {
 
   double get amount => row.used;
   String get unit => row.unit;
+
+  /// The share as a whole number, for print — paper has no animation, so the
+  /// reader needs the number the bar only implies.
+  int get percent => (share * 100).round();
 }
 
 /// One month of one shelf, ready to draw or print.

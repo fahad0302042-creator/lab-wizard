@@ -65,6 +65,7 @@ class ReportPdf {
           footer: (context) => _footer(report, context, totalPages),
           build: (context) => [
             if (!report.isEmpty) _kpis(report),
+            if (report.usageBars().isNotEmpty) _usageBars(report),
             if (report.isEmpty)
               _nothingLogged(report)
             else
@@ -198,6 +199,102 @@ class ReportPdf {
           _kpi('${report.events}', 'consumption events'),
           pw.SizedBox(width: 10),
           _kpi('${report.lowStockCount}', 'low stock items'),
+        ],
+      ),
+    );
+  }
+
+  /// The sage accent, darkened for print: it photocopies as a solid mid-grey
+  /// rather than disappearing.
+  static final PdfColor _barInk = PdfColor.fromInt(0xFF2A7460);
+
+  /// The same picture the app draws: the month's heaviest draws as shares.
+  ///
+  /// Shares, not amounts, for the same reason the app uses them — 5 g and
+  /// 500 mL cannot share an axis. Paper has no animation, so each bar is simply
+  /// drawn at its final length; the percentage beside it says what the length
+  /// only implies.
+  static pw.Widget _usageBars(MonthlyReport report) {
+    final bars = report.usageBars();
+    return pw.Container(
+      margin: const pw.EdgeInsets.only(bottom: 16),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(
+            'MOST USED',
+            style: const pw.TextStyle(
+              fontSize: 7,
+              letterSpacing: 0.5,
+              color: PdfColors.grey700,
+            ),
+          ),
+          pw.SizedBox(height: 1),
+          pw.Text(
+            "Share of each item's supply used in ${report.periodLabel}.",
+            style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+          ),
+          pw.SizedBox(height: 7),
+          for (final bar in bars) _usageBar(bar),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _usageBar(UsageBar bar) {
+    // A bar is never zero-width on paper even for a sliver of a share: an
+    // invisible bar reads as "nothing was used", which is a different claim.
+    final filled = bar.percent.clamp(1, 100).toInt();
+    final empty = 100 - filled;
+    return pw.Container(
+      margin: const pw.EdgeInsets.only(bottom: 6),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          pw.Row(
+            children: [
+              pw.Expanded(
+                child: pw.Text(
+                  bar.row.name,
+                  style: pw.TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+              ),
+              pw.Text(
+                '${formatQuantity(bar.amount)} ${bar.unit}',
+                style: const pw.TextStyle(fontSize: 8.5),
+              ),
+              pw.SizedBox(width: 10),
+              pw.SizedBox(
+                width: 24,
+                child: pw.Text(
+                  '${bar.percent}%',
+                  textAlign: pw.TextAlign.right,
+                  style: const pw.TextStyle(
+                    fontSize: 8,
+                    color: PdfColors.grey700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 2),
+          pw.Container(
+            height: 4,
+            color: PdfColors.grey300,
+            child: pw.Row(
+              children: [
+                pw.Expanded(
+                  flex: filled,
+                  child: pw.Container(height: 4, color: _barInk),
+                ),
+                if (empty > 0)
+                  pw.Expanded(flex: empty, child: pw.SizedBox(height: 4)),
+              ],
+            ),
+          ),
         ],
       ),
     );

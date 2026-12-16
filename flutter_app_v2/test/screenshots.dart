@@ -9,6 +9,7 @@ import 'package:lab_wizard_v2/core/widgets/jar_metrics.dart';
 import 'package:lab_wizard_v2/core/widgets/shelf_row.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/item_view.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
+import 'package:lab_wizard_v2/features/copilot/presentation/copilot_screen.dart';
 import 'package:lab_wizard_v2/features/reports/domain/monthly_report.dart';
 import 'package:lab_wizard_v2/features/reports/presentation/usage_bars.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/item_sheet.dart';
@@ -54,6 +55,33 @@ void main() {
     await expectLater(
       find.byKey(const ValueKey<String>('shot')),
       matchesGoldenFile('goldens/usage_bars.png'),
+    );
+  });
+
+  testWidgets('the copilot', (tester) async {
+    await _setUpView(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
+        child: _app(
+          dark: false,
+          child: const RepaintBoundary(
+            key: ValueKey<String>('shot'),
+            child: CopilotScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // A question, not an action: the demo inventory cannot write, and the
+    // answer — jar, level, order point — is the thing worth photographing.
+    await tester.tap(find.text('how much HCl do we have'));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byKey(const ValueKey<String>('shot')),
+      matchesGoldenFile('goldens/copilot.png'),
     );
   });
 
