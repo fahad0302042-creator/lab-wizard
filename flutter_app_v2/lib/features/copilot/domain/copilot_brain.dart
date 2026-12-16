@@ -203,7 +203,7 @@ abstract final class CopilotBrain {
       case CopilotIntent.checkUsage:
         return _usage(
           command,
-          best,
+          best: best,
           chemicals: chemicals,
           apparatus: apparatus,
           logs: logs,

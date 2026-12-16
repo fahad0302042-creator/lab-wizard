@@ -70,7 +70,6 @@ class _CopilotScreenState extends ConsumerState<CopilotScreen> {
   bool _listening = false;
   String _heard = '';
   String? _notice;
-  int _undoToken = 0;
 
   @override
   void dispose() {
