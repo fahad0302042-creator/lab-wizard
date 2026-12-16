@@ -143,6 +143,9 @@ jobs:
     # allowed to push its renders to the preview branch.
     permissions:
       contents: write
+      # The renders step explains itself in a pull request comment when it
+      # fails, which it cannot do with contents alone.
+      pull-requests: write
     defaults:
       run:
         working-directory: flutter_app_v2
