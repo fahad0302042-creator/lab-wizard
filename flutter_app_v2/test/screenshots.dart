@@ -7,6 +7,7 @@ import 'package:lab_wizard_v2/core/theme/app_theme.dart';
 import 'package:lab_wizard_v2/core/widgets/glass_jar.dart';
 import 'package:lab_wizard_v2/core/widgets/jar_metrics.dart';
 import 'package:lab_wizard_v2/core/widgets/shelf_row.dart';
+import 'package:lab_wizard_v2/features/book/presentation/bench_book_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/item_view.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
 import 'package:lab_wizard_v2/features/reports/domain/monthly_report.dart';
@@ -42,6 +43,24 @@ void main() {
     await expectLater(
       find.byKey(const ValueKey<String>('shot')),
       matchesGoldenFile('goldens/item_sheet.png'),
+    );
+  });
+
+  testWidgets('the bench book', (tester) async {
+    await _setUpView(tester);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const ValueKey<String>('shot'),
+        child: ProviderScope(
+          overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
+          child: _app(dark: false, child: const _BookDemo()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byKey(const ValueKey<String>('shot')),
+      matchesGoldenFile('goldens/the_book.png'),
     );
   });
 
@@ -137,6 +156,17 @@ String _hex(Color color) {
   String part(double channel) =>
       (channel * 255).round().toRadixString(16).padLeft(2, '0').toUpperCase();
   return '#${part(color.r)}${part(color.g)}${part(color.b)}';
+}
+
+/// The book as it opens: the first reagent alphabetically, on paper.
+class _BookDemo extends StatelessWidget {
+  const _BookDemo();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.lab.bone,
+    body: SafeArea(child: BenchBookScreen(onOpenTab: (_) {})),
+  );
 }
 
 class _PaletteScreen extends StatelessWidget {
