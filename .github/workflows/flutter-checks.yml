@@ -214,6 +214,9 @@ jobs:
         if: always()
         continue-on-error: true
         working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           set -e
           src="flutter_app_v2/test/goldens"
@@ -231,9 +234,23 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan "renders-${GITHUB_RUN_ID}"
           git rm -rf . >/dev/null 2>&1 || true
-          rm -rf .github android ios lib test
+          # Everything but the renders goes: the preview branch is pictures,
+          # not a second copy of the repository.
+          rm -rf .github android ios lib test design flutter_app flutter_app_v2
           mkdir -p shots
           cp /tmp/renders/*.png shots/
           git add -A
           git commit -m "UI renders from run ${GITHUB_RUN_ID} (${GITHUB_REF_NAME})"
-          git push -f origin HEAD:ui-screenshots
+          if ! git push -f origin HEAD:ui-screenshots 2> "$RUNNER_TEMP/push.txt"; then
+            {
+              echo "### the renders were made but the preview branch would not take them"
+              echo ""
+              echo "```"
+              cat "$RUNNER_TEMP/push.txt"
+              echo "```"
+            } > "$RUNNER_TEMP/push.md"
+            if [ -n "$PR" ]; then
+              gh pr comment "$PR" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/push.md"
+            fi
+            exit 1
+          fi
