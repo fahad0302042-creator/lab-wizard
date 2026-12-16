@@ -29,6 +29,7 @@ class ShelfRow extends StatefulWidget {
     required this.onSwipe,
     this.onLongPress,
     this.compact = false,
+    this.heroTag,
     super.key,
   });
 
@@ -37,6 +38,12 @@ class ShelfRow extends StatefulWidget {
 
   /// Drops the subtitle and the tick row, so a long shelf fits more per screen.
   final bool compact;
+
+  /// When set, the jar flies into the item sheet's header on tap. Pass the
+  /// same tag to `showItemSheet`. Tags must be unique across everything on
+  /// screen — one per row, per list — because two jars sharing a tag is a
+  /// framework assertion, not a merge.
+  final Object? heroTag;
 
   /// Right means use, left means restock. The caller opens the matching panel.
   final ValueChanged<RowSwipe> onSwipe;
@@ -47,8 +54,37 @@ class ShelfRow extends StatefulWidget {
 }
 
 class _ShelfRowState extends State<ShelfRow> {
+  /// How far the row has been dragged, 0–1 of the dismissal distance.
   double _progress = 0;
+
+  /// Which way it is being dragged, so the jar knows whether it is pouring out
+  /// or being topped up.
+  DismissDirection _swipe = DismissDirection.startToEnd;
+
   bool _ticked = false;
+
+  /// How much of the jar a full swipe would move, as a fraction of capacity.
+  /// Deliberately short of the whole jar: a swipe is a gesture towards a
+  /// number, not the number itself.
+  static const _pourDepth = .42;
+
+  /// The jar the thumb is dragging towards.
+  ///
+  /// The liquid follows the gesture so the swipe previews its own result — but
+  /// only the *drawing* moves. The stored quantity is untouched until a button
+  /// in the panel is pressed, which is the rule this row has always had.
+  JarMetrics _draggedMetrics(JarMetrics base) {
+    if (_progress <= 0) return base;
+    final pourOut = _swipe == DismissDirection.startToEnd;
+    final delta = (pourOut ? -1 : 1) * _progress * _pourDepth;
+    return JarMetrics(
+      fill: (base.fill + delta).clamp(0.0, 1.0),
+      notch: base.notch,
+      ticks: base.ticks,
+      signal: base.signal,
+      hasLimit: base.hasLimit,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +97,16 @@ class _ShelfRowState extends State<ShelfRow> {
         ? stockCaption(metrics, piecewiseUnit: item.piecewise)
         : '';
     final compact = widget.compact;
+    final jar = GlassJar(
+      metrics: _draggedMetrics(metrics),
+      width: compact ? 22 : 30,
+      height: compact ? 30 : 40,
+      onTap: widget.onTap,
+      semanticLabel:
+          '${item.name}, ${formatQuantity(item.quantity)} '
+          '${item.unit}'
+          '${caption.isEmpty ? '' : ', $caption'}',
+    );
 
     return Semantics(
       hint: 'Tap to open. Hold for more actions. Swipe opens a confirmation panel.',
@@ -73,7 +119,12 @@ class _ShelfRowState extends State<ShelfRow> {
       },
       onUpdate: (details) {
         if (!mounted) return;
-        setState(() => _progress = details.progress);
+        setState(() {
+          _progress = details.progress;
+          if (details.direction != DismissDirection.none) {
+            _swipe = details.direction;
+          }
+        });
         if (!_ticked && details.progress >= .42) {
           _ticked = true;
           HapticFeedback.selectionClick();
@@ -129,16 +180,10 @@ class _ShelfRowState extends State<ShelfRow> {
             ),
             child: Row(
               children: [
-                GlassJar(
-                  metrics: metrics,
-                  width: compact ? 22 : 30,
-                  height: compact ? 30 : 40,
-                  onTap: widget.onTap,
-                  semanticLabel:
-                      '${item.name}, ${formatQuantity(item.quantity)} '
-                      '${item.unit}'
-                      '${caption.isEmpty ? '' : ', $caption'}',
-                ),
+                if (widget.heroTag == null)
+                  jar
+                else
+                  Hero(tag: widget.heroTag!, child: jar),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -188,12 +233,16 @@ class _ShelfRowState extends State<ShelfRow> {
                     if (caption.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 3),
-                        child: Text(
-                          caption,
-                          style: context.label.copyWith(
-                            color: color,
-                            fontWeight: FontWeight.w800,
-                            fontSize: LabType.micro,
+                        // The flag writes itself in rather than blinking on:
+                        // it is the one word in the row that means look here.
+                        child: WriteIn(
+                          child: Text(
+                            caption,
+                            style: context.label.copyWith(
+                              color: color,
+                              fontWeight: FontWeight.w800,
+                              fontSize: LabType.micro,
+                            ),
                           ),
                         ),
                       ),

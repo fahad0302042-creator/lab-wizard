@@ -46,6 +46,14 @@ class _GlassJarState extends State<GlassJar> with TickerProviderStateMixin {
     value: 1,
   );
 
+  /// Draws the order-level notch in from the edges when a limit is set, so
+  /// you watch the line land rather than finding it there next time.
+  late final AnimationController _notch = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+    value: 1,
+  );
+
   late double _shownFill = widget.metrics.fill;
 
   @override
@@ -61,6 +69,12 @@ class _GlassJarState extends State<GlassJar> with TickerProviderStateMixin {
       }
     }
 
+    final notchAppeared =
+        widget.metrics.notch != null && oldWidget.metrics.notch == null;
+    if (notchAppeared && !LabMotion.reduced(context)) {
+      _notch.forward(from: 0);
+    }
+
     final becameEmpty =
         widget.metrics.isEmpty && !oldWidget.metrics.isEmpty;
     if (becameEmpty && !LabMotion.reduced(context)) {
@@ -74,6 +88,7 @@ class _GlassJarState extends State<GlassJar> with TickerProviderStateMixin {
   void dispose() {
     _surface.dispose();
     _pulse.dispose();
+    _notch.dispose();
     super.dispose();
   }
 
@@ -90,7 +105,7 @@ class _GlassJarState extends State<GlassJar> with TickerProviderStateMixin {
         onTap: widget.onTap,
         behavior: HitTestBehavior.opaque,
         child: AnimatedBuilder(
-          animation: Listenable.merge([_surface, _pulse]),
+          animation: Listenable.merge([_surface, _pulse, _notch]),
           builder: (context, _) {
             // Decay the wave as the settle progresses. sin(π·t) peaks halfway
             // and is exactly zero at both ends, so the surface always comes
@@ -107,16 +122,24 @@ class _GlassJarState extends State<GlassJar> with TickerProviderStateMixin {
                     ? Duration.zero
                     : LabMotion.wave,
                 curve: Curves.easeOutCubic,
-                builder: (context, fill, _) => CustomPaint(
-                  size: Size(widget.width, widget.height),
-                  painter: _JarPainter(
-                    fill: fill,
-                    notch: widget.metrics.notch,
-                    liquid: color,
-                    ink: lab.ink,
-                    card: lab.card,
-                    wavePhase: t * math.pi * 2.2,
-                    waveAmplitude: amplitude * 0.055,
+                builder: (context, fill, _) => TweenAnimationBuilder<Color?>(
+                  tween: ColorTween(end: color),
+                  duration: LabMotion.reduced(context)
+                      ? Duration.zero
+                      : LabMotion.colourShift,
+                  curve: Curves.easeOut,
+                  builder: (context, liquid, _) => CustomPaint(
+                    size: Size(widget.width, widget.height),
+                    painter: _JarPainter(
+                      fill: fill,
+                      notch: widget.metrics.notch,
+                      notchReveal: Curves.easeOut.transform(_notch.value),
+                      liquid: liquid ?? color,
+                      ink: lab.ink,
+                      card: lab.card,
+                      wavePhase: t * math.pi * 2.2,
+                      waveAmplitude: amplitude * 0.055,
+                    ),
                   ),
                 ),
               ),
@@ -132,6 +155,7 @@ class _JarPainter extends CustomPainter {
   const _JarPainter({
     required this.fill,
     required this.notch,
+    required this.notchReveal,
     required this.liquid,
     required this.ink,
     required this.card,
@@ -141,6 +165,9 @@ class _JarPainter extends CustomPainter {
 
   final double fill;
   final double? notch;
+
+  /// 0–1: how far the notch has drawn in from the jar's edges.
+  final double notchReveal;
   final Color liquid;
   final Color ink;
   final Color card;
@@ -186,13 +213,16 @@ class _JarPainter extends CustomPainter {
         ..lineTo(body.left, body.bottom)
         ..close();
 
-      canvas.drawPath(path, Paint()..color = liquid.withValues(alpha: .34));
+      // The liquid has to be readable as a *level* on a near-white row at
+      // 30 logical pixels wide, so it carries more weight than the sheet's
+      // larger jar would need on its own.
+      canvas.drawPath(path, Paint()..color = liquid.withValues(alpha: .5));
 
       // A slightly darker meniscus so the surface reads as a surface.
       canvas.drawPath(
         path,
         Paint()
-          ..color = liquid.withValues(alpha: .55)
+          ..color = liquid.withValues(alpha: .72)
           ..style = PaintingStyle.stroke
           ..strokeWidth = .9,
       );
@@ -207,8 +237,15 @@ class _JarPainter extends CustomPainter {
       final line = Paint()
         ..color = ink.withValues(alpha: .5)
         ..strokeWidth = 1;
+      // Two hairlines walking in from the edges to meet in the middle.
+      final half = (body.width - 2) * .5 * notchReveal;
       canvas.drawLine(
         Offset(body.left + 1, y),
+        Offset(body.left + 1 + half, y),
+        line,
+      );
+      canvas.drawLine(
+        Offset(body.right - 1 - half, y),
         Offset(body.right - 1, y),
         line,
       );
@@ -247,6 +284,7 @@ class _JarPainter extends CustomPainter {
   bool shouldRepaint(covariant _JarPainter old) =>
       old.fill != fill ||
       old.notch != notch ||
+      old.notchReveal != notchReveal ||
       old.liquid != liquid ||
       old.ink != ink ||
       old.card != card ||

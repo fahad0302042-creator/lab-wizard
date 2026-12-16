@@ -16,6 +16,23 @@ abstract final class LabMotion {
   static const standard = Duration(milliseconds: 320);
   static const listStagger = Duration(milliseconds: 40);
 
+  /// A sheet rises a little slower than a row arrives, and leaves faster than
+  /// it came — closing must never feel like waiting.
+  static const sheet = Duration(milliseconds: 340);
+
+  /// How far a page travels while it arrives on a tab change, in logical
+  /// pixels. Small on purpose: the fade does the work, the slide only says
+  /// which way the app moved.
+  static const pageShift = 18.0;
+
+  /// Crossing into "order" or "empty": the liquid lerps between accents rather
+  /// than swapping them, so a change of state reads as something that happened
+  /// *to* the jar.
+  static const colourShift = Duration(milliseconds: 300);
+
+  /// A word writing itself in, left to right.
+  static const write = Duration(milliseconds: 260);
+
   /// The liquid surface settle. Long enough to read as liquid, short enough
   /// that logging five things in a row doesn't feel slow.
   static const wave = Duration(milliseconds: 460);
@@ -98,6 +115,118 @@ class _ShelfRowInState extends State<ShelfRowIn>
       child: widget.child,
     );
   }
+}
+
+/// Slides and fades the page that is arriving when the tab changes.
+///
+/// [IndexedStack] keeps every page alive so scroll position and search text
+/// survive a tab change — which also means there is no outgoing page to
+/// animate. The arriving page is therefore the whole transition: it lifts into
+/// place from the direction of travel. Under reduced motion the controller is
+/// never reset, so the page simply appears.
+class LabTabArrival extends StatefulWidget {
+  const LabTabArrival({required this.index, required this.child, super.key});
+
+  /// Exposed so a test can read the arrival opacity without guessing at the
+  /// widget tree.
+  static const opacityKey = ValueKey<String>('lab-tab-arrival-opacity');
+
+  /// Which tab is on screen. Any change starts an arrival.
+  final int index;
+
+  final Widget child;
+
+  @override
+  State<LabTabArrival> createState() => _LabTabArrivalState();
+}
+
+class _LabTabArrivalState extends State<LabTabArrival>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: LabMotion.standard,
+    value: 1,
+  );
+
+  /// +1 when moving right through the tabs, -1 when moving back.
+  int _direction = 1;
+
+  @override
+  void didUpdateWidget(covariant LabTabArrival oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index == widget.index) return;
+    _direction = widget.index > oldWidget.index ? 1 : -1;
+    // Reduced motion leaves the controller at 1: nothing runs, nothing jumps.
+    if (!LabMotion.reduced(context)) _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = LabMotion.enterCurve.transform(_controller.value);
+        return Opacity(
+          key: LabTabArrival.opacityKey,
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(_direction * LabMotion.pageShift * (1 - t), 0),
+            child: child,
+          ),
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
+/// Reveals its child left to right, like a pen finishing a word.
+///
+/// Only the paint is clipped, never the layout: a caption that changed width
+/// while it appeared would nudge everything beside it. Under reduced motion
+/// the child is returned untouched.
+class WriteIn extends StatelessWidget {
+  const WriteIn({required this.child, this.duration = LabMotion.write, super.key});
+
+  final Widget child;
+
+  /// Shorter for a single word, longer for a phrase.
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    if (LabMotion.reduced(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: duration,
+      curve: LabMotion.enterCurve,
+      builder: (context, progress, child) => ClipRect(
+        clipper: _WriteClipper(progress),
+        child: child,
+      ),
+      child: child,
+    );
+  }
+}
+
+class _WriteClipper extends CustomClipper<Rect> {
+  const _WriteClipper(this.progress);
+
+  final double progress;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width * progress, size.height);
+
+  @override
+  bool shouldReclip(_WriteClipper oldClipper) =>
+      oldClipper.progress != progress;
 }
 
 /// Counts a number up or down instead of snapping.

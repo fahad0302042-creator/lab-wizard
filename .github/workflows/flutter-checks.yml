@@ -132,3 +132,75 @@ jobs:
       - name: Fail if the tests do not pass
         if: steps.test.outcome == 'failure'
         run: cat "$RUNNER_TEMP/test.txt" && exit 1
+
+  # Renders the real widgets to PNGs so a review can look at the UI from a
+  # phone, without waiting for an APK. Goldens are produced here, never
+  # compared: a Skia or font difference on a runner must not fail a build.
+  screenshots:
+    name: Render UI screenshots
+    runs-on: ubuntu-latest
+    # Job-level so the rest of the workflow stays read-only: only this job is
+    # allowed to push its renders to the preview branch.
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: flutter_app_v2
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.4
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Render screenshots
+        continue-on-error: true
+        run: flutter test --update-goldens test/screenshots.dart
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: flutter_app_v2/test/goldens/
+          if-no-files-found: warn
+
+      # Artifacts live behind a redirect that some networks cannot reach, and a
+      # phone browser is an awkward place to unpack a zip. The same PNGs are
+      # therefore force-pushed to one long-lived branch, where they are just
+      # files in the repository and open straight from the GitHub app.
+      - name: Publish the renders to the preview branch
+        if: always()
+        continue-on-error: true
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -e
+          src="flutter_app_v2/test/goldens"
+          if [ ! -d "$src" ]; then
+            echo "nothing was rendered; leaving the preview branch alone"
+            exit 0
+          fi
+          rm -rf /tmp/renders && mkdir -p /tmp/renders
+          cp "$src"/*.png /tmp/renders/ 2>/dev/null || true
+          if [ -z "$(ls -A /tmp/renders)" ]; then
+            echo "no PNGs; leaving the preview branch alone"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan "renders-${GITHUB_RUN_ID}"
+          git rm -rf . >/dev/null 2>&1 || true
+          rm -rf .github android ios lib test
+          mkdir -p shots
+          cp /tmp/renders/*.png shots/
+          git add -A
+          git commit -m "UI renders from run ${GITHUB_RUN_ID} (${GITHUB_REF_NAME})"
+          git push -f origin HEAD:ui-screenshots

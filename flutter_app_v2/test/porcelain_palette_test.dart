@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lab_wizard_v2/core/theme/app_theme.dart';
 
-/// Porcelain is the palette picked from the HTML prototype
-/// (`design_preview/fluid-motion.html`). These hexes are copied here on purpose
+/// Porcelain is the palette this app ships. These hexes are copied here on purpose
 /// instead of read back from [LabPalette]: changing a colour has to be a
 /// deliberate act that edits this file too, and every value below is then run
 /// through the contrast checks — not just the one that changed.
@@ -136,9 +135,11 @@ void main() {
     });
 
     test('a wash is the state colour at background strength', () {
+      // 7%: strong enough to spot a problem by sweeping a thumb down the list,
+      // weak enough that the row still reads as paper rather than a highlight.
       final p = LabPalette.porcelainLight;
       final wash = p.wash(p.sage);
-      expect(wash.a, closeTo(0.055, 0.001));
+      expect(wash.a, closeTo(0.07, 0.001));
       expect(wash.r, closeTo(p.sage.r, 0.001));
       expect(wash.g, closeTo(p.sage.g, 0.001));
       expect(wash.b, closeTo(p.sage.b, 0.001));

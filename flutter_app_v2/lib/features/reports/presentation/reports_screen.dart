@@ -12,6 +12,7 @@ import 'package:printing/printing.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/error_text.dart';
+import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../inventory/domain/models.dart';
 import '../data/closed_months.dart';
@@ -655,8 +656,15 @@ class _ReportTable extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         if (asCards)
-          for (final row in report.rows)
-            _ReportCard(row: row, showAdded: report.hasAdditions)
+          for (var i = 0; i < report.rows.length; i++)
+            ShelfRowIn(
+              key: ValueKey<String>('card-${report.rows[i].id}'),
+              index: i,
+              child: _ReportCard(
+                row: report.rows[i],
+                showAdded: report.hasAdditions,
+              ),
+            )
         else
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -668,10 +676,14 @@ class _ReportTable extends StatelessWidget {
               child: Column(
                 children: [
                   _TableHead(showAdded: report.hasAdditions),
-                  for (final row in report.rows)
-                    _ReportRowView(
-                      row: row,
-                      showAdded: report.hasAdditions,
+                  for (var i = 0; i < report.rows.length; i++)
+                    ShelfRowIn(
+                      key: ValueKey<String>('table-${report.rows[i].id}'),
+                      index: i,
+                      child: _ReportRowView(
+                        row: report.rows[i],
+                        showAdded: report.hasAdditions,
+                      ),
                     ),
                 ],
               ),

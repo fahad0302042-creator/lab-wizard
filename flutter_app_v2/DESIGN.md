@@ -1,9 +1,12 @@
 # Lab Wizard 2 — design spec
 
-Direction **D · Porcelain** — the store-room layout re-glazed, following the clickable
-prototype in `../design_preview/fluid-motion.html`. This file is the contract I build
-against: the jar maths, the gestures, the motion. No database changes are required for
-any of it.
+Direction **D · Porcelain** — the store-room layout re-glazed. This file is the
+contract I build against: the jar maths, the gestures, the motion. No database changes
+are required for any of it.
+
+The app itself is the reference now. Renders of the real widgets are produced by CI
+(`test/screenshots.dart`, published as the `ui-screenshots` branch) — there is no
+separate web mock-up to drift from them.
 
 ---
 
