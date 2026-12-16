@@ -57,7 +57,10 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    // The empty jar pulses for as long as it is empty, on purpose, so this
+    // waits a fixed time rather than for everything to be still.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
     await expectLater(
       find.byKey(const ValueKey<String>('shot')),
       matchesGoldenFile('goldens/the_book.png'),

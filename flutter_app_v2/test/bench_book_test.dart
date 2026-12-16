@@ -89,6 +89,29 @@ Future<_Shelf> _pump(WidgetTester tester) async {
   return shelf;
 }
 
+/// The same shelf at arm's length, with one jar that is empty: an empty jar
+/// pulses for as long as it stays empty, which is why this test pumps a fixed
+/// number of frames instead of waiting for stillness.
+class _EmptyShelf extends InventoryController {
+  @override
+  InventoryState build() => InventoryState(
+    chemicals: [
+      Chemical(
+        id: 'cuso4',
+        name: 'Copper sulfate',
+        formula: 'CuSO4',
+        unit: 'g',
+        quantity: 0,
+        initialQuantity: 500,
+        lowStockThreshold: 100,
+        notes: '',
+        qrCode: '',
+        createdAt: DateTime(2026),
+      ),
+    ],
+  );
+}
+
 /// A press, held, then let go — the pour gesture as the pointer layer sees it.
 /// Nothing is pumped before the hold, so the length of the hold is the length
 /// of the press: a brush is 20 ms, a pour is half a second.
@@ -161,6 +184,30 @@ void main() {
 
     expect(shelf.undos, ['log-1']);
     expect(find.text('Undo'), findsNothing);
+  });
+
+  testWidgets('an empty jar says so and fits a phone', (tester) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [inventoryProvider.overrideWith(_EmptyShelf.new)],
+        child: MaterialApp(
+          theme: LabTheme.light(),
+          home: Scaffold(
+            body: SafeArea(child: BenchBookScreen(onOpenTab: (_) {})),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('EMPTY'), findsOneWidget);
+    expect(find.text('0'), findsOneWidget);
   });
 
   testWidgets('apparatus counts one piece at a time', (tester) async {
