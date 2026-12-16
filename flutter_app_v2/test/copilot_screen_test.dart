@@ -100,6 +100,29 @@ void main() {
     expect(find.textContaining('250'), findsWidgets);
   });
 
+  testWidgets('a month answer can be stepped without retyping', (tester) async {
+    await tester.pumpWidget(_host(_Shelf()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextField),
+      'what did we use in October',
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.text('October 2026'), findsOneWidget);
+    expect(find.textContaining('Nothing was logged in October 2026'),
+        findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.text('September 2026'), findsOneWidget);
+    expect(find.text('October 2026'), findsNothing);
+  });
+
   testWidgets('there is a microphone beside the keyboard', (tester) async {
     await tester.pumpWidget(_host(_Shelf()));
     await tester.pumpAndSettle();

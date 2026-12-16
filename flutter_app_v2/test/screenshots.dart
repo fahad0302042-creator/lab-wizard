@@ -58,6 +58,36 @@ void main() {
     );
   });
 
+  testWidgets('the copilot on a past month', (tester) async {
+    await _setUpView(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
+        child: _app(
+          dark: false,
+          child: const RepaintBoundary(
+            key: ValueKey<String>('shot'),
+            child: CopilotScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextField),
+      'what did we use in October',
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byKey(const ValueKey<String>('shot')),
+      matchesGoldenFile('goldens/copilot_month.png'),
+    );
+  });
+
   testWidgets('the copilot', (tester) async {
     await _setUpView(tester);
     await tester.pumpWidget(
@@ -466,6 +496,29 @@ class _DemoInventory extends InventoryController {
         notes: '',
         qrCode: '',
         createdAt: DateTime(2026),
+      ),
+    ],
+    // A month's worth of use, so the copilot has something to report on.
+    logs: [
+      ConsumptionLog(
+        id: 'l1',
+        itemId: 'hcl',
+        itemType: ItemKind.chemical,
+        action: InventoryAction.consume,
+        amount: 120,
+        note: '',
+        loggedAt: DateTime(2026, 10, 4),
+        createdAt: DateTime(2026, 10, 4),
+      ),
+      ConsumptionLog(
+        id: 'l2',
+        itemId: 'naoh',
+        itemType: ItemKind.chemical,
+        action: InventoryAction.consume,
+        amount: 60,
+        note: '',
+        loggedAt: DateTime(2026, 10, 9),
+        createdAt: DateTime(2026, 10, 9),
       ),
     ],
   );

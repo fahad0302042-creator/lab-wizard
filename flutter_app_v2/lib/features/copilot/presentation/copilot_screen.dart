@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
@@ -247,6 +248,40 @@ class _CopilotScreenState extends ConsumerState<CopilotScreen> {
     });
   }
 
+  /// Another month, same question. Replaces the answer rather than piling up
+  /// turns: "what did we use in September" was the question all along.
+  Future<void> _shiftMonth(_Turn turn, int delta) async {
+    final current = turn.answer.month;
+    if (current == null) return;
+    final next = DateTime(current.year, current.month + delta, 1);
+    final now = DateTime.now();
+    if (next.isAfter(DateTime(now.year, now.month, 1))) return;
+
+    final base = CopilotParser.parse(turn.said);
+    final state = ref.read(inventoryProvider);
+    final answer = CopilotBrain.respond(
+      command: CopilotCommand(
+        intent: base.intent,
+        raw: base.raw,
+        amount: base.amount,
+        unit: base.unit,
+        query: base.query,
+        month: next,
+      ),
+      items: [
+        ...state.chemicals.map(ItemView.fromChemical),
+        ...state.apparatus.map(ItemView.fromApparatus),
+      ],
+      chemicals: state.chemicals,
+      apparatus: state.apparatus,
+      logs: state.logs,
+    );
+
+    if (!mounted) return;
+    HapticFeedback.selectionClick();
+    setState(() => turn.answer = answer);
+  }
+
   Future<void> _undo(_Turn turn) async {
     final log = turn.log;
     if (log == null) return;
@@ -286,6 +321,10 @@ class _CopilotScreenState extends ConsumerState<CopilotScreen> {
                             turn: turn,
                             onUndo: () => _undo(turn),
                             onPick: (item) => _pick(turn.said, item),
+                            onMonth: turn.answer.month == null
+                                ? null
+                                : (delta) => _shiftMonth(turn, delta),
+                            canForward: _canStepForward(turn),
                           ),
                         );
                       },
@@ -298,6 +337,16 @@ class _CopilotScreenState extends ConsumerState<CopilotScreen> {
         ),
       ),
     );
+  }
+
+  /// The future has no usage in it yet, so the forward arrow stops at the
+  /// current month.
+  bool _canStepForward(_Turn turn) {
+    final month = turn.answer.month;
+    if (month == null) return false;
+    final now = DateTime.now();
+    final next = DateTime(month.year, month.month + 1, 1);
+    return !next.isAfter(DateTime(now.year, now.month, 1));
   }
 
   Widget _header(LabPalette lab, TextStyle aside) {
@@ -456,7 +505,10 @@ class _Turn {
   _Turn(this.said, this.answer, {this.log});
 
   final String said;
-  final CopilotAnswer answer;
+
+  /// Replaced in place when a month is stepped: the question did not change,
+  /// only the month it was asked about.
+  CopilotAnswer answer;
 
   /// The record written, when the sentence changed something.
   final ConsumptionLog? log;
@@ -468,12 +520,18 @@ class _TurnView extends StatelessWidget {
     required this.turn,
     required this.onUndo,
     required this.onPick,
+    required this.onMonth,
+    required this.canForward,
     super.key,
   });
 
   final _Turn turn;
   final VoidCallback onUndo;
   final ValueChanged<ItemView> onPick;
+
+  /// Null when the answer is not about a month.
+  final ValueChanged<int>? onMonth;
+  final bool canForward;
 
   @override
   Widget build(BuildContext context) {
@@ -543,6 +601,14 @@ class _TurnView extends StatelessWidget {
               ),
             ),
           ),
+        if (answer.month != null && onMonth != null) ...[
+          const SizedBox(height: 10),
+          _MonthStepper(
+            month: answer.month!,
+            canForward: canForward,
+            onShift: onMonth!,
+          ),
+        ],
         if (answer.bars.isNotEmpty) ...[
           const SizedBox(height: 14),
           Container(
@@ -552,7 +618,14 @@ class _TurnView extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: lab.hair),
             ),
-            child: UsageBars(bars: answer.bars, title: 'MOST USED'),
+            // Keyed by month: the bars are rebuilt, so stepping to another
+            // month refills them instead of leaving September's lengths under
+            // October's numbers.
+            child: UsageBars(
+              key: ValueKey<DateTime?>(answer.month),
+              bars: answer.bars,
+              title: 'MOST USED',
+            ),
           ),
         ],
         if (answer.options.isNotEmpty) ...[
@@ -643,6 +716,82 @@ class _JarVerdict extends StatelessWidget {
             style: TextStyle(fontSize: 11, color: lab.soft),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Which month the answer is about, and the two ways out of it.
+class _MonthStepper extends StatelessWidget {
+  const _MonthStepper({
+    required this.month,
+    required this.canForward,
+    required this.onShift,
+  });
+
+  final DateTime month;
+  final bool canForward;
+  final ValueChanged<int> onShift;
+
+  @override
+  Widget build(BuildContext context) {
+    final lab = context.lab;
+    return Row(
+      children: [
+        _Chevron(
+          icon: Icons.chevron_left_rounded,
+          label: 'Previous month',
+          onTap: () => onShift(-1),
+        ),
+        Expanded(
+          child: Text(
+            DateFormat('MMMM yyyy').format(month),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12.5,
+              letterSpacing: .3,
+              fontWeight: FontWeight.w600,
+              color: lab.soft,
+            ),
+          ),
+        ),
+        _Chevron(
+          icon: Icons.chevron_right_rounded,
+          label: 'Next month',
+          onTap: canForward ? () => onShift(1) : null,
+        ),
+      ],
+    );
+  }
+}
+
+class _Chevron extends StatelessWidget {
+  const _Chevron({required this.icon, required this.label, this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final lab = context.lab;
+    final enabled = onTap != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: lab.hair),
+          ),
+          child: Icon(icon, size: 18, color: enabled ? lab.ink : lab.hair),
+        ),
       ),
     );
   }

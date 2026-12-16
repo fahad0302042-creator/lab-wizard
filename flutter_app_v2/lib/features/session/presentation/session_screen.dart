@@ -32,7 +32,10 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   final Map<String, double> _amounts = {};
   final _search = TextEditingController();
   bool _saving = false;
-  ItemKind _kind = ItemKind.chemical;
+  /// Null means both shelves in one list — the point of a batch is that a
+  /// practical uses reagents *and* glassware, and switching tabs to reach the
+  /// second half of the same session is how an entry gets forgotten.
+  ItemKind? _kind;
   late DateTime _date = DateTime.now();
 
   @override
@@ -43,9 +46,10 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
 
   List<ItemView> _items(InventoryState state) {
     final query = _search.text.trim().toLowerCase();
-    final views = _kind == ItemKind.chemical
-        ? state.chemicals.map(ItemView.fromChemical)
-        : state.apparatus.map(ItemView.fromApparatus);
+    final views = [
+      ...state.chemicals.map(ItemView.fromChemical),
+      ...state.apparatus.map(ItemView.fromApparatus),
+    ].where((item) => _kind == null || item.kind == _kind);
     return views
         .where(
           (item) =>
@@ -248,6 +252,12 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
+                    _KindTab(
+                      label: 'ALL',
+                      selected: _kind == null,
+                      onTap: () => setState(() => _kind = null),
+                    ),
+                    const SizedBox(width: 7),
                     _KindTab(
                       label: 'CHEMICALS',
                       selected: _kind == ItemKind.chemical,
