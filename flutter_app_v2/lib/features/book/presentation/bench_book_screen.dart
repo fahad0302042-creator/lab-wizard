@@ -137,6 +137,25 @@ class _BenchBookScreenState extends ConsumerState<BenchBookScreen> {
     _pages.jumpToPage(at);
   }
 
+  String _contextLine(ItemView item, List<ConsumptionLog> all) {
+    final logs = all.where((log) => log.itemId == item.id).toList()
+      ..sort((a, b) => b.loggedAt.compareTo(a.loggedAt));
+    if (logs.isEmpty) return 'Nothing logged yet.';
+    final last = logs.first;
+    final days = DateTime.now().difference(last.loggedAt).inDays;
+    final ago = days <= 0
+        ? 'today'
+        : days == 1
+            ? 'yesterday'
+            : '$days days ago';
+    final verb = switch (last.action) {
+      InventoryAction.restock => 'restocked',
+      InventoryAction.breakage => 'broken',
+      InventoryAction.consume => 'used',
+    };
+    return '$verb ${formatQuantity(last.amount)} ${item.unit} · $ago';
+  }
+
   void _openMenu() {
     showModalBottomSheet<void>(
       context: context,
@@ -286,7 +305,7 @@ class _Ribbon extends StatelessWidget {
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
-                letterSpacing: -.01em,
+                letterSpacing: -0.01em,
                 color: lab.ink,
               ),
             ),
@@ -511,7 +530,7 @@ class _BookPageState extends State<_BookPage>
                     fontSize: 21,
                     height: 1.12,
                     fontWeight: FontWeight.w600,
-                    letterSpacing: -.02em,
+                    letterSpacing: -0.02em,
                     color: lab.ink,
                   ),
                 ),
@@ -526,7 +545,7 @@ class _BookPageState extends State<_BookPage>
                   style: TextStyle(
                     fontSize: 11,
                     height: 1.5,
-                    letterSpacing: .02em,
+                    letterSpacing: 0.02em,
                     color: lab.soft,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -602,24 +621,7 @@ class _BookPageState extends State<_BookPage>
     );
   }
 
-  String _contextLine(ItemView item, List<ConsumptionLog> all) {
-    final logs = all.where((log) => log.itemId == item.id).toList()
-      ..sort((a, b) => b.loggedAt.compareTo(a.loggedAt));
-    if (logs.isEmpty) return 'Nothing logged yet.';
-    final last = logs.first;
-    final days = DateTime.now().difference(last.loggedAt).inDays;
-    final ago = days <= 0
-        ? 'today'
-        : days == 1
-            ? 'yesterday'
-            : '$days days ago';
-    final verb = switch (last.action) {
-      InventoryAction.restock => 'restocked',
-      InventoryAction.breakage => 'broken',
-      InventoryAction.consume => 'used',
-    };
-    return '$verb ${formatQuantity(last.amount)} ${item.unit} · $ago';
-  }
+
 }
 
 /// The jar you hold. The ring is ink appearing, not a timer running out.
@@ -690,7 +692,7 @@ class _PourTarget extends StatelessWidget {
             fontSize: 38,
             height: 1,
             fontWeight: FontWeight.w600,
-            letterSpacing: -.04em,
+            letterSpacing: -0.04em,
             color: lab.ink,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
@@ -742,7 +744,7 @@ class _CountTarget extends StatelessWidget {
             fontSize: 56,
             height: 1,
             fontWeight: FontWeight.w600,
-            letterSpacing: -.05em,
+            letterSpacing: -0.05em,
             color: lab.ink,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
