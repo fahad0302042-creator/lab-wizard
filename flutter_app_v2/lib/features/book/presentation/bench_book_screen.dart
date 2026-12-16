@@ -305,7 +305,7 @@ class _Ribbon extends StatelessWidget {
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
-                letterSpacing: -0.01em,
+                letterSpacing: -0.01,
                 color: lab.ink,
               ),
             ),
@@ -530,7 +530,7 @@ class _BookPageState extends State<_BookPage>
                     fontSize: 21,
                     height: 1.12,
                     fontWeight: FontWeight.w600,
-                    letterSpacing: -0.02em,
+                    letterSpacing: -0.02,
                     color: lab.ink,
                   ),
                 ),
@@ -545,7 +545,7 @@ class _BookPageState extends State<_BookPage>
                   style: TextStyle(
                     fontSize: 11,
                     height: 1.5,
-                    letterSpacing: 0.02em,
+                    letterSpacing: 0.02,
                     color: lab.soft,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -620,8 +620,6 @@ class _BookPageState extends State<_BookPage>
       ),
     );
   }
-
-
 }
 
 /// The jar you hold. The ring is ink appearing, not a timer running out.
@@ -651,6 +649,9 @@ class _PourTarget extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Listener(
+          // The jar is a painting, not a button: without this the press falls
+          // through the paper and nothing pours.
+          behavior: HitTestBehavior.opaque,
           onPointerDown: (_) => onDown(),
           onPointerUp: (_) => onUp(),
           onPointerCancel: (_) => onUp(),
@@ -692,7 +693,7 @@ class _PourTarget extends StatelessWidget {
             fontSize: 38,
             height: 1,
             fontWeight: FontWeight.w600,
-            letterSpacing: -0.04em,
+            letterSpacing: -0.04,
             color: lab.ink,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
@@ -744,7 +745,7 @@ class _CountTarget extends StatelessWidget {
             fontSize: 56,
             height: 1,
             fontWeight: FontWeight.w600,
-            letterSpacing: -0.05em,
+            letterSpacing: -0.05,
             color: lab.ink,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
