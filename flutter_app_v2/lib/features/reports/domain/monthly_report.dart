@@ -41,6 +41,24 @@ class ReportRow {
   bool get hasAddition => added > 0;
 }
 
+/// One item's share of a month, for the usage bars.
+///
+/// The bar length is not the amount — 5 g and 500 mL cannot share an axis. It
+/// is the fraction of the month's supply that went out, so a small bottle
+/// emptied reads as strongly as a big one; the number beside the bar carries
+/// the actual amount and unit.
+class UsageBar {
+  const UsageBar({required this.row, required this.share});
+
+  final ReportRow row;
+
+  /// How much of what the shelf held was used, 0–1.
+  final double share;
+
+  double get amount => row.used;
+  String get unit => row.unit;
+}
+
 /// One month of one shelf, ready to draw or print.
 class MonthlyReport {
   const MonthlyReport({
@@ -67,6 +85,30 @@ class MonthlyReport {
 
   /// Items that were actually drawn down. A restock-only row is not "consumed".
   int get itemsConsumed => rows.where((row) => row.used > 0).length;
+
+  /// The heaviest draws of the month, biggest share first.
+  ///
+  /// Restock-only rows are excluded: a bar is a picture of what the lab used,
+  /// and something that only arrived would draw a bar with nothing behind it.
+  /// Ties break alphabetically so the order is stable between rebuilds.
+  List<UsageBar> usageBars({int limit = 5}) {
+    final bars = <UsageBar>[];
+    for (final row in rows) {
+      if (row.used <= 0) continue;
+      // What the shelf held when the month began, plus whatever arrived in it.
+      final held = row.weHave + row.added;
+      final share = held <= 0
+          ? 1.0
+          : (row.used / held).clamp(0.0, 1.0).toDouble();
+      bars.add(UsageBar(row: row, share: share));
+    }
+    bars.sort((a, b) {
+      final byShare = b.share.compareTo(a.share);
+      if (byShare != 0) return byShare;
+      return a.row.name.toLowerCase().compareTo(b.row.name.toLowerCase());
+    });
+    return bars.take(limit).toList();
+  }
 
   /// The added column earns its place only when something was added. A sheet of
   /// zeroes hides the numbers a reader actually wants.
