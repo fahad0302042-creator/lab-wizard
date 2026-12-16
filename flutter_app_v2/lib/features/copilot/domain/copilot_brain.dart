@@ -46,6 +46,7 @@ class CopilotAnswer {
     this.bars = const [],
     this.options = const [],
     this.log,
+    this.month,
   });
 
   final CopilotKind kind;
@@ -74,6 +75,10 @@ class CopilotAnswer {
   /// The action to perform once the person confirms — or immediately, when the
   /// setting says so.
   final CopilotLog? log;
+
+  /// The month a usage answer is about, so the screen can step through months
+  /// without the person retyping the question.
+  final DateTime? month;
 }
 
 /// The write that an action answer intends to make.
@@ -451,6 +456,7 @@ abstract final class CopilotBrain {
           command: command,
           item: best.item,
           bars: top,
+          month: month,
           speech: 'No ${best.item.name} was logged in $label.',
         );
       }
@@ -467,6 +473,7 @@ abstract final class CopilotBrain {
         command: command,
         item: best.item,
         bars: top,
+        month: month,
         speech: buffer.toString(),
       );
     }
@@ -476,6 +483,7 @@ abstract final class CopilotBrain {
         kind: CopilotKind.answered,
         command: command,
         bars: const [],
+        month: month,
         speech: 'Nothing was logged in $label.',
       );
     }
@@ -488,6 +496,7 @@ abstract final class CopilotBrain {
       kind: CopilotKind.answered,
       command: command,
       bars: top,
+      month: month,
       speech: 'In $label: $events '
           '${events == 1 ? "log" : "logs"} across $items '
           '${items == 1 ? "item" : "items"}.$first',

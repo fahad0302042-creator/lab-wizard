@@ -128,7 +128,7 @@ class DashboardScreen extends ConsumerWidget {
               Expanded(
                 child: _DoorButton(
                   icon: Icons.playlist_add,
-                  label: 'Log a session',
+                  label: 'Batch log',
                   onTap: () => openSession(context),
                   secondary: true,
                 ),

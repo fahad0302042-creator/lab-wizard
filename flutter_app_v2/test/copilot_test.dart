@@ -217,6 +217,41 @@ void main() {
     });
   });
 
+  group('the shorthand you actually type', () {
+    test('"used" then the item then the amount', () {
+      final command = _parse('used hcl 200');
+      expect(command.intent, CopilotIntent.consume);
+      expect(command.amount, 200);
+      expect(command.query, 'hcl');
+    });
+
+    test('no verb at all: an item and a number is a use', () {
+      final command = _parse('hcl 200');
+      expect(command.intent, CopilotIntent.consume);
+      expect(command.amount, 200);
+      expect(command.query, 'hcl');
+    });
+
+    test('"add" is a restock, whichever side the number is on', () {
+      expect(_parse('add 200 hcl').intent, CopilotIntent.restock);
+      expect(_parse('add hcl 200').intent, CopilotIntent.restock);
+      expect(_parse('add hcl 200').amount, 200);
+    });
+
+    test('apparatus takes a count, not a volume', () {
+      final answer = _ask('used beakers 2');
+      expect(answer.kind, CopilotKind.acted);
+      expect(answer.unit, 'pcs');
+      expect(answer.to, 10);
+      expect(answer.log!.action, InventoryAction.breakage);
+    });
+
+    test('the amount can come first as well as last', () {
+      expect(_ask('used 2 beakers').to, 10);
+      expect(_ask('used 2 beakers').amount, 2);
+    });
+  });
+
   group('acting', () {
     test('using 200 of 450 leaves 250, and says so', () {
       final answer = _ask('used 200 ml of hcl');
@@ -320,6 +355,11 @@ void main() {
       expect(answer.speech, contains('300'));
       expect(answer.speech, contains('October 2026'));
       expect(answer.bars, isNotEmpty);
+    });
+
+    test('a usage answer knows which month it is about', () {
+      final answer = _ask('what did we use in October', logs: [_log()]);
+      expect(answer.month, DateTime(2026, 10, 1));
     });
 
     test('a usage question with no item summarises the month', () {
