@@ -104,7 +104,11 @@ Future<void> _loadFonts() async {
   final kalam = FontLoader('Kalam')
     ..addFont(rootBundle.load('assets/fonts/Kalam-Regular.ttf'))
     ..addFont(rootBundle.load('assets/fonts/Kalam-Bold.ttf'));
-  await Future.wait([caveat.load(), kalam.load()]);
+  // The framework ships MaterialIcons with the test bundle; without it every
+  // icon in a render is an empty square.
+  final icons = FontLoader('MaterialIcons')
+    ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+  await Future.wait([caveat.load(), kalam.load(), icons.load()]);
 }
 
 Future<void> _setUpView(WidgetTester tester) async {

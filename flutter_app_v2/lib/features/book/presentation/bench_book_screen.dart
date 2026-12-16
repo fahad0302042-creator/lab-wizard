@@ -552,8 +552,11 @@ class _BookPageState extends State<_BookPage>
                 ),
                 Expanded(
                   child: Center(
-                    child: item.isChemical
-                        ? _PourTarget(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (item.isChemical)
+                          _PourTarget(
                             item: item,
                             metrics: metrics,
                             ring: _ring,
@@ -562,31 +565,38 @@ class _BookPageState extends State<_BookPage>
                             onDown: _startPour,
                             onUp: _release,
                           )
-                        : _CountTarget(
+                        else
+                          _CountTarget(
                             item: item,
                             onMinus: () => widget.onCount(false),
                             onPlus: () => widget.onCount(true),
                           ),
+                        const SizedBox(height: 12),
+                        // Held open so the entry does not shove the page up
+                        // when it appears.
+                        SizedBox(
+                          height: 26,
+                          child: widget.ink == null
+                              ? null
+                              : _InkLine(
+                                  log: widget.ink!,
+                                  unit: item.unit,
+                                  onUndo: widget.onUndo,
+                                ),
+                        ),
+                        Text(
+                          widget.contextLine,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.4,
+                            color: lab.soft,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                Text(
-                  widget.contextLine,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.4,
-                    color: lab.soft,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                if (widget.ink != null)
-                  _InkLine(
-                    log: widget.ink!,
-                    unit: item.unit,
-                    onUndo: widget.onUndo,
-                  )
-                else
-                  const SizedBox(height: 26),
                 Row(
                   children: [
                     Text(
@@ -677,8 +687,8 @@ class _PourTarget extends StatelessWidget {
                     curve: LabMotion.enterCurve,
                     child: GlassJar(
                       metrics: metrics,
-                      width: 96,
-                      height: 138,
+                      width: 112,
+                      height: 158,
                       semanticLabel: '$level ${item.unit} left',
                     ),
                   ),
