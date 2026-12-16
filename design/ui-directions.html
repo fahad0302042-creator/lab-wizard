@@ -364,6 +364,64 @@
   @keyframes drainring{to{transform:rotate(360deg)}}
   .focus .lv{font:640 26px/1 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 
+  /* -------------------------------------------------------- 11 bench book */
+  .bk{display:grid;grid-template-columns:52px 1fr;gap:9px;height:100%}
+  .bk-index{display:flex;flex-direction:column;gap:6px;padding-top:2px}
+  .bk-tab{
+    writing-mode:vertical-rl;transform:rotate(180deg);
+    font:600 9px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;
+    padding:9px 5px;border-radius:8px;border:1px solid var(--hair);background:var(--card);
+    color:var(--soft);cursor:pointer;transition:.24s;
+  }
+  .bk-tab.on{background:var(--ink);color:#EDF4F1;border-color:var(--ink)}
+  .bk-pagewrap{position:relative;perspective:900px;min-height:0}
+  .bk-page{
+    position:absolute;inset:0;border-radius:10px;overflow:hidden;
+    background:
+      repeating-linear-gradient(180deg, rgba(210,221,219,.55) 0 1px, transparent 1px 26px),
+      var(--card);
+    border:1px solid var(--hair);
+    transform-origin:left center;
+    transition:transform .24s cubic-bezier(.35,.85,.25,1), opacity .24s, box-shadow .24s;
+    box-shadow:0 2px 0 rgba(255,255,255,.7) inset, 0 10px 22px -18px rgba(22,33,31,.6);
+    display:flex;flex-direction:column;padding:12px 12px 8px;
+  }
+  .bk-page.turn-l{transform:rotateY(-34deg) translateX(-8px);opacity:0;box-shadow:0 0 0 rgba(0,0,0,0)}
+  .bk-page.turn-r{transform:rotateY(26deg) translateX(10px);opacity:0;box-shadow:0 0 0 rgba(0,0,0,0)}
+  .bk-head{display:flex;flex-direction:column;gap:2px}
+  .bk-nm{font-size:15px;font-weight:640;letter-spacing:-.01em}
+  .bk-fx{font:400 9.5px/1.4 var(--mono);color:var(--soft)}
+  .bk-stage{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:6px 0}
+  .bk-margin{
+    position:absolute;font-family:var(--hand);font-size:17px;color:var(--sage);
+    opacity:.55;transition:opacity .3s, transform .3s;pointer-events:none;
+  }
+  .bk-m-left{left:2px;top:26%;transform:rotate(-8deg)}
+  .bk-m-right{right:2px;top:42%;transform:rotate(7deg);color:var(--clay)}
+  .bk-page.touch .bk-margin{opacity:1}
+  .bk-page.touch .bk-m-left{transform:rotate(-8deg) translateY(-3px)}
+  .bk-page.touch .bk-m-right{transform:rotate(7deg) translateY(3px)}
+  .bk-jarwrap{position:relative;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab}
+  .bk-ring{position:absolute;width:150px;height:150px;transform:rotate(-90deg);pointer-events:none}
+  .bk-ring circle{
+    fill:none;stroke:var(--sage);stroke-width:2;stroke-linecap:round;
+    stroke-dasharray:327;stroke-dashoffset:327;opacity:0;
+    transition:stroke-dashoffset .55s cubic-bezier(.2,.9,.2,1), opacity .2s;
+  }
+  .bk-jarwrap.holding .bk-ring circle{opacity:.85;stroke-dashoffset:0}
+  .bk-lv{font:640 30px/1 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .bk-lv em{font-size:12px;font-style:normal;font-weight:500;color:var(--soft);letter-spacing:0}
+  .bk-hint{font:600 8.5px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+  .bk-foot{display:flex;align-items:center;justify-content:space-between;padding-top:4px}
+  .bk-pageof{font:400 9.5px/1 var(--mono);color:var(--soft)}
+  .bk-arrows{display:flex;gap:6px}
+  .bk-arrows span{
+    width:26px;height:26px;border-radius:50%;border:1px solid var(--hair);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+    font-size:15px;color:var(--soft);line-height:1;
+  }
+  .bk-ink{font-family:var(--hand);font-size:14px;color:var(--clay);margin:4px 0 0;min-height:19px}
+
   /* --------------------------------------------------------------- footer */
   .footer{margin-top:56px;padding-top:24px;border-top:1px solid var(--hair);color:var(--soft);font-size:13.5px}
   .footer b{color:var(--ink)}
@@ -375,10 +433,10 @@
 <body>
 <div class="wrap">
 
-  <p class="eyebrow">Lab Wizard 2 · ten directions</p>
-  <h1>Ten ways the shelf could feel.</h1>
+  <p class="eyebrow">Lab Wizard 2 · eleven directions</p>
+  <h1>Eleven ways the shelf could feel.</h1>
   <p class="lede">
-    Same palette, same motion language — ten different <b>structures</b>. Each one below is a live
+    Same palette, same motion language — eleven different <b>structures</b>. The last one is a mix of two earlier ones. Each one below is a live
     phone screen: watch it for a few seconds before reading the text, because how it moves is the point.
     Pick a number and I'll build that one properly in Flutter, animations included.
   </p>
@@ -779,10 +837,62 @@
       </div></div>
     </section>
 
+
+    <!-- ============================================================ 11 -->
+    <section class="row" id="benchbook">
+      <div class="meta">
+        <span class="num">11</span>
+        <h2>The Bench Book</h2>
+        <p class="one">08 × 10. A notebook whose pages are specimens: one reagent per page, its actions
+          written in the margin, and a pour that lasts exactly as long as you hold.</p>
+        <dl class="facts">
+          <div><dt>From 08</dt><dd>Paper, index tabs, ruled lines, handwriting, a page that turns on its spine.</dd></div>
+          <div><dt>From 10</dt><dd>One item at a time, enormous; actions beside the object; a deliberate hold instead of a tap.</dd></div>
+          <div><dt>New</dt><dd>The pour is continuous — the level and the number drop while your thumb is down, and stop when you let go. The amount is what you poured, not what you typed.</dd></div>
+          <div class="warn"><dt>Trade-off</dt><dd>Still slow to find things: one page per item needs a search. And “hold to break a beaker” is the wrong gesture — apparatus keeps a tap-stepper.</dd></div>
+        </dl>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="bar"><span>Bench book</span><span class="dot"></span></div>
+        <div class="sheet">
+          <div class="bk">
+            <div class="bk-index">
+              <span class="bk-tab on">Shelf</span>
+              <span class="bk-tab">Today</span>
+              <span class="bk-tab">Oct</span>
+            </div>
+            <div class="bk-pagewrap">
+              <div class="bk-page" id="bkPage">
+                <div class="bk-head">
+                  <div class="bk-nm" id="bkName">Sulphuric acid</div>
+                  <div class="bk-fx" id="bkFx">H₂SO₄ · order at 100 mL</div>
+                </div>
+                <div class="bk-stage">
+                  <span class="bk-margin bk-m-left">use</span>
+                  <span class="bk-margin bk-m-right">add</span>
+                  <div class="bk-jarwrap" id="bkJar">
+                    <svg class="bk-ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/></svg>
+                    <div class="jar lg bk-jar"><div class="liquid" id="bkLiquid" style="height:74%"></div></div>
+                  </div>
+                  <div class="bk-lv"><span id="bkNum">370</span> <em id="bkUnit">mL</em></div>
+                  <div class="bk-hint" id="bkHint">hold the bottle to pour</div>
+                </div>
+                <div class="bk-foot">
+                  <span class="bk-pageof" id="bkOf">1 / 4</span>
+                  <div class="bk-arrows"><span id="bkPrev">‹</span><span id="bkNext">›</span></div>
+                </div>
+                <p class="bk-ink" id="bkInk">two pours this morning</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
   </div>
 
   <p class="footer">
-    Pick a number — <b>01</b> through <b>10</b> — or a combination (“the ledger’s rows, the pour’s
+    Pick a number — <b>01</b> through <b>11</b> — or a combination (“the ledger’s rows, the pour’s
     gesture”). I'll build it in Flutter with the real motion tokens, not a web imitation, and keep the
     parts of the current app that already work: the jar, the report, the batch log.
   </p>
@@ -884,6 +994,127 @@
   focus.addEventListener('pointerup', endHold);
   focus.addEventListener('pointerleave', endHold);
   focus.addEventListener('pointercancel', endHold);
+
+  // 11 — the bench book: pages turn, and holding the bottle pours.
+  const bk = {
+    page: document.getElementById('bkPage'),
+    jar: document.getElementById('bkJar'),
+    liquid: document.getElementById('bkLiquid'),
+    num: document.getElementById('bkNum'),
+    unit: document.getElementById('bkUnit'),
+    name: document.getElementById('bkName'),
+    fx: document.getElementById('bkFx'),
+    hint: document.getElementById('bkHint'),
+    ink: document.getElementById('bkInk'),
+    of: document.getElementById('bkOf'),
+    items: [
+      { name: 'Sulphuric acid', fx: 'H₂SO₄ · order at 100 mL', unit: 'mL', qty: 370, max: 500 },
+      { name: 'Hydrochloric acid', fx: 'HCl · order at 100 mL', unit: 'mL', qty: 260, max: 500 },
+      { name: 'Nitric acid', fx: 'HNO₃ · order at 250 mL', unit: 'mL', qty: 110, max: 500 },
+      { name: 'Beaker', fx: 'Glassware · 12 bought', unit: 'pcs', qty: 12, max: 12 }
+    ],
+    at: 0
+  };
+
+  function bkRender() {
+    const it = bk.items[bk.at];
+    bk.name.textContent = it.name;
+    bk.fx.textContent = it.fx;
+    bk.num.textContent = Math.round(it.qty);
+    bk.unit.textContent = it.unit;
+    bk.liquid.style.height = Math.max(2, (it.qty / it.max) * 100) + '%';
+    bk.liquid.classList.toggle('low', it.qty / it.max < .3);
+    bk.of.textContent = (bk.at + 1) + ' / ' + bk.items.length;
+  }
+
+  let bkBusy = false;
+  function bkTurn(dir) {
+    if (bkBusy) return;
+    bkBusy = true;
+    bk.page.classList.add(dir > 0 ? 'turn-r' : 'turn-l');
+    setTimeout(() => {
+      bk.at = (bk.at + dir + bk.items.length) % bk.items.length;
+      bkRender();
+      bk.page.classList.remove('turn-r', 'turn-l');
+      bkBusy = false;
+    }, 240);
+  }
+
+  document.getElementById('bkNext').addEventListener('click', () => bkTurn(1));
+  document.getElementById('bkPrev').addEventListener('click', () => bkTurn(-1));
+
+  // swipe the page, and let a touch ink the margin notes in
+  let bkSwipe = null;
+  bk.page.addEventListener('pointerdown', e => {
+    bkSwipe = { x: e.clientX, y: e.clientY };
+    bk.page.classList.add('touch');
+  });
+  bk.page.addEventListener('pointerup', e => {
+    bk.page.classList.remove('touch');
+    if (!bkSwipe) return;
+    const dx = e.clientX - bkSwipe.x;
+    const dy = e.clientY - bkSwipe.y;
+    bkSwipe = null;
+    if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy)) bkTurn(dx < 0 ? 1 : -1);
+  });
+
+  // the pour: continuous while held, stops where you let go
+  let pouring = false, bkPoured = 0, bkFrame = null, bkLast = 0;
+  const bkItem = () => bk.items[bk.at];
+
+  function bkStep(now) {
+    if (!pouring) return;
+    const dt = Math.min(48, now - bkLast) / 1000;
+    bkLast = now;
+    const it = bkItem();
+    const rate = it.unit === 'pcs' ? 2 : 96;        // pcs per second, or mL/s
+    const step = rate * dt;
+    const taken = Math.min(step, it.qty);
+    it.qty -= taken;
+    bkPoured += taken;
+    bkRender();
+    if (it.qty <= 0) { bkStop(); return; }
+    bkFrame = requestAnimationFrame(bkStep);
+  }
+
+  function bkStop() {
+    pouring = false;
+    bk.jar.classList.remove('holding');
+    if (bkFrame) cancelAnimationFrame(bkFrame);
+    bkFrame = null;
+    const it = bkItem();
+    if (bkPoured >= (it.unit === 'pcs' ? 1 : 2)) {
+      const amount = it.unit === 'pcs' ? Math.round(bkPoured) : Math.round(bkPoured);
+      const right = new Date();
+      bk.hint.textContent = 'logged · undo';
+      bk.ink.textContent = 'poured ' + amount + ' ' + it.unit +
+        ' · ' + String(right.getHours()).padStart(2, '0') + ':' +
+        String(right.getMinutes()).padStart(2, '0') + ' · undo';
+      setTimeout(() => {
+        if (!pouring) bk.hint.textContent = 'hold the bottle to pour';
+      }, 2400);
+    } else {
+      bk.hint.textContent = 'hold the bottle to pour';
+    }
+    bkPoured = 0;
+  }
+
+  bk.jar.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    if (pouring) return;
+    pouring = true;
+    bkPoured = 0;
+    bkLast = performance.now();
+    bk.jar.classList.add('holding');
+    bk.page.classList.add('touch');
+    bk.hint.textContent = 'pouring…';
+    bkFrame = requestAnimationFrame(bkStep);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+    bk.jar.addEventListener(ev, () => { if (pouring) bkStop(); })
+  );
+
+  bkRender();
 </script>
 </body>
 </html>
