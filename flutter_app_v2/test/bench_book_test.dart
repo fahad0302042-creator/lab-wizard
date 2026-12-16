@@ -90,11 +90,12 @@ Future<_Shelf> _pump(WidgetTester tester) async {
 }
 
 /// A press, held, then let go — the pour gesture as the pointer layer sees it.
+/// Nothing is pumped before the hold, so the length of the hold is the length
+/// of the press: a brush is 20 ms, a pour is half a second.
 Future<void> _holdFor(WidgetTester tester, Duration hold) async {
   final gesture = await tester.startGesture(
     tester.getCenter(find.byType(GlassJar)),
   );
-  await tester.pump(const Duration(milliseconds: 60));
   await tester.pump(hold);
   await gesture.up();
   await tester.pumpAndSettle();
@@ -140,7 +141,7 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.chevron_right));
     await tester.pumpAndSettle();
-    await _holdFor(tester, const Duration(milliseconds: 10));
+    await _holdFor(tester, const Duration(milliseconds: 20));
 
     expect(shelf.writes, isEmpty);
     expect(find.text('Undo'), findsNothing);
