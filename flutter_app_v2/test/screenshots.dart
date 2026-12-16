@@ -9,6 +9,8 @@ import 'package:lab_wizard_v2/core/widgets/jar_metrics.dart';
 import 'package:lab_wizard_v2/core/widgets/shelf_row.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/item_view.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
+import 'package:lab_wizard_v2/features/reports/domain/monthly_report.dart';
+import 'package:lab_wizard_v2/features/reports/presentation/usage_bars.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/item_sheet.dart';
 
 /// Screenshots of the real widgets, rendered on a runner and uploaded as an
@@ -40,6 +42,18 @@ void main() {
     await expectLater(
       find.byKey(const ValueKey<String>('shot')),
       matchesGoldenFile('goldens/item_sheet.png'),
+    );
+  });
+
+  testWidgets('the usage bars', (tester) async {
+    await _setUpView(tester);
+    await tester.pumpWidget(
+      _app(dark: false, child: const _BarsScreen()),
+    );
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byKey(const ValueKey<String>('shot')),
+      matchesGoldenFile('goldens/usage_bars.png'),
     );
   });
 
@@ -445,6 +459,109 @@ class _SheetDemo extends StatelessWidget {
             kind: ItemKind.chemical,
           ),
           child: const Text('Open hydrochloric acid'),
+        ),
+      ),
+    );
+  }
+}
+
+const _demoBars = <UsageBar>[
+  UsageBar(
+    share: .92,
+    row: ReportRow(
+      id: 'hcl',
+      name: 'Hydrochloric acid',
+      subtitle: 'HCl',
+      unit: 'mL',
+      weHave: 500,
+      added: 0,
+      nowHave: 500,
+      used: 460,
+      left: 40,
+    ),
+  ),
+  UsageBar(
+    share: .64,
+    row: ReportRow(
+      id: 'naoh',
+      name: 'Sodium hydroxide',
+      subtitle: 'NaOH',
+      unit: 'g',
+      weHave: 500,
+      added: 0,
+      nowHave: 500,
+      used: 320,
+      left: 180,
+    ),
+  ),
+  UsageBar(
+    share: .38,
+    row: ReportRow(
+      id: 'cuso4',
+      name: 'Copper sulfate',
+      subtitle: 'CuSO₄·5H₂O',
+      unit: 'g',
+      weHave: 250,
+      added: 0,
+      nowHave: 250,
+      used: 95,
+      left: 155,
+    ),
+  ),
+  UsageBar(
+    share: .12,
+    row: ReportRow(
+      id: 'beaker',
+      name: 'Beaker, 250 mL',
+      subtitle: 'Glassware',
+      unit: 'pcs',
+      weHave: 8,
+      added: 0,
+      nowHave: 8,
+      used: 1,
+      left: 7,
+    ),
+  ),
+];
+
+class _BarsScreen extends StatelessWidget {
+  const _BarsScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final lab = context.lab;
+    return Scaffold(
+      backgroundColor: lab.bone,
+      body: RepaintBoundary(
+        key: const ValueKey<String>('shot'),
+        child: Container(
+          width: 390,
+          height: 844,
+          color: lab.bone,
+          padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'December 2026 · Chemicals',
+                style: TextStyle(
+                  fontFamily: 'Caveat',
+                  fontSize: 17,
+                  color: lab.soft,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                decoration: BoxDecoration(
+                  color: lab.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: lab.hair),
+                ),
+                child: const UsageBars(bars: _demoBars),
+              ),
+            ],
+          ),
         ),
       ),
     );

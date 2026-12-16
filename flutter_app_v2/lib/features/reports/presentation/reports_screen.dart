@@ -19,6 +19,7 @@ import '../data/closed_months.dart';
 import '../data/report_pdf.dart';
 import '../data/report_organization.dart';
 import '../domain/monthly_report.dart';
+import 'usage_bars.dart';
 
 /// The monthly sheet, on screen and on paper.
 ///
@@ -193,6 +194,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             logs: state.logs,
             month: _month,
           );
+    final usage = report.usageBars();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
@@ -239,6 +241,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ),
         const SizedBox(height: 14),
         _KpiStrip(report: report),
+        if (usage.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          UsageBars(bars: usage),
+        ],
         const SizedBox(height: 16),
         if (report.isEmpty)
           Padding(
