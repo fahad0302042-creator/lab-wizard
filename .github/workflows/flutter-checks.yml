@@ -162,8 +162,38 @@ jobs:
         run: flutter pub get
 
       - name: Render screenshots
+        id: render
         continue-on-error: true
-        run: flutter test --update-goldens test/screenshots.dart
+        run: |
+          set -o pipefail
+          flutter test --update-goldens test/screenshots.dart 2>&1 | tee "$RUNNER_TEMP/renders.txt"
+
+      # A preview job that fails quietly is worse than no preview job: the
+      # renders are only useful if the reason they are missing is legible from
+      # a phone.
+      - name: Say why the renders are missing
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RENDER: ${{ steps.render.outcome }}
+        run: |
+          {
+            echo "### renders — **$RENDER**"
+            echo ""
+            echo "written:"
+            echo '```'
+            ls -l test/goldens 2>/dev/null || echo "no goldens directory"
+            echo '```'
+            echo "<details><summary>flutter test --update-goldens</summary>"
+            echo ""
+            echo '```'
+            tail -c 20000 "$RUNNER_TEMP/renders.txt" 2>/dev/null || echo "no output"
+            echo '```'
+            echo ""
+            echo "</details>"
+          } > "$RUNNER_TEMP/renders.md"
+          gh pr comment "$PR" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/renders.md"
 
       - name: Upload screenshots
         if: always()
