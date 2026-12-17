@@ -7,7 +7,7 @@ import '../core/motion.dart';
 import '../core/notifications/notification_service.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/presentation/auth_screen.dart';
-import '../features/dashboard/presentation/dashboard_screen.dart';
+import '../features/book/presentation/bench_book_screen.dart';
 import '../features/inventory/domain/models.dart';
 import '../features/reports/presentation/reports_screen.dart';
 import '../features/scanner/presentation/scanner_screen.dart';
@@ -69,7 +69,7 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell>
     with WidgetsBindingObserver {
-  HomeTab _tab = HomeTab.dashboard;
+  HomeTab _tab = HomeTab.book;
 
   @override
   void initState() {
@@ -104,7 +104,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      DashboardScreen(onOpenTab: _open),
+      BenchBookScreen(onOpenTab: _open),
       const ShelfScreen(kind: ItemKind.chemical),
       const ShelfScreen(kind: ItemKind.apparatus),
       ScannerScreen(active: _tab == HomeTab.scanner),
@@ -163,7 +163,7 @@ class _NavBar extends StatelessWidget {
   /// Short words, because five tabs at ten pixels have to share a phone's
   /// width. "GEAR" is the store-room word for apparatus.
   static const _labels = {
-    HomeTab.dashboard: 'HOME',
+    HomeTab.book: 'BOOK',
     HomeTab.chemicals: 'CHEMS',
     HomeTab.apparatus: 'GEAR',
     HomeTab.scanner: 'SCAN',

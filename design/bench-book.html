@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#E8EFED">
+<title>Bench Book — working prototype</title>
+<style>
+  :root{
+    --bone:#E8EFED; --card:#FAFCFB; --ink:#16211F; --soft:#5A6C65;
+    --hair:#D2DDDB; --sage:#2A7460; --sage-2:#3E8C74; --sage-pale:#DCE9E4;
+    --clay:#8E5B22; --berry:#AE3F4E;
+    --hand:"Caveat","Segoe Script","Bradley Hand",cursive;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bone); color:var(--ink); font-family:var(--sans);
+    -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+    overscroll-behavior:none; user-select:none;
+  }
+  #app{height:100dvh;max-width:540px;margin:0 auto;display:flex;flex-direction:column;position:relative;overflow:hidden}
+
+  /* ------------------------------------------------------------- ribbon */
+  #ribbon{
+    flex:0 0 auto;display:flex;align-items:center;gap:10px;
+    padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px;
+  }
+  #ribbon .who{font-size:12px;letter-spacing:.02em;color:var(--soft);flex:1;min-width:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #orderline{
+    display:inline-flex;align-items:center;gap:6px;font:600 10.5px/1 var(--sans);
+    letter-spacing:.1em;text-transform:uppercase;color:var(--clay);
+    background:#F3E9DA;border:1px solid #E4D3B8;border-radius:999px;padding:7px 11px;
+    border:0;cursor:pointer;
+  }
+  #orderline.quiet{color:var(--soft);background:transparent;border:1px solid var(--hair)}
+  #more{
+    width:34px;height:34px;border-radius:50%;border:1px solid var(--hair);background:var(--card);
+    color:var(--soft);font-size:16px;line-height:1;cursor:pointer;flex:0 0 auto;
+  }
+
+  /* ---------------------------------------------------------------- view */
+  #view{flex:1;position:relative;min-height:0;overflow:hidden}
+
+  .page{
+    position:absolute;inset:0;padding:0 16px 8px;
+    display:flex;flex-direction:column;
+    background:var(--bone);
+    transition:transform .3s cubic-bezier(.3,.85,.25,1), opacity .24s;
+    transform-origin:left center;
+  }
+  .page.gone-l{transform:rotateY(-30deg) translateX(-10px);opacity:0}
+  .page.gone-r{transform:rotateY(26deg) translateX(12px);opacity:0}
+  .page.enter-r{animation:enterR .3s cubic-bezier(.3,.85,.25,1) both}
+  .page.enter-l{animation:enterL .3s cubic-bezier(.3,.85,.25,1) both}
+  @keyframes enterR{from{transform:rotateY(18deg) translateX(16px);opacity:0}to{transform:none;opacity:1}}
+  @keyframes enterL{from{transform:rotateY(-18deg) translateX(-16px);opacity:0}to{transform:none;opacity:1}}
+
+  .paper{
+    flex:1;min-height:0;display:flex;flex-direction:column;
+    background:
+      repeating-linear-gradient(180deg, rgba(210,221,219,.5) 0 1px, transparent 1px 27px),
+      var(--card);
+    border:1px solid var(--hair);border-radius:12px;
+    box-shadow:0 1px 0 rgba(255,255,255,.8) inset, 0 14px 30px -24px rgba(22,33,31,.7);
+    padding:14px 14px 10px;position:relative;overflow:hidden;
+  }
+
+  /* -------------------------------------------------------- specimen page */
+  .head{flex:0 0 auto}
+  .nm{font-size:19px;font-weight:650;letter-spacing:-.015em;line-height:1.1}
+  .fx{font:400 10.5px/1.5 var(--mono);color:var(--soft);margin-top:2px}
+  .stage{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:8px;padding:6px 0}
+  .margin{
+    position:absolute;font-family:var(--hand);font-size:19px;color:var(--sage);
+    opacity:.5;transition:.3s;pointer-events:none;
+  }
+  .margin.l{left:2px;top:24%;transform:rotate(-8deg)}
+  .margin.r{right:2px;top:40%;transform:rotate(7deg);color:var(--clay)}
+  .touching .margin{opacity:1}
+
+  .jarwrap{position:relative;display:flex;align-items:center;justify-content:center;
+    touch-action:none;cursor:grab;padding:14px}
+  .ring{position:absolute;width:184px;height:184px;transform:rotate(-90deg);pointer-events:none}
+  .ring circle{fill:none;stroke:var(--sage);stroke-width:2;stroke-linecap:round;
+    stroke-dasharray:440;stroke-dashoffset:440;opacity:0;
+    transition:stroke-dashoffset .6s cubic-bezier(.2,.9,.2,1), opacity .25s}
+  .jarwrap.holding .ring circle{opacity:.9;stroke-dashoffset:0}
+
+  .jar{
+    position:relative;width:96px;height:138px;border-radius:18px 18px 22px 22px;
+    background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(232,239,237,.5));
+    border:2px solid #C7D5D1;overflow:hidden;
+  }
+  .jar::before{content:"";position:absolute;top:-2px;left:50%;transform:translateX(-50%);
+    width:44px;height:8px;border-radius:3px;background:#C7D5D1}
+  .jar .liquid{
+    position:absolute;left:-3px;right:-3px;bottom:-4px;height:74%;
+    background:linear-gradient(180deg,#6FB3A0,#2A7460);
+    border-radius:44% 44% 14px 14px / 10% 10% 8px 8px;
+    transform-origin:bottom center;
+    animation:settle 3.2s cubic-bezier(.22,.9,.28,1) infinite;
+  }
+  .jar .liquid.low{background:linear-gradient(180deg,#D6A25F,#8E5B22)}
+  .jar .liquid.out{background:linear-gradient(180deg,#DE7C88,#AE3F4E)}
+  @keyframes settle{
+    0%,100%{border-radius:44% 44% 14px 14px / 10% 10% 8px 8px}
+    42%{border-radius:52% 38% 14px 14px / 15% 8% 8px 8px}
+    72%{border-radius:38% 52% 14px 14px / 8% 13% 8px 8px}
+  }
+  .notch{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed var(--clay);opacity:.7}
+
+  .lv{font:650 40px/1 var(--sans);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+  .lv em{font-size:14px;font-style:normal;font-weight:500;color:var(--soft);letter-spacing:0}
+  .hint{font:600 9px/1.3 var(--sans);letter-spacing:.15em;text-transform:uppercase;color:var(--soft);text-align:center}
+  .ctx{font-size:12px;color:var(--soft);text-align:center;line-height:1.4;max-width:24ch}
+
+  .stepper{display:flex;align-items:center;gap:14px}
+  .stepper button{
+    width:44px;height:44px;border-radius:50%;border:1px solid var(--hair);background:var(--card);
+    font-size:20px;color:var(--ink);cursor:pointer;
+  }
+  .stepper button:active{transform:scale(.94)}
+
+  .ink{
+    flex:0 0 auto;min-height:24px;font-family:var(--hand);font-size:16px;color:var(--clay);
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  }
+  .ink button{
+    font:600 11px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;
+    background:none;border:0;color:var(--sage);padding:6px 2px;cursor:pointer;
+  }
+  .foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding-top:4px}
+  .pgof{font:400 10px/1 var(--mono);color:var(--soft)}
+  .arrows{display:flex;gap:8px}
+  .arrows button{
+    width:32px;height:32px;border-radius:50%;border:1px solid var(--hair);background:transparent;
+    color:var(--soft);font-size:16px;line-height:1;cursor:pointer;
+  }
+
+  /* ----------------------------------------------------------- index */
+  .search{
+    display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--hair);
+    border-radius:11px;padding:9px 12px;margin-bottom:10px;
+  }
+  .search input{border:0;outline:0;background:none;flex:1;font-size:14px;color:var(--ink);min-width:0}
+  .search input::placeholder{color:var(--soft)}
+  .list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+  .row{
+    display:flex;align-items:center;gap:11px;padding:10px 2px;border-bottom:1px solid var(--hair);
+    cursor:pointer;
+  }
+  .row:first-child{border-top:1px solid var(--ink)}
+  .row .bar{
+    width:34px;height:44px;border-radius:7px;background:#DCE7E3;position:relative;overflow:hidden;flex:0 0 auto;
+    border:1px solid #C7D5D1;
+  }
+  .row .bar i{position:absolute;left:0;right:0;bottom:0;background:var(--sage);display:block}
+  .row .bar i.low{background:var(--clay)}
+  .row .bar i.out{background:var(--berry)}
+  .row .t{flex:1;min-width:0}
+  .row .t .n{font-size:13.5px;font-weight:560;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .t .s{font:400 10.5px/1.4 var(--mono);color:var(--soft)}
+  .row .v{font:600 13px/1 var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+  .row .v small{display:block;font:400 9px/1.6 var(--sans);letter-spacing:.1em;color:var(--soft)}
+  .empty{color:var(--soft);font-family:var(--hand);font-size:16px;padding:20px 2px}
+
+  /* ---------------------------------------------------------- today */
+  .tl{flex:1;overflow-y:auto;padding-left:18px;position:relative}
+  .tl::before{content:"";position:absolute;left:5px;top:6px;bottom:0;width:1px;background:var(--hair)}
+  .entry{position:relative;padding:9px 0 13px}
+  .entry::before{
+    content:"";position:absolute;left:-17px;top:14px;width:7px;height:7px;border-radius:50%;
+    background:var(--card);border:1.5px solid var(--sage);
+  }
+  .entry.restock::before{border-color:var(--clay)}
+  .entry.breakage::before{border-color:var(--berry)}
+  .entry .t{font:600 9.5px/1 var(--mono);color:var(--soft);letter-spacing:.06em}
+  .entry .w{font-size:13.5px;margin:3px 0 1px}
+  .entry .q{font:400 11px/1.4 var(--mono);color:var(--soft)}
+  .entry button{
+    font:600 10px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--sage);
+    background:none;border:0;padding:6px 0 0;cursor:pointer;
+  }
+
+  /* ---------------------------------------------------------- month */
+  .monhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .monhead .m{font-size:15px;font-weight:640}
+  .monhead .n{display:flex;gap:8px}
+  .navbtn{
+    width:30px;height:30px;border-radius:50%;border:1px solid var(--hair);background:transparent;
+    color:var(--soft);font-size:15px;line-height:1;cursor:pointer;
+  }
+  .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px}
+  .kp div{background:var(--card);border:1px solid var(--hair);border-radius:10px;padding:8px 9px}
+  .kp b{display:block;font:650 18px/1.1 var(--sans);letter-spacing:-.02em}
+  .kp span{font:600 8px/1.4 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--soft)}
+  .bars{background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:11px 12px 6px;margin-bottom:10px}
+  .bars h4{margin:0 0 2px;font:600 8.5px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--soft)}
+  .bars .cap{font-family:var(--hand);font-size:14px;color:var(--soft);margin:0 0 9px}
+  .brow{margin-bottom:9px}
+  .brow .lab{display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:4px}
+  .brow .lab span:last-child{font:600 10.5px/1 var(--mono);color:var(--soft)}
+  .track{height:5px;border-radius:3px;background:#E4EDE9;overflow:hidden}
+  .track i{display:block;height:100%;background:var(--sage);width:0;border-radius:3px;
+    transition:width .5s cubic-bezier(.2,.9,.2,1)}
+  .share{
+    width:100%;padding:12px;border-radius:11px;border:1px solid var(--hair);background:var(--card);
+    font:600 12px/1 var(--sans);color:var(--ink);cursor:pointer;
+  }
+  .share small{display:block;font:400 10px/1.4 var(--sans);color:var(--soft);margin-top:4px;letter-spacing:0;text-transform:none}
+
+  /* ----------------------------------------------------------- tabs */
+  #tabs{
+    flex:0 0 auto;display:flex;gap:4px;padding:8px 12px calc(8px + var(--safe-b));
+    border-top:1px solid var(--hair);background:rgba(232,239,237,.92);backdrop-filter:blur(8px);
+  }
+  #tabs button{
+    flex:1;border:0;background:none;padding:9px 4px 7px;border-radius:10px;cursor:pointer;
+    font:600 9.5px/1.2 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--soft);
+  }
+  #tabs button.on{color:var(--ink);background:var(--card);box-shadow:0 1px 0 rgba(0,0,0,.03);border:1px solid var(--hair)}
+  #tabs button b{display:block;font-size:15px;margin-bottom:3px;font-weight:400}
+
+  /* --------------------------------------------------------- sheet */
+  .scrim{
+    position:fixed;inset:0;background:rgba(22,33,31,.32);opacity:0;pointer-events:none;
+    transition:opacity .24s;z-index:20;
+  }
+  .scrim.on{opacity:1;pointer-events:auto}
+  .sheet{
+    position:fixed;left:0;right:0;bottom:0;z-index:21;max-width:540px;margin:0 auto;
+    background:var(--card);border-radius:18px 18px 0 0;padding:16px 16px calc(18px + var(--safe-b));
+    transform:translateY(102%);transition:transform .3s cubic-bezier(.3,.85,.25,1);
+    box-shadow:0 -18px 40px -22px rgba(22,33,31,.6);
+  }
+  .sheet.on{transform:none}
+  .sheet h3{margin:0 0 12px;font-size:16px;font-weight:650;letter-spacing:-.01em}
+  .field{margin-bottom:10px}
+  .field label{display:block;font:600 9.5px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin-bottom:5px}
+  .field input,.field select{
+    width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--hair);
+    background:var(--bone);font-size:14px;color:var(--ink);outline:0;
+  }
+  .row2{display:flex;gap:9px}
+  .row2 .field{flex:1}
+  .btn{
+    width:100%;padding:13px;border-radius:11px;border:0;background:var(--ink);color:#EDF4F1;
+    font:600 13px/1 var(--sans);letter-spacing:.02em;cursor:pointer;margin-top:6px;
+  }
+  .btn.ghost{background:transparent;color:var(--soft);border:1px solid var(--hair);margin-top:8px}
+  .btn.danger{background:transparent;color:var(--berry);border:1px solid #E6C6CA}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="ribbon">
+    <span class="who" id="who">Bench Book · prototype</span>
+    <button id="orderline" class="quiet">nothing needs ordering</button>
+    <button id="more" aria-label="More">⋯</button>
+  </div>
+  <div id="view"></div>
+  <nav id="tabs">
+    <button data-tab="shelf" class="on"><b>▤</b>Shelf</button>
+    <button data-tab="index"><b>≡</b>Index</button>
+    <button data-tab="today"><b>◷</b>Today</button>
+    <button data-tab="month"><b>▥</b>Month</button>
+  </nav>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ------------------------------------------------------------- state */
+  const KEY = "benchbook.proto.v1";
+  const now = () => new Date();
+
+  const seed = () => ({
+    org: "Science College",
+    items: [
+      { id: "h2so4", name: "Sulphuric acid", fx: "H₂SO₄", kind: "chem", unit: "mL", qty: 370, max: 500, order: 100, notes: "Acid cabinet." },
+      { id: "hcl",   name: "Hydrochloric acid", fx: "HCl", kind: "chem", unit: "mL", qty: 260, max: 500, order: 100, notes: "" },
+      { id: "hno3",  name: "Nitric acid", fx: "HNO₃", kind: "chem", unit: "mL", qty: 110, max: 500, order: 250, notes: "" },
+      { id: "naoh",  name: "Sodium hydroxide", fx: "NaOH", kind: "chem", unit: "g", qty: 80, max: 500, order: 100, notes: "" },
+      { id: "cuso4", name: "Copper sulfate", fx: "CuSO₄", kind: "chem", unit: "g", qty: 420, max: 500, order: 100, notes: "" },
+      { id: "beaker", name: "Beaker, 250 mL", fx: "Glassware", kind: "app", unit: "pcs", qty: 12, max: 12, order: 4, notes: "" },
+      { id: "burette", name: "Burette, 50 mL", fx: "Glassware", kind: "app", unit: "pcs", qty: 2, max: 4, order: 2, notes: "" }
+    ],
+    logs: [],
+    at: "h2so4"
+  });
+
+  let state = load();
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return seed();
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.items) || !parsed.items.length) return seed();
+      return parsed;
+    } catch (e) { return seed(); }
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const item = (id) => state.items.find(i => i.id === id);
+  const current = () => item(state.at) || state.items[0];
+  const fmt = (n) => (Math.round(n * 10) / 10).toString().replace(/\.0$/, "");
+  const fillOf = (it) => Math.max(0, Math.min(1, it.max > 0 ? it.qty / it.max : 0));
+  const signal = (it) => it.qty <= 0 ? "out" : (it.order > 0 && it.qty <= it.order ? "low" : "");
+  const shortList = () => state.items.filter(i => signal(i)).sort((a, b) => fillOf(a) - fillOf(b));
+
+  function hhmm(d) {
+    const x = new Date(d);
+    return String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0");
+  }
+  const monthKey = (d) => { const x = new Date(d); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0"); };
+  const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+  let view = "shelf";
+  let monthAt = new Date(now().getFullYear(), now().getMonth(), 1);
+  let lastLog = null;         // for the ink undo line
+
+  /* -------------------------------------------------------------- render */
+  const $view = document.getElementById("view");
+  const $tabs = document.getElementById("tabs");
+
+  function render() {
+    document.getElementById("who").textContent =
+      state.org ? state.org + " · Bench Book" : "Bench Book";
+    const short = shortList();
+    const $o = document.getElementById("orderline");
+    if (short.length) {
+      $o.className = "";
+      $o.textContent = short.length + (short.length === 1 ? " needs ordering" : " need ordering");
+    } else {
+      $o.className = "quiet";
+      $o.textContent = "nothing needs ordering";
+    }
+    [...$tabs.children].forEach(b => b.classList.toggle("on", b.dataset.tab === view));
+
+    if (view === "shelf") renderShelf();
+    if (view === "index") renderIndex();
+    if (view === "today") renderToday();
+    if (view === "month") renderMonth();
+  }
+
+  /* -------------------------------------------------------- shelf: page */
+  function renderShelf() {
+    const it = current();
+    if (!it) return;
+    const idx = state.items.findIndex(i => i.id === it.id);
+    const s = signal(it);
+    const isChem = it.kind === "chem";
+
+    $view.innerHTML = `
+      <div class="page" id="page">
+        <div class="paper" id="paper">
+          <div class="head">
+            <div class="nm">${esc(it.name)}</div>
+            <div class="fx">${esc(it.fx || "")}${it.order > 0 ? " · order at " + fmt(it.order) + " " + it.unit : ""}</div>
+          </div>
+          <div class="stage" id="stage">
+            <span class="margin l">use</span>
+            <span class="margin r">add</span>
+            ${isChem ? `
+              <div class="jarwrap" id="jarwrap">
+                <svg class="ring" viewBox="0 0 160 160"><circle cx="80" cy="80" r="70"/></svg>
+                <div class="jar" id="jar">
+                  <div class="liquid ${s}" id="liquid" style="height:${Math.round(fillOf(it) * 100)}%"></div>
+                  ${it.order > 0 ? `<div class="notch" style="bottom:${Math.round((it.order / Math.max(it.max, 1)) * 100)}%"></div>` : ""}
+                </div>
+              </div>
+              <div class="lv"><span id="lvnum">${fmt(it.qty)}</span> <em>${it.unit}</em></div>
+              <div class="hint" id="hint">hold the bottle to pour</div>
+            ` : `
+              <div class="jar" style="border-radius:16px;width:96px;height:118px">
+                <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+                  font:650 34px/1 var(--sans);letter-spacing:-.03em;color:var(--ink)">${fmt(it.qty)}</div>
+              </div>
+              <div class="stepper">
+                <button id="minus" aria-label="One fewer">−</button>
+                <div class="hint">${it.unit}</div>
+                <button id="plus" aria-label="One more">+</button>
+              </div>
+            `}
+            <div class="ctx" id="ctx">${contextLine(it)}</div>
+          </div>
+          <div class="ink" id="ink"></div>
+          <div class="foot">
+            <span class="pgof">${idx + 1} / ${state.items.length}</span>
+            <div class="arrows">
+              <button id="prev" aria-label="Previous">‹</button>
+              <button id="next" aria-label="Next">›</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    paintInk();
+    wireShelf(it);
+  }
+
+  function contextLine(it) {
+    const mine = state.logs.filter(l => l.itemId === it.id).sort((a, b) => new Date(b.at) - new Date(a.at));
+    if (!mine.length) return "Nothing logged yet.";
+    const last = mine[0];
+    const when = new Date(last.at);
+    const days = Math.floor((now() - when) / 86400000);
+    const ago = days <= 0 ? "today" : days === 1 ? "yesterday" : days + " days ago";
+    const verb = last.action === "restock" ? "restocked" : last.action === "breakage" ? "broken" : "used";
+    return `${verb} ${fmt(last.amount)} ${it.unit} · ${ago}`;
+  }
+
+  function wireShelf(it) {
+    const page = document.getElementById("page");
+    const paper = document.getElementById("paper");
+    const stage = document.getElementById("stage");
+    const isChem = it.kind === "chem";
+
+    // margins ink in on touch
+    stage.addEventListener("pointerdown", () => paper.classList.add("touching"));
+    stage.addEventListener("pointerup", () => paper.classList.remove("touching"));
+    stage.addEventListener("pointercancel", () => paper.classList.remove("touching"));
+
+    document.getElementById("prev").onclick = () => turn(-1);
+    document.getElementById("next").onclick = () => turn(1);
+
+    // swipe the page
+    let sx = 0, sy = 0, down = false;
+    page.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("#jarwrap") || e.target.closest(".stepper") || e.target.closest("button")) return;
+      down = true; sx = e.clientX; sy = e.clientY;
+    });
+    page.addEventListener("pointerup", (e) => {
+      if (!down) return;
+      down = false;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy)) turn(dx < 0 ? 1 : -1);
+    });
+
+    if (isChem) {
+      wirePour(it);
+    } else {
+      document.getElementById("minus").onclick = () => stepCount(it, "breakage", 1);
+      document.getElementById("plus").onclick = () => stepCount(it, "restock", 1);
+    }
+  }
+
+  function turn(dir) {
+    const page = document.getElementById("page");
+    if (!page || page.dataset.busy) return;
+    page.dataset.busy = "1";
+    page.classList.add(dir > 0 ? "gone-l" : "gone-r");
+    const n = state.items.length;
+    const idx = state.items.findIndex(i => i.id === state.at);
+    const nextIdx = ((idx + dir) % n + n) % n;
+    setTimeout(() => {
+      state.at = state.items[nextIdx].id;
+      save();
+      lastLog = null;
+      render();
+      const fresh = document.getElementById("page");
+      if (fresh) {
+        fresh.classList.add(dir > 0 ? "enter-r" : "enter-l");
+        setTimeout(() => fresh.classList.remove("enter-r", "enter-l"), 320);
+      }
+    }, 190);
+  }
+
+  /* ------------------------------------------------------------ pouring */
+  function wirePour(it) {
+    const wrap = document.getElementById("jarwrap");
+    const liquid = document.getElementById("liquid");
+    const num = document.getElementById("lvnum");
+    const hint = document.getElementById("hint");
+    const jar = document.getElementById("jar");
+
+    const rate = Math.max(28, it.max * 0.32);   // units per second
+    let holding = false, poured = 0, startQty = it.qty, raf = null, prev = 0;
+
+    const paint = () => {
+      const pct = Math.max(0, Math.min(100, (it.qty / Math.max(it.max, 1)) * 100));
+      liquid.style.height = pct + "%";
+      liquid.className = "liquid " + signal(it);
+      num.textContent = fmt(it.qty);
+    };
+
+    const step = (t) => {
+      if (!holding) return;
+      const dt = Math.min(60, t - prev) / 1000;
+      prev = t;
+      const take = Math.min(rate * dt, it.qty);
+      it.qty -= take;
+      poured += take;
+      paint();
+      if (it.qty <= 0) { stop(true); return; }
+      raf = requestAnimationFrame(step);
+    };
+
+    const start = () => {
+      if (holding) return;
+      holding = true; poured = 0; startQty = it.qty; prev = performance.now();
+      wrap.classList.add("holding");
+      jar.animate ? jar.animate([{transform:"scale(1)"},{transform:"scale(.985)"}],{duration:160,direction:"alternate",fill:"backwards"}) : null;
+      hint.textContent = "pouring…";
+      raf = requestAnimationFrame(step);
+      buzz(12);
+    };
+
+    const stop = (emptied) => {
+      if (!holding) return;
+      holding = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = null;
+      wrap.classList.remove("holding");
+      const floor = it.unit === "pcs" ? 0.5 : 1.5;
+      if (poured >= floor) {
+        const amount = Math.round(poured * 10) / 10;
+        logEntry(it, "consume", amount);
+        hint.textContent = "logged · undo below";
+        buzz(18);
+      } else {
+        it.qty = startQty;      // a brush of the thumb is not a pour
+        paint();
+        hint.textContent = "hold the bottle to pour";
+      }
+      if (emptied) hint.textContent = "empty — order it";
+      save();
+    };
+
+    wrap.addEventListener("pointerdown", (e) => { e.stopPropagation(); start(); });
+    ["pointerup","pointerleave","pointercancel"].forEach(ev =>
+      wrap.addEventListener(ev, () => stop(false)));
+  }
+
+  /* ------------------------------------------------------------ counting */
+  // Apparatus has no liquid to pour, so it keeps a tap-stepper: one piece at a
+  // time, logged immediately, undoable like everything else.
+  function stepCount(it, action, amount) {
+    if (action === "breakage") {
+      if (it.qty < amount) { toast("There are none left to break."); return; }
+      it.qty -= amount;
+    }
+    logEntry(it, action, amount);
+    buzz(12);
+  }
+
+  /* --------------------------------------------------------------- logs */
+  function logEntry(it, action, amount) {
+    const entry = {
+      id: uid(), itemId: it.id, action, amount,
+      at: now().toISOString(), note: action === "consume" ? "poured by hand" : action
+    };
+    state.logs.push(entry);
+    if (action === "restock") it.qty = Math.min(it.max, it.qty + amount);
+    lastLog = entry;
+    save();
+    paintInk();
+    paintContext(it);
+  }
+
+  function undo(entry) {
+    const it = item(entry.itemId);
+    if (it) {
+      if (entry.action === "restock") it.qty = Math.max(0, it.qty - entry.amount);
+      else it.qty = Math.min(it.max, it.qty + entry.amount);
+    }
+    state.logs = state.logs.filter(l => l.id !== entry.id);
+    if (lastLog && lastLog.id === entry.id) lastLog = null;
+    save();
+    render();
+  }
+
+  function paintInk() {
+    const $ink = document.getElementById("ink");
+    if (!$ink) return;
+    if (!lastLog) { $ink.innerHTML = ""; return; }
+    const it = item(lastLog.itemId);
+    if (!it) { $ink.innerHTML = ""; return; }
+    $ink.innerHTML = `<span>${lastLog.action === "restock" ? "added" : "poured"} ${fmt(lastLog.amount)} ${it.unit} · ${hhmm(lastLog.at)}</span>
+      <button id="undoBtn">undo</button>`;
+    const btn = document.getElementById("undoBtn");
+    if (btn) btn.onclick = () => undo(lastLog);
+  }
+
+  function paintContext(it) {
+    const $ctx = document.getElementById("ctx");
+    if ($ctx) $ctx.textContent = contextLine(it);
+  }
+
+  /* -------------------------------------------------------------- index */
+  function renderIndex() {
+    const q = (state.q || "").toLowerCase();
+    const rows = state.items
+      .filter(i => !q || (i.name + " " + (i.fx || "")).toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    $view.innerHTML = `
+      <div class="page">
+        <div class="paper">
+          <div class="search">
+            <span style="color:var(--soft)">⌕</span>
+            <input id="q" placeholder="find a reagent, formula or category" value="${esc(state.q || "")}">
+          </div>
+          <div class="list" id="list">
+            ${rows.length ? rows.map(i => {
+              const s = signal(i);
+              return `<div class="row" data-open="${i.id}">
+                <div class="bar"><i class="${s}" style="height:${Math.round(fillOf(i) * 100)}%"></i></div>
+                <div class="t"><div class="n">${esc(i.name)}</div><div class="s">${esc(i.fx || "")}</div></div>
+                <div class="v">${fmt(i.qty)}<small>${i.unit}</small></div>
+              </div>`;
+            }).join("") : `<div class="empty">Nothing called that.</div>`}
+          </div>
+          <button class="btn ghost" id="addItem">Add an item</button>
+        </div>
+      </div>`;
+
+    const input = document.getElementById("q");
+    input.oninput = () => { state.q = input.value; renderIndex(); input.focus(); input.setSelectionRange(999,999); };
+    document.querySelectorAll("[data-open]").forEach(el => {
+      el.onclick = () => { state.at = el.dataset.open; save(); go("shelf"); };
+    });
+    document.getElementById("addItem").onclick = openAdd;
+  }
+
+  /* -------------------------------------------------------------- today */
+  function renderToday() {
+    const today = state.logs
+      .filter(l => new Date(l.at).toDateString() === now().toDateString())
+      .sort((a, b) => new Date(b.at) - new Date(a.at));
+
+    $view.innerHTML = `
+      <div class="page">
+        <div class="paper">
+          <div class="head" style="margin-bottom:8px">
+            <div class="nm" style="font-size:17px">Today</div>
+            <div class="fx">${today.length} ${today.length === 1 ? "entry" : "entries"}</div>
+          </div>
+          <div class="tl">
+            ${today.length ? today.map(l => {
+              const it = item(l.itemId);
+              const cls = l.action === "restock" ? "restock" : l.action === "breakage" ? "breakage" : "";
+              const verb = l.action === "restock" ? "added" : l.action === "breakage" ? "broken" : "used";
+              const sign = l.action === "restock" ? "+" : "−";
+              return `<div class="entry ${cls}">
+                <div class="t">${hhmm(l.at)}</div>
+                <div class="w">${esc(it ? it.name : "an item removed")}</div>
+                <div class="q">${sign}${fmt(l.amount)} ${it ? it.unit : ""} · ${verb}</div>
+                <button data-undo="${l.id}">undo</button>
+              </div>`;
+            }).join("") : `<div class="empty">Nothing logged today yet.<br>Hold a bottle on its page.</div>`}
+          </div>
+        </div>
+      </div>`;
+
+    document.querySelectorAll("[data-undo]").forEach(b => {
+      b.onclick = () => {
+        const entry = state.logs.find(l => l.id === b.dataset.undo);
+        if (entry) undo(entry);
+      };
+    });
+  }
+
+  /* -------------------------------------------------------------- month */
+  function monthLogs(kind) {
+    const key = monthKey(monthAt);
+    return state.logs.filter(l => {
+      const it = item(l.itemId);
+      return it && it.kind === kind && monthKey(l.at) === key;
+    });
+  }
+
+  function renderMonth() {
+    const label = MONTHS[monthAt.getMonth()] + " " + monthAt.getFullYear();
+    const chem = monthLogs("chem"), app = monthLogs("app");
+    const used = [...chem, ...app].filter(l => l.action !== "restock");
+    const events = chem.length + app.length;
+
+    // share of supply used, per item — the same rule the printed report uses
+    const rows = [];
+    for (const it of state.items) {
+      const mine = state.logs.filter(l => l.itemId === it.id && monthKey(l.at) === monthKey(monthAt));
+      const usedAmt = mine.filter(l => l.action !== "restock").reduce((s, l) => s + l.amount, 0);
+      const added = mine.filter(l => l.action === "restock").reduce((s, l) => s + l.amount, 0);
+      if (usedAmt <= 0) continue;
+      const held = Math.max(1, it.qty + usedAmt);
+      rows.push({ name: it.name, used: usedAmt, unit: it.unit, share: Math.min(1, usedAmt / held) });
+    }
+    rows.sort((a, b) => b.share - a.share || a.name.localeCompare(b.name));
+    const top = rows.slice(0, 5);
+    const lowCount = shortList().length;
+
+    $view.innerHTML = `
+      <div class="page">
+        <div class="paper">
+          <div class="monhead">
+            <span class="m">${label}</span>
+            <div class="n">
+              <button class="navbtn" id="mprev">‹</button>
+              <button class="navbtn" id="mnext">›</button>
+            </div>
+          </div>
+          <div class="kp">
+            <div><b>${used.length}</b><span>items used</span></div>
+            <div><b>${events}</b><span>events</span></div>
+            <div><b>${lowCount}</b><span>low stock</span></div>
+          </div>
+          <div class="bars">
+            <h4>Most used</h4>
+            <p class="cap">share of each item's supply used this month</p>
+            ${top.length ? top.map(r => `
+              <div class="brow">
+                <div class="lab"><span>${esc(r.name)}</span><span>${fmt(r.used)} ${r.unit} · ${Math.round(r.share * 100)}%</span></div>
+                <div class="track"><i style="width:${Math.round(r.share * 100)}%"></i></div>
+              </div>`).join("") : `<p class="empty">Nothing logged this month.</p>`}
+          </div>
+          <button class="share" id="share">Share the report
+            <small>In the app this is the same PDF you already have — A4, masthead, KPIs, most used, table.</small>
+          </button>
+        </div>
+      </div>`;
+
+    document.getElementById("mprev").onclick = () => { monthAt = new Date(monthAt.getFullYear(), monthAt.getMonth() - 1, 1); render(); };
+    document.getElementById("mnext").onclick = () => { monthAt = new Date(monthAt.getFullYear(), monthAt.getMonth() + 1, 1); render(); };
+    document.getElementById("share").onclick = () => toast("Prototype: the Flutter app exports the unchanged PDF here.");
+  }
+
+  /* ------------------------------------------------------------- sheets */
+  const $scrim = document.getElementById("scrim");
+  const $sheet = document.getElementById("sheet");
+  function openSheet(html, wire) {
+    $sheet.innerHTML = html;
+    $scrim.classList.add("on");
+    $sheet.classList.add("on");
+    if (wire) wire();
+  }
+  function closeSheet() {
+    $scrim.classList.remove("on");
+    $sheet.classList.remove("on");
+  }
+  $scrim.onclick = closeSheet;
+
+  function openAdd() {
+    openSheet(`
+      <h3>Add an item</h3>
+      <div class="field"><label>Name</label><input id="aName" placeholder="Sulphuric acid"></div>
+      <div class="row2">
+        <div class="field"><label>Formula / category</label><input id="aFx" placeholder="H₂SO₄"></div>
+        <div class="field"><label>Kind</label>
+          <select id="aKind"><option value="chem">Chemical</option><option value="app">Apparatus</option></select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Now</label><input id="aQty" inputmode="decimal" value="0"></div>
+        <div class="field"><label>Full</label><input id="aMax" inputmode="decimal" value="500"></div>
+        <div class="field"><label>Order at</label><input id="aOrder" inputmode="decimal" value="100"></div>
+      </div>
+      <div class="field"><label>Unit</label><input id="aUnit" value="mL"></div>
+      <button class="btn" id="aSave">Add to the shelf</button>
+      <button class="btn ghost" id="aCancel">Cancel</button>
+    `, () => {
+      document.getElementById("aCancel").onclick = closeSheet;
+      document.getElementById("aSave").onclick = () => {
+        const name = document.getElementById("aName").value.trim();
+        if (!name) { toast("Give it a name first."); return; }
+        const kind = document.getElementById("aKind").value;
+        const it = {
+          id: uid(), name,
+          fx: document.getElementById("aFx").value.trim(),
+          kind,
+          unit: (document.getElementById("aUnit").value || (kind === "app" ? "pcs" : "mL")).trim(),
+          qty: Number(document.getElementById("aQty").value) || 0,
+          max: Number(document.getElementById("aMax").value) || 1,
+          order: Number(document.getElementById("aOrder").value) || 0,
+          notes: ""
+        };
+        state.items.push(it);
+        state.at = it.id;
+        save(); closeSheet(); go("shelf");
+      };
+    });
+  }
+
+  function openItemSheet(it) {
+    openSheet(`
+      <h3>${esc(it.name)}</h3>
+      <div class="row2">
+        <div class="field"><label>On shelf now</label><input id="eQty" inputmode="decimal" value="${it.qty}"></div>
+        <div class="field"><label>Order at</label><input id="eOrder" inputmode="decimal" value="${it.order}"></div>
+      </div>
+      <div class="field"><label>Note</label><input id="eNote" value="${esc(it.notes || "")}"></div>
+      <button class="btn" id="eSave">Save</button>
+      <button class="btn danger" id="eDelete">Remove from the shelf</button>
+      <button class="btn ghost" id="eCancel">Cancel</button>
+    `, () => {
+      document.getElementById("eCancel").onclick = closeSheet;
+      document.getElementById("eSave").onclick = () => {
+        it.qty = Math.max(0, Number(document.getElementById("eQty").value) || 0);
+        it.order = Math.max(0, Number(document.getElementById("eOrder").value) || 0);
+        it.notes = document.getElementById("eNote").value;
+        save(); closeSheet(); render();
+      };
+      document.getElementById("eDelete").onclick = () => {
+        state.items = state.items.filter(x => x.id !== it.id);
+        if (!state.items.length) state.items = seed().items;
+        state.at = state.items[0].id;
+        save(); closeSheet(); render();
+      };
+    });
+  }
+
+  function openMore() {
+    openSheet(`
+      <h3>Bench Book</h3>
+      <div class="field"><label>Organization</label><input id="mOrg" value="${esc(state.org || "")}"></div>
+      <button class="btn" id="mSave">Save</button>
+      <button class="btn danger" id="mReset">Reset the prototype data</button>
+      <button class="btn ghost" id="mClose">Close</button>
+    `, () => {
+      document.getElementById("mClose").onclick = closeSheet;
+      document.getElementById("mSave").onclick = () => {
+        state.org = document.getElementById("mOrg").value.trim();
+        save(); closeSheet(); render();
+      };
+      document.getElementById("mReset").onclick = () => {
+        state = seed(); save(); closeSheet(); go("shelf");
+      };
+    });
+  }
+
+  /* --------------------------------------------------------------- misc */
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+  function buzz(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
+  function toast(text) {
+    openSheet(`<h3>${esc(text)}</h3><button class="btn ghost" id="tClose">Got it</button>`, () => {
+      document.getElementById("tClose").onclick = closeSheet;
+    });
+  }
+
+  function go(next) {
+    view = next;
+    lastLog = null;
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  $tabs.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tab]");
+    if (b) go(b.dataset.tab);
+  });
+  document.getElementById("orderline").onclick = () => {
+    const short = shortList();
+    if (!short.length) { toast("Everything is above its order point."); return; }
+    state.at = short[0].id;
+    go("shelf");
+  };
+  document.getElementById("more").onclick = () => {
+    openSheet(`
+      <h3>This page</h3>
+      <button class="btn" id="mEdit">Edit ${esc(current().name)}</button>
+      <button class="btn ghost" id="mAdd">Add an item to the shelf</button>
+      <button class="btn ghost" id="mOrg">Organization & data</button>
+      <button class="btn ghost" id="mCancel">Close</button>
+    `, () => {
+      document.getElementById("mCancel").onclick = closeSheet;
+      document.getElementById("mEdit").onclick = () => openItemSheet(current());
+      document.getElementById("mAdd").onclick = () => openAdd();
+      document.getElementById("mOrg").onclick = () => openMore();
+    });
+  };
+
+  go("shelf");
+})();
+</script>
+</body>
+</html>

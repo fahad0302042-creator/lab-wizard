@@ -1,0 +1,1124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Wizard 2 — ten interface directions</title>
+<style>
+  :root{
+    --bone:#E8EFED; --bone-2:#DFE8E5; --card:#FAFCFB; --ink:#16211F;
+    --soft:#5A6C65; --hair:#D2DDDB; --sage:#2A7460; --sage-2:#3E8C74;
+    --sage-pale:#DCE9E4; --clay:#8E5B22; --berry:#AE3F4E; --gold:#C9A227;
+    --hand:"Caveat","Segoe Script","Bradley Hand",cursive;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bone); color:var(--ink); font-family:var(--sans);
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+    background-image:radial-gradient(1200px 600px at 50% -10%, #F3F8F6 0%, var(--bone) 55%);
+  }
+  a{color:var(--sage)}
+  .wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,4vw,56px) clamp(14px,3vw,32px) 80px}
+
+  /* ---------------------------------------------------------------- intro */
+  .eyebrow{
+    font:600 11px/1 var(--sans); letter-spacing:.18em; text-transform:uppercase;
+    color:var(--soft); margin:0 0 14px;
+  }
+  h1{
+    font-size:clamp(30px,5.2vw,54px); line-height:1.02; letter-spacing:-.03em;
+    font-weight:650; margin:0 0 16px; max-width:16ch;
+  }
+  .lede{
+    font-size:clamp(15px,1.6vw,18px); color:var(--soft); max-width:62ch; margin:0 0 28px;
+  }
+  .lede b{color:var(--ink);font-weight:600}
+  .keeps{
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+    gap:12px; margin:0 0 46px;
+  }
+  .keep{
+    background:var(--card); border:1px solid var(--hair); border-radius:14px;
+    padding:14px 16px;
+  }
+  .keep dt{font:600 10.5px/1 var(--sans); letter-spacing:.14em; text-transform:uppercase;color:var(--soft);margin:0 0 7px}
+  .keep dd{margin:0;font-size:13.5px;color:var(--ink)}
+
+  /* --------------------------------------------------------------- layout */
+  .grid{display:grid;gap:clamp(18px,3vw,34px)}
+  .row{
+    display:grid; grid-template-columns:minmax(0,1fr) 322px;
+    gap:clamp(18px,3vw,40px); align-items:start;
+    padding:clamp(18px,2.4vw,28px) 0;
+    border-top:1px solid var(--hair);
+  }
+  .row:last-child{border-bottom:1px solid var(--hair)}
+  @media (max-width:820px){
+    .row{grid-template-columns:1fr}
+    .phone{margin:0 auto}
+  }
+  .meta .num{
+    display:inline-block; font:600 11px/1 var(--mono); letter-spacing:.12em;
+    color:var(--sage); background:var(--sage-pale); border-radius:999px;
+    padding:6px 10px; margin-bottom:14px;
+  }
+  .meta h2{font-size:clamp(21px,2.6vw,27px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px}
+  .meta .one{margin:0 0 16px;font-size:15px;color:var(--soft);max-width:44ch}
+  .facts{margin:0;font-size:13px}
+  .facts div{display:grid;grid-template-columns:78px 1fr;gap:10px;padding:8px 0;border-top:1px dashed var(--hair)}
+  .facts div:first-child{border-top:0}
+  .facts dt{font:600 10px/1.6 var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--soft)}
+  .facts dd{margin:0;color:var(--ink)}
+  .facts dd.warn{color:var(--clay)}
+
+  /* ---------------------------------------------------------------- phone */
+  .phone{
+    width:302px; height:632px; border-radius:34px; padding:9px;
+    background:linear-gradient(160deg,#FFFFFF, #E3ECE9);
+    box-shadow:0 1px 0 rgba(255,255,255,.9) inset, 0 18px 40px -18px rgba(22,33,31,.42), 0 2px 6px rgba(22,33,31,.1);
+    border:1px solid #CBD8D5; position:sticky; top:18px;
+  }
+  @media (max-width:820px){ .phone{position:static} }
+  .screen{
+    position:relative; width:100%; height:100%; border-radius:26px; overflow:hidden;
+    background:var(--bone); display:flex; flex-direction:column;
+  }
+  .bar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 16px 6px; font:600 10.5px/1 var(--sans); letter-spacing:.1em;
+    text-transform:uppercase; color:var(--soft); flex:0 0 auto;
+  }
+  .bar .dot{width:6px;height:6px;border-radius:50%;background:var(--sage);opacity:.8}
+  .sheet{flex:1;min-height:0;position:relative;padding:0 14px 14px}
+  .h{font-size:21px;line-height:1.05;letter-spacing:-.02em;font-weight:640;margin:2px 0 3px}
+  .sub{font-family:var(--hand);font-size:14.5px;color:var(--soft);margin:0 0 12px}
+  .tabs{display:flex;gap:6px;margin-bottom:12px}
+  .tab{
+    font:600 9.5px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;
+    padding:7px 9px;border-radius:999px;border:1px solid var(--hair);color:var(--soft);
+    background:var(--card);
+  }
+  .tab.on{background:var(--ink);color:#EDF4F1;border-color:var(--ink)}
+  .card{background:var(--card);border:1px solid var(--hair);border-radius:14px}
+
+  /* ------------------------------------------------------------------ jar */
+  .jar{
+    position:relative; width:38px; height:54px; border-radius:9px 9px 11px 11px;
+    background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(232,239,237,.55));
+    border:1.5px solid #C7D5D1; overflow:hidden; flex:0 0 auto;
+  }
+  .jar::before{
+    content:""; position:absolute; top:-1px; left:50%; transform:translateX(-50%);
+    width:19px;height:5px;border-radius:2px;background:#C7D5D1;
+  }
+  .jar .liquid{
+    position:absolute; left:-2px; right:-2px; bottom:-2px; height:70%;
+    background:linear-gradient(180deg,#69AE9B,#2A7460);
+    border-radius:44% 44% 10px 10px / 12% 12% 10px 10px;
+    transform-origin:bottom center;
+  }
+  .jar .liquid.low{background:linear-gradient(180deg,#D6A25F,#8E5B22)}
+  .jar .liquid.out{background:linear-gradient(180deg,#DE7C88,#AE3F4E)}
+  .jar.sm{width:26px;height:38px;border-radius:7px 7px 8px 8px}
+  .jar.sm::before{width:13px;height:4px}
+  .jar.lg{width:66px;height:96px;border-radius:14px 14px 17px 17px;border-width:2px}
+  .jar.lg::before{width:32px;height:7px;top:-2px}
+  @keyframes settle{
+    0%{transform:scaleY(.82) skewX(-1.5deg)}
+    55%{transform:scaleY(1.04) skewX(1deg)}
+    80%{transform:scaleY(.985) skewX(-.4deg)}
+    100%{transform:scaleY(1) skewX(0)}
+  }
+  .liquid{animation:settle 2.8s cubic-bezier(.22,.9,.28,1) infinite}
+  @keyframes slosh{
+    0%,100%{transform:rotate(0) translateY(0)}
+    30%{transform:rotate(-2.6deg) translateY(1px)}
+    62%{transform:rotate(2.2deg) translateY(-1px)}
+  }
+
+  /* --------------------------------------------------------- 01 the bench */
+  .bench-view{overflow:hidden;margin:0 -14px;position:relative}
+  .rail{display:flex;align-items:flex-end;gap:14px;padding:14px 18px 0;animation:train 9s cubic-bezier(.4,0,.2,1) infinite}
+  @keyframes train{
+    0%,16%{transform:translateX(0)}
+    42%,58%{transform:translateX(-96px)}
+    84%,100%{transform:translateX(0)}
+  }
+  .rail .item{width:64px;text-align:center;animation:slosh 3.4s ease-in-out infinite}
+  .rail .item:nth-child(2){animation-delay:.15s}
+  .rail .item:nth-child(3){animation-delay:.3s}
+  .rail .nm{font-size:9.5px;line-height:1.2;color:var(--soft);margin-top:6px;height:24px;overflow:hidden}
+  .plank{
+    height:8px;margin:0 12px;border-radius:3px;
+    background:linear-gradient(180deg,#D9C9AE,#C3AF8D);
+    box-shadow:0 5px 12px -6px rgba(120,95,60,.6);
+  }
+  .bench-now{margin-top:14px}
+
+  /* -------------------------------------------------------- 02 the ledger */
+  .ledger{font-variant-numeric:tabular-nums}
+  .lrow{
+    display:grid;grid-template-columns:1fr auto;gap:10px;align-items:baseline;
+    padding:11px 0;border-bottom:1px solid var(--hair);
+  }
+  .lrow:first-child{border-top:1px solid var(--ink)}
+  .lrow .nm{font-size:13.5px;font-weight:560}
+  .lrow .nm small{display:block;font:400 10px/1.4 var(--mono);color:var(--soft);letter-spacing:.02em}
+  .lrow .qt{font:600 14px/1 var(--mono);text-align:right}
+  .lrow .qt span{display:block;font:400 9px/1.6 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--soft)}
+  .lrow.sign{animation:writein .5s cubic-bezier(.2,.9,.2,1) both}
+  @keyframes writein{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+  .inknote{font-family:var(--hand);font-size:15px;color:var(--clay);margin:12px 0 0}
+
+  /* --------------------------------------------------------- 03 deep shelf */
+  .deep{position:relative;height:390px;perspective:600px;perspective-origin:50% 42%;overflow:hidden;border-radius:14px;background:linear-gradient(180deg,#EEF5F2,#DCE7E3)}
+  .plane{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(24deg);animation:dolly 12s cubic-bezier(.25,.8,.3,1) infinite}
+  @keyframes dolly{
+    0%,100%{transform:rotateX(24deg) translateZ(0)}
+    50%{transform:rotateX(24deg) translateZ(96px)}
+  }
+  .drow{
+    position:absolute;left:8%;right:8%;display:flex;align-items:flex-end;justify-content:space-around;
+    padding:7px 6px;border-radius:8px;background:rgba(255,255,255,.55);
+    border-bottom:2px solid #CBBFA6;
+  }
+  .drow:nth-child(1){top:8%;transform:scale(.52);opacity:.55}
+  .drow:nth-child(2){top:28%;transform:scale(.7);opacity:.72}
+  .drow:nth-child(3){top:50%;transform:scale(.88);opacity:.88}
+  .drow:nth-child(4){top:74%;transform:scale(1)}
+  .drow .lbl{
+    position:absolute;left:-46px;bottom:4px;font:600 8px/1 var(--me,var(--sans));
+    letter-spacing:.1em;color:var(--soft);text-transform:uppercase;
+  }
+
+  /* ------------------------------------------------------------ 04 the dial */
+  .dialwrap{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:6px}
+  .dial{position:relative;width:196px;height:196px}
+  .ring{
+    position:absolute;inset:0;border-radius:50%;
+    background:conic-gradient(var(--sage) calc(var(--p,72)*1%), #D3E0DB 0);
+    transition:transform 1.1s cubic-bezier(.16,.9,.24,1);
+    -webkit-mask:radial-gradient(circle, transparent 54%, #000 55%);
+            mask:radial-gradient(circle, transparent 54%, #000 55%);
+  }
+  .dial .hub{
+    position:absolute;inset:44px;border-radius:50%;background:var(--card);
+    border:1px solid var(--hair);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:1px;
+  }
+  .hub .big{font:640 30px/1 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .hub .cap{font:600 8.5px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--soft)}
+  .needle{
+    position:absolute;left:50%;top:50%;width:2px;height:74px;background:var(--ink);
+    transform-origin:50% 0;transform:rotate(var(--a,-38deg));
+    transition:transform 1.1s cubic-bezier(.16,.9,.24,1);
+  }
+  .needle::after{
+    content:"";position:absolute;left:-3px;bottom:-3px;width:8px;height:8px;border-radius:50%;background:var(--ink);
+  }
+  .dialchips{display:flex;gap:6px}
+
+  /* ------------------------------------------------------------- 05 wells */
+  .plate{
+    display:grid;grid-template-columns:repeat(6,1fr);gap:7px;padding:12px;
+    border-radius:12px;background:linear-gradient(180deg,#F4F9F7,#E6EFEC);border:1px solid var(--hair);
+  }
+  .well{
+    aspect-ratio:1;border-radius:50%;background:#D9E4E0;box-shadow:inset 0 2px 3px rgba(22,33,31,.14);
+    position:relative;overflow:hidden;transition:transform .28s cubic-bezier(.2,.9,.2,1)
+  }
+  .well .fill{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#6FB3A0,#2A7460)}
+  .well.low .fill{background:linear-gradient(180deg,#D6A25F,#8E5B22)}
+  .well.out .fill{background:linear-gradient(180deg,#DE7C88,#AE3F4E)}
+  .well.pulse::after{
+    content:"";position:absolute;inset:0;border-radius:50%;
+    box-shadow:0 0 0 0 rgba(174,63,78,.5);animation:ringpulse 2.4s ease-out infinite;
+  }
+  @keyframes ringpulse{to{box-shadow:0 0 0 14px rgba(174,63,78,0)}}
+  .well.zoom{transform:scale(2.4);z-index:3;box-shadow:0 10px 24px -8px rgba(22,33,31,.5)}
+  .legend{display:flex;gap:12px;margin-top:10px;font:400 9.5px/1 var(--sans);color:var(--soft)}
+  .legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px}
+
+  /* -------------------------------------------------------------- 06 pour */
+  .pourstage{position:relative;height:352px;display:flex;align-items:center;justify-content:center}
+  .deck{position:relative;width:196px;height:250px}
+  .pcard{
+    position:absolute;inset:0;border-radius:16px;background:var(--card);
+    border:1px solid var(--hair);padding:16px;display:flex;flex-direction:column;
+    box-shadow:0 12px 26px -18px rgba(22,33,31,.5);transition:transform .34s cubic-bezier(.2,.9,.2,1), opacity .3s;
+    cursor:grab;touch-action:none;
+  }
+  .pcard .nm{font-size:15px;font-weight:620;margin:6px 0 1px}
+  .pcard .fx{font:400 10px/1.4 var(--mono);color:var(--soft)}
+  .pcard .big{font:640 30px/1 var(--sans);letter-spacing:-.03em;margin-top:auto}
+  .pcard .big span{font-size:12px;font-weight:500;color:var(--soft);letter-spacing:0}
+  .pcard .swipehint{font-family:var(--hand);font-size:14px;color:var(--soft);margin-top:6px}
+  .beaker{
+    position:absolute;right:-6px;bottom:14px;width:58px;height:78px;
+    border:2px solid #C7D5D1;border-top:0;border-radius:0 0 12px 12px;overflow:hidden;
+  }
+  .beaker .p{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(180deg,#69AE9B,#2A7460);transition:height .5s cubic-bezier(.2,.9,.2,1)}
+  .logged{
+    position:absolute;left:50%;top:12px;transform:translate(-50%,-8px);opacity:0;
+    background:var(--ink);color:#EDF4F1;border-radius:999px;padding:7px 13px;
+    font:600 10.5px/1 var(--sans);letter-spacing:.08em;transition:all .3s;
+  }
+  .logged.on{opacity:1;transform:translate(-50%,0)}
+
+  /* -------------------------------------------------------------- 07 tide */
+  .tide{position:relative;height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--hair);background:linear-gradient(180deg,#F7FBF9,#E4EEEB)}
+  .water{
+    position:absolute;left:-30%;right:-30%;height:150%;top:34%;
+    background:linear-gradient(180deg,rgba(60,140,116,.85),rgba(42,116,96,.95));
+    border-radius:44% 56% 40% 60% / 26% 30% 24% 28%;
+    animation:swell 9s ease-in-out infinite;
+  }
+  @keyframes swell{
+    0%,100%{transform:translateX(0) rotate(0) scaleY(1)}
+    50%{transform:translateX(14px) rotate(1.2deg) scaleY(1.04)}
+  }
+  .strata{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:10px}
+  .stratum{
+    display:flex;justify-content:space-between;align-items:center;gap:8px;
+    color:#EAF4F0;font:600 10px/1 var(--sans);letter-spacing:.06em;
+    padding:5px 2px;border-top:1px solid rgba(255,255,255,.22);
+    animation:slidein .6s cubic-bezier(.2,.9,.2,1) both;
+  }
+  .stratum:nth-child(2){animation-delay:.08s}
+  .stratum:nth-child(3){animation-delay:.16s}
+  .stratum:nth-child(4){animation-delay:.24s}
+  @keyframes slidein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .tidefig{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+  .tidefig .big{font:640 34px/1 var(--sans);letter-spacing:-.04em}
+  .tidefig .cap{font:600 9.5px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+
+  /* ---------------------------------------------------------- 08 notebook */
+  .notebook{display:grid;grid-template-columns:64px 1fr;gap:10px;height:356px}
+  .index{display:flex;flex-direction:column;gap:7px}
+  .tabv{
+    writing-mode:vertical-rl;transform:rotate(180deg);
+    font:600 9.5px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;
+    padding:10px 6px;border-radius:9px;border:1px solid var(--hair);background:var(--card);color:var(--soft);
+    cursor:pointer;transition:.24s;
+  }
+  .tabv.on{background:var(--ink);color:#EDF4F1;border-color:var(--ink);transform:rotate(180deg) translateY(0) scale(1.02)}
+  .pagewrap{position:relative;perspective:700px;overflow:hidden;border-radius:12px}
+  .page{
+    position:absolute;inset:0;background:var(--card);border:1px solid var(--hair);border-radius:12px;
+    padding:14px;transform-origin:left center;transition:transform .5s cubic-bezier(.3,.9,.3,1), opacity .4s;
+    box-shadow:-6px 0 16px -10px rgba(22,33,31,.4);
+  }
+  .page.behind{transform:rotateY(-26deg) translateX(-10px);opacity:0}
+  .page h3{font-size:14px;margin:0 0 2px;letter-spacing:-.01em}
+  .page .ann{font-family:var(--hand);font-size:14px;color:var(--clay);margin:0 0 12px}
+  .rule{height:1px;background:var(--hair);margin:11px 0}
+  .pl{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink)}
+  .pl span:last-child{font-family:var(--mono);font-size:11px;color:var(--soft)}
+
+  /* ------------------------------------------------------------ 09 strata */
+  .timeline{position:relative;padding-left:22px;height:372px;overflow:hidden}
+  .timeline::before{content:"";position:absolute;left:6px;top:0;bottom:0;width:1px;background:var(--hair)}
+  .tl{position:relative;padding:0 0 14px;animation:drop .7s cubic-bezier(.16,.9,.24,1) both}
+  .tl:nth-child(2){animation-delay:.1s}
+  .tl:nth-child(3){animation-delay:.2s}
+  .tl:nth-child(4){animation-delay:.3s}
+  @keyframes drop{from{opacity:0;transform:translateY(-14px) scale(.985)}to{opacity:1;transform:none}}
+  .tl::before{
+    content:"";position:absolute;left:-19px;top:8px;width:7px;height:7px;border-radius:50%;
+    background:var(--card);border:1.5px solid var(--sage);
+  }
+  .tl.restock::before{border-color:var(--clay)}
+  .tl .t{font:600 9px/1 var(--mono);letter-spacing:.1em;color:var(--soft)}
+  .tl .w{font-size:12.5px;margin:3px 0 2px}
+  .tl .q{font:400 10.5px/1.3 var(--mono);color:var(--soft)}
+  .now{position:relative;margin-left:-22px;padding-left:22px;margin-top:6px}
+  .now .line{position:absolute;left:0;right:0;top:9px;height:1px;background:linear-gradient(90deg,var(--sage),transparent)}
+  .now .tag{font:600 9px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--sage)}
+
+  /* --------------------------------------------------------- 10 focus ring */
+  .focus{position:relative;height:380px;display:flex;align-items:center;justify-content:center}
+  .orbit{position:absolute;width:250px;height:250px;animation:spin 26s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .orb{
+    position:absolute;width:40px;height:40px;border-radius:50%;background:var(--card);
+    border:1px solid var(--hair);display:flex;align-items:center;justify-content:center;
+    font:600 8.5px/1 var(--sans);letter-spacing:.06em;color:var(--soft);
+    box-shadow:0 6px 14px -10px rgba(22,33,31,.6);
+  }
+  .orb.a{left:50%;top:-20px;transform:translateX(-50%)}
+  .orb.b{right:-20px;top:50%;transform:translateY(-50%)}
+  .orb.c{left:50%;bottom:-20px;transform:translateX(-50%)}
+  .orb.d{left:-20px;top:50%;transform:translateY(-50%)}
+  .focusjar{position:relative;display:flex;flex-direction:column;align-items:center;gap:9px;z-index:2}
+  .holdhint{font:600 9px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--soft)}
+  .holdring{
+    position:absolute;width:150px;height:150px;border-radius:50%;
+    border:2px solid transparent;border-top-color:var(--sage);
+    animation:drainring 1s linear infinite;opacity:0;transition:opacity .2s;
+  }
+  .focus.holding .holdring{opacity:1}
+  .focus.holding .liquid{height:22%!important;transition:height 1.1s linear}
+  @keyframes drainring{to{transform:rotate(360deg)}}
+  .focus .lv{font:640 26px/1 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+
+  /* -------------------------------------------------------- 11 bench book */
+  .bk{display:grid;grid-template-columns:52px 1fr;gap:9px;height:100%}
+  .bk-index{display:flex;flex-direction:column;gap:6px;padding-top:2px}
+  .bk-tab{
+    writing-mode:vertical-rl;transform:rotate(180deg);
+    font:600 9px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;
+    padding:9px 5px;border-radius:8px;border:1px solid var(--hair);background:var(--card);
+    color:var(--soft);cursor:pointer;transition:.24s;
+  }
+  .bk-tab.on{background:var(--ink);color:#EDF4F1;border-color:var(--ink)}
+  .bk-pagewrap{position:relative;perspective:900px;min-height:0}
+  .bk-page{
+    position:absolute;inset:0;border-radius:10px;overflow:hidden;
+    background:
+      repeating-linear-gradient(180deg, rgba(210,221,219,.55) 0 1px, transparent 1px 26px),
+      var(--card);
+    border:1px solid var(--hair);
+    transform-origin:left center;
+    transition:transform .24s cubic-bezier(.35,.85,.25,1), opacity .24s, box-shadow .24s;
+    box-shadow:0 2px 0 rgba(255,255,255,.7) inset, 0 10px 22px -18px rgba(22,33,31,.6);
+    display:flex;flex-direction:column;padding:12px 12px 8px;
+  }
+  .bk-page.turn-l{transform:rotateY(-34deg) translateX(-8px);opacity:0;box-shadow:0 0 0 rgba(0,0,0,0)}
+  .bk-page.turn-r{transform:rotateY(26deg) translateX(10px);opacity:0;box-shadow:0 0 0 rgba(0,0,0,0)}
+  .bk-head{display:flex;flex-direction:column;gap:2px}
+  .bk-nm{font-size:15px;font-weight:640;letter-spacing:-.01em}
+  .bk-fx{font:400 9.5px/1.4 var(--mono);color:var(--soft)}
+  .bk-stage{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:6px 0}
+  .bk-margin{
+    position:absolute;font-family:var(--hand);font-size:17px;color:var(--sage);
+    opacity:.55;transition:opacity .3s, transform .3s;pointer-events:none;
+  }
+  .bk-m-left{left:2px;top:26%;transform:rotate(-8deg)}
+  .bk-m-right{right:2px;top:42%;transform:rotate(7deg);color:var(--clay)}
+  .bk-page.touch .bk-margin{opacity:1}
+  .bk-page.touch .bk-m-left{transform:rotate(-8deg) translateY(-3px)}
+  .bk-page.touch .bk-m-right{transform:rotate(7deg) translateY(3px)}
+  .bk-jarwrap{position:relative;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab}
+  .bk-ring{position:absolute;width:150px;height:150px;transform:rotate(-90deg);pointer-events:none}
+  .bk-ring circle{
+    fill:none;stroke:var(--sage);stroke-width:2;stroke-linecap:round;
+    stroke-dasharray:327;stroke-dashoffset:327;opacity:0;
+    transition:stroke-dashoffset .55s cubic-bezier(.2,.9,.2,1), opacity .2s;
+  }
+  .bk-jarwrap.holding .bk-ring circle{opacity:.85;stroke-dashoffset:0}
+  .bk-lv{font:640 30px/1 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .bk-lv em{font-size:12px;font-style:normal;font-weight:500;color:var(--soft);letter-spacing:0}
+  .bk-hint{font:600 8.5px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+  .bk-foot{display:flex;align-items:center;justify-content:space-between;padding-top:4px}
+  .bk-pageof{font:400 9.5px/1 var(--mono);color:var(--soft)}
+  .bk-arrows{display:flex;gap:6px}
+  .bk-arrows span{
+    width:26px;height:26px;border-radius:50%;border:1px solid var(--hair);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+    font-size:15px;color:var(--soft);line-height:1;
+  }
+  .bk-ink{font-family:var(--hand);font-size:14px;color:var(--clay);margin:4px 0 0;min-height:19px}
+
+  /* --------------------------------------------------------------- footer */
+  .footer{margin-top:56px;padding-top:24px;border-top:1px solid var(--hair);color:var(--soft);font-size:13.5px}
+  .footer b{color:var(--ink)}
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="eyebrow">Lab Wizard 2 · eleven directions</p>
+  <h1>Eleven ways the shelf could feel.</h1>
+  <p class="lede">
+    Same palette, same motion language — eleven different <b>structures</b>. The last one is a mix of two earlier ones. Each one below is a live
+    phone screen: watch it for a few seconds before reading the text, because how it moves is the point.
+    Pick a number and I'll build that one properly in Flutter, animations included.
+  </p>
+
+  <dl class="keeps">
+    <div class="keep"><dt>Stays in all ten</dt><dd>Porcelain palette, the jar whose level is the stock, handwritten asides.</dd></div>
+    <div class="keep"><dt>Stays in all ten</dt><dd>Nothing is written without you seeing it — and undo always within reach.</dd></div>
+    <div class="keep"><dt>Stays in all ten</dt><dd>Reduced-motion respected: every animation has a still version.</dd></div>
+  </dl>
+
+  <div class="grid">
+
+    <!-- ============================================================ 01 -->
+    <section class="row" id="bench">
+      <div class="meta">
+        <span class="num">01</span>
+        <h2>The Bench</h2>
+        <p class="one">A shelf you pan along. Bottles stand in a row on a plank of warm wood, and the whole
+          bench slides to the next stretch when you reach the end.</p>
+        <dl class="facts">
+          <div><dt>Motion</dt><dd>The rail eases to the next group; the liquid in every jar sloshes as it stops, then settles.</dd></div>
+          <div><dt>Best at</dt><dd>Browsing by eye — you recognise a bottle by its shape and level before you read a name.</dd></div>
+          <div class="warn"><dt>Trade-off</dt><dd>Scanning forty reagents means a lot of panning. Charming, not quick.</dd></div>
+        </dl>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="bar"><span>Chemicals</span><span class="dot"></span></div>
+        <div class="sheet">
+          <h3 class="h">The acid shelf</h3>
+          <p class="sub">four bottles · one needs ordering</p>
+          <div class="bench-view">
+            <div class="rail">
+              <div class="item"><div class="jar"><div class="liquid" style="height:74%"></div></div><div class="nm">Sulphuric acid</div></div>
+              <div class="item"><div class="jar"><div class="liquid" style="height:52%"></div></div><div class="nm">Hydrochloric acid</div></div>
+              <div class="item"><div class="jar"><div class="liquid low" style="height:22%"></div></div><div class="nm">Nitric acid</div></div>
+              <div class="item"><div class="jar"><div class="liquid" style="height:88%"></div></div><div class="nm">Acetic acid</div></div>
+            </div>
+            <div class="plank"></div>
+          </div>
+          <div class="card bench-now">
+            <div style="display:flex;align-items:center;gap:10px;padding:11px">
+              <div class="jar sm"><div class="liquid low" style="height:22%"></div></div>
+              <div style="flex:1">
+                <div style="font-size:13px;font-weight:600">Nitric acid</div>
+                <div style="font:400 10px/1.5 var(--mono);color:var(--soft)">110 mL · order at 250</div>
+              </div>
+              <div style="font:400 9px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--clay)">Order</div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- ============================================================ 02 -->
+    <section class="row" id="ledger">
+      <div class="meta">
+        <span class="num">02</span>
+        <h2>The Ledger</h2>
+        <p class="one">The lab notebook the app was always imitating. Hairlines, tabular numbers, nothing
+          that could not be printed.</p>
+        <dl class="facts">
+          <div><dt>Motion</dt><dd>On arrival each row writes itself in from the left, 40 ms apart — the list builds like handwriting.</dd></div>
+          <div><dt>Best at</dt><dd>The monthly report and the shelf list share one language; what you see is what you print.</dd></div>
+          <div class="warn"><dt>Trade-off</dt><dd>The least “app” of the ten. Deliberate, but no delight on the fifth open of the day.</dd></div>
+        </dl>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="bar"><span>Chemicals</span><span class="dot"></span></div>
+        <div class="sheet">
+          <div class="tabs"><span class="tab on">Chemicals</span><span class="tab">Apparatus</span></div>
+          <div class="ledger">
+            <div class="lrow sign" style="animation-delay:.02s"><div class="nm">Sulphuric acid<small>H₂SO₄</small></div><div class="qt">370<span>mL</span></div></div>
+            <div class="lrow sign" style="animation-delay:.07s"><div class="nm">Hydrochloric acid<small>HCl</small></div><div class="qt">260<span>mL</span></div></div>
+            <div class="lrow sign" style="animation-delay:.12s"><div class="nm">Nitric acid<small>HNO₃</small></div><div class="qt" style="color:var(--clay)">110<span>mL</span></div></div>
+            <div class="lrow sign" style="animation-delay:.17s"><div class="nm">Sodium hydroxide<small>NaOH</small></div><div class="qt">80<span>g</span></div></div>
+            <div class="lrow sign" style="animation-delay:.22s"><div class="nm">Acetic acid<small>CH₃COOH</small></div><div class="qt">440<span>mL</span></div></div>
+          </div>
+          <p class="inknote">Nitric acid is one practical from empty.</p>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- ============================================================ 03 -->
+    <section class="row" id="deep">
+      <div class="meta">
+        <span class="num">03</span>
+        <h2>Deep Shelf</h2>
+        <p class="one">Scroll <em>forward</em> down the aisle instead of down a list. The nearest shelf is
+          sharp and large; the ones behind recede into the room.</p>
+        <dl class="facts">
+          <div><dt>Motion</dt><dd>A slow dolly: the plane pushes toward you and every row scales by depth, so moving forward feels like walking.</dd></div>
+          <div><dt>Best at</dt><dd>Twenty or thirty items — enough to feel like a room, few enough to remember where things are.</dd></div>
+          <div class="warn"><dt>Trade-off</dt><dd>Genuinely lovely, and the worst of the ten for a precise search. Needs a list escape hatch.</dd></div>
+        </dl>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="bar"><span>The store room</span><span class="dot"></span></div>
+        <div class="sheet">
+          <h3 class="h">Aisle 1</h3>
+          <p class="sub">acids and bases · 12 bottles</p>
+          <div class="deep">
+            <div class="plane">
+              <div class="drow"><span class="lbl">Back</span>
+                <div class="jar sm"><div class="liquid" style="height:60%"></div></div>
+                <div class="jar sm"><div class="liquid" style="height:80%"></div></div>
+                <div class="jar sm"><div class="liquid" style="height:45%"></div></div>
+              </div>
+              <div class="drow">
+                <div class="jar sm"><div class="liquid" style="height:70%"></div></div>
+                <div class="jar sm"><div class="liquid low" style="height:25%"></div></div>
+                <div class="jar sm"><div class="liquid" style="height:88%"></div></div>
+              </div>
+              <div class="drow">
+                <div class="jar"><div class="liquid" style="height:74%"></div></div>
+                <div class="jar"><div class="liquid" style="height:52%"></div></div>
+                <div class="jar"><div class="liquid low" style="height:22%"></div></div>
+              </div>
+              <div class="drow"><span class="lbl">Near</span>
+                <div class="jar"><div class="liquid" style="height:74%"></div></div>
+                <div class="jar"><div class="liquid" style="height:52%"></div></div>
+                <div class="jar"><div class="liquid low" style="height:22%"></div></div>
+                <div class="jar"><div class="liquid" style="height:88%"></div></div>
+              </div>
+            </div>
+          </div>
+          <p class="inknote" style="margin-top:10px">Scroll to walk on.</p>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- ============================================================ 04 -->
+    <section class="row" id="dial">
+      <div class="meta">
+        <span class="num">04</span>
+        <h2>The Dial</h2>
+        <p class="one">One number that answers “how are we, overall?” — a gauge you turn to change which
+          shelf it is reading.</p>
+        <dl class="facts">
+          <div><dt>Motion</dt><dd>The bezel rotates with weight and the needle overshoots a degree before settling. Tap a shelf name to turn it.</dd></div>
+          <div><dt>Best at</dt><dd>Opening the app and knowing the state of the room in one second.</dd></div>
+          <div class="warn"><dt>Trade-off</dt><dd>Cannot find anything. A dashboard, not a shelf — needs a list underneath.</dd></div>
+        </dl>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="bar"><span>Overview</span><span class="dot"></span></div>
+        <div class="sheet">
+          <h3 class="h">Everything</h3>
+          <p class="sub">34 items · 4 needing order</p>
+          <div class="dialwrap">
+            <div class="dial">
+              <div class="ring" id="ring" style="--p:72"></div>
+              <div class="needle" id="needle" style="--a:-38deg"></div>
+              <div class="hub"><div class="big" id="dialnum">72</div><div class="cap">health</div></div>
+            </div>
+            <div class="dialchips">
+              <span class="tab on" data-p="72" data-a="-38">All</span>
+              <span class="tab" data-p="58" data-a="12">Acids</span>
+              <span class="tab" data-p="86" data-a="-70">Glass</span>
+            </div>
+            <p class="inknote" style="margin:0">Tap a shelf to turn the dial.</p>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- ============================================================ 05 -->
+    <section class="row" id="wells">
+      <div class="meta">
+        <span class="num">05</span>
+        <h2>Wells</h2>
+        <p class="one">A microplate as the home screen. Every item is a well; the fill is the stock. Tap a
+          well and it rises out of the plate into a card.</p>
+        <dl class="facts">
+          <div><dt>Motion</dt><dd>Wells below their order level pulse a single ring, once every few seconds — never in a loop that shouts.</dd></div>
+          <div><dt>Best at</dt><dd>Anyone who has held a plate: the shape is already a language. The whole room fits on one screen.</dd></div>
+          <div class="warn"><dt>Trade-off</dt><dd>Opaque to a first-time visitor, and 24 wells is the honest maximum before names must go.</dd></div>
+        </dl>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="bar"><span>Plate</span><span class="dot"></span></div>
+        <div class="sheet">
+          <h3 class="h">The room, as a plate</h3>
+          <p class="sub">tap a well to open it</p>
+          <div class="plate" id="plate">
+            <div class="well" data-n="Sulphuric"><div class="fill" style="height:74%"></div></div>
+            <div class="well"><div class="fill" style="height:52%"></div></div>
+            <div class="well low"><div class="fill" style="height:22%"></div></div>
+            <div class="well"><div class="fill" style="height:88%"></div></div>
+            <div class="well"><div class="fill" style="height:64%"></div></div>
+            <div class="well"><div class="fill" style="height:40%"></div></div>
+            <div class="well"><div class="fill" style="height:96%"></div></div>
+            <div class="well out pulse"><div class="fill" style="height:4%"></div></div>
+            <div class="well"><div class="fill" style="height:58%"></div></div>
+            <div class="well"><div class="fill" style="height:31%"></div></div>
+            <div class="well"><div class="fill" style="height:82%"></div></div>
+            <div class="well"><div class="fill" style="height:47%"></div></div>
+            <div class="well"><div class="fill" style="height:70%"></div></div>
+            <div class="well low"><div class="fill" style="height:16%"></div></div>
+            <div class="well"><div class="fill" style="height:62%"></div></div>
+            <div class="well"><div class="fill" style="height:90%"></div></div>
+            <div class="well"><div class="fill" style="height:44%"></div></div>
+            <div class="well"><div class="fill" style="height:76%"></div></div>
+          </div>
+          <div class="legend">
+            <span><i style="background:var(--sage)"></i>in stock</span>
+            <span><i style="background:var(--clay)"></i>order soon</span>
+            <span><i style="background:var(--berry)"></i>empty</span>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- ============================================================ 06 -->
+    <section class="row" id="pour">
+      <div class="meta">
+        <span class="num">06</span>
+        <h2>The Pour</h2>
+        <p class="one">A deck of cards, one per item. Swipe right to log a use — the card leaves and the
+          beaker beside it fills with what came out.</p>
+        <dl class="facts">
+          <div><dt>Motion</dt><dd>Drag follows your finger with weight; release past the threshold and it flies. The beaker catches the pour.</dd></div>
+          <div><dt>Best at</dt><dd>Logging one thing fast, one-handed, standing at the bench with gloves on.</dd></div>
+          <div class="warn"><dt>Trade-off</dt><dd>Cannot survey. This is a logging gesture, so it wants to be a mode reachable in one tap — not the home screen.</dd></div>
+        </dl>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="bar"><span>Log a use</span><span class="dot"></span></div>
+        <div class="sheet">
+          <h3 class="h">Swipe to log</h3>
+          <p class="sub">right is a use · left is a restock</p>
+          <div class="pourstage">
+            <div class="deck" id="deck">
+              <div class="pcard" id="pcard">
+                <div class="jar lg" style="align-self:center"><div class="liquid" style="height:74%"></div></div>
+                <div class="nm">Sulphuric acid</div>
+                <div class="fx">H₂SO₄ · order at 100 mL</div>
+                <div class="big">370 <span>mL left</span></div>
+                <div class="swipehint">← drag me →</div>
+              </div>
+            </div>
+            <div class="beaker"><div class="p" id="pourfill"></div></div>
+            <div class="logged" id="logged">Logged · undo</div>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- ============================================================ 07 -->
+    <section class="row" id="tide">
+      <div class="meta">
+        <span class="num">07</span>
+        <h2>Tide</h2>
+        <p class="one">The whole store room as one liquid. Its height is how full the room is; the strata
+          below the surface are the shelves.</p>
+        <dl class="facts">
+          <div><dt>Motion</dt><dd>The surface breathes continuously — a slow swell, never a ripple loop. Strata slide up as stock drops.</dd></div>
+          <div><dt>Best at</dt><dd>The one-screen answer to “are we all right?” and a beautiful thing to open.</dd></div>
+          <div class="warn"><dt>Trade-off</dt><dd>Hides specifics behind poetry. Wants the ledger underneath it, not instead of it.</dd></div>
+        </dl>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="bar"><span>Store room</span><span class="dot"></span></div>
+        <div class="sheet">
+          <div class="tidefig"><div class="big">72<span style="font-size:15px">%</span></div><div class="cap">of the room is stocked</div></div>
+          <div class="tide">
+            <div class="water"></div>
+            <div class="strata">
+              <div class="stratum"><span>ACIDS</span><span>8 of 9</span></div>
+              <div class="stratum"><span>BASES</span><span>5 of 6</span></div>
+              <div class="stratum"><span>GLASSWARE</span><span>11 of 12</span></div>
+              <div class="stratum"><span>SALTS</span><span>4 of 7</span></div>
+            </div>
+          </div>
+          <p class="inknote" style="margin-top:10px">Salts are the low tide.</p>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- ============================================================ 08 -->
+    <section class="row" id="notebook">
+      <div class="meta">
+        <span class="num">08</span>
+        <h2>The Notebook</h2>
+        <p class="one">Two panes: an index of tabs down the left, a page that turns. The app as the
+          exercise book it replaced.</p>
+        <dl class="facts">
+          <div><dt>Motion</dt><dd>Changing tabs swings the page on its spine — it lifts, shadows, and settles flat.</dd></div>
+          <div><dt>Best at</dt><dd>Reports and reading. The same metaphor the printed PDF already uses.</dd></div>
+          <div class="warn"><dt>Trade-off</dt><dd>Invites reading, not logging. Best paired with a one-tap gesture from anywhere.</dd></div>
+        </dl>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="bar"><span>Notebook</span><span class="dot"></span></div>
+        <div class="sheet">
+          <div class="notebook">
+            <div class="index">
+              <span class="tabv on" data-page="0">Shelf</span>
+              <span class="tabv" data-page="1">Today</span>
+              <span class="tabv" data-page="2">October</span>
+            </div>
+            <div class="pagewrap">
+              <div class="page" data-page="0">
+                <h3>Shelf, this morning</h3>
+                <p class="ann">two bottles I'd watch</p>
+                <div class="pl"><span>Nitric acid</span><span>110 mL</span></div>
+                <div class="rule"></div>
+                <div class="pl"><span>NaOH</span><span>80 g</span></div>
+                <div class="rule"></div>
+                <div class="pl"><span>Sulphuric acid</span><span>370 mL</span></div>
+                <div class="rule"></div>
+                <div class="pl"><span>Beakers</span><span>12 pcs</span></div>
+              </div>
+              <div class="page behind" data-page="1">
+                <h3>Today</h3>
+                <p class="ann">three entries, one restock</p>
+                <div class="pl"><span>09:20 Sulphuric acid</span><span>−120 mL</span></div>
+                <div class="rule"></div>
+                <div class="pl"><span>09:24 Beaker</span><span>−1 pcs</span></div>
+                <div class="rule"></div>
+                <div class="pl"><span>11:02 NaOH</span><span>+500 g</span></div>
+              </div>
+              <div class="page behind" data-page="2">
+                <h3>October 2026</h3>
+                <p class="ann">closed and signed</p>
+                <div class="pl"><span>Consumption events</span><span>37</span></div>
+                <div class="rule"></div>
+                <div class="pl"><span>Items used</span><span>14</span></div>
+                <div class="rule"></div>
+                <div class="pl"><span>Most used</span><span>HCl</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- ============================================================ 09 -->
+    <section class="row" id="strata">
+      <div class="meta">
+        <span class="num">09</span>
+        <h2>Strata</h2>
+        <p class="one">The day as a column that fills downward. Each entry drops into place at the bottom
+          of the stack, newest last, like sediment.</p>
+        <dl class="facts">
+          <div><dt>Motion</dt><dd>New entries fall a short distance and settle with a spring; the column grows rather than jumping.</dd></div>
+          <div><dt>Best at</dt><dd>“What happened today?” and reconstructing a practical from the log.</dd></div>
+          <div class="warn"><dt>Trade-off</dt><dd>The weakest inventory view of the ten — it knows history, not state.</dd></div>
+        </dl>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="bar"><span>Today</span><span class="dot"></span></div>
+        <div class="sheet">
+          <h3 class="h">Tuesday</h3>
+          <p class="sub">4 entries · 2 chemicals, 2 glassware</p>
+          <div class="timeline">
+            <div class="tl restock"><div class="t">11:02</div><div class="w">Sodium hydroxide</div><div class="q">+500 g · delivered</div></div>
+            <div class="tl"><div class="t">09:24</div><div class="w">Beaker</div><div class="q">−1 pcs · broken</div></div>
+            <div class="tl"><div class="t">09:20</div><div class="w">Sulphuric acid</div><div class="q">−120 mL · titration</div></div>
+            <div class="tl"><div class="t">09:12</div><div class="w">Burette</div><div class="q">−1 pcs · broken</div></div>
+            <div class="now"><div class="line"></div><div class="tag">now</div></div>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- ============================================================ 10 -->
+    <section class="row" id="focus">
+      <div class="meta">
+        <span class="num">10</span>
+        <h2>Focus Ring</h2>
+        <p class="one">One item at a time, enormous, with its actions orbiting it. Hold the jar and it
+          pours; release early and nothing happens.</p>
+        <dl class="facts">
+          <div><dt>Motion</dt><dd>The ring orbits slowly; a hold drains the jar over a full second with a progress arc, so a mis-touch costs nothing.</dd></div>
+          <div><dt>Best at</dt><dd>Deliberate, careful logging — the gesture is slow by design, which suits chemicals.</dd></div>
+          <div class="warn"><dt>Trade-off</dt><dd>Meditative and slow. Ten entries in a row would be ten holds.</dd></div>
+        </dl>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="bar"><span>Focus</span><span class="dot"></span></div>
+        <div class="sheet">
+          <div class="focus" id="focus">
+            <div class="holdring"></div>
+            <div class="orbit">
+              <span class="orb a">USE</span>
+              <span class="orb b">ADD</span>
+              <span class="orb c">INFO</span>
+              <span class="orb d">FIND</span>
+            </div>
+            <div class="focusjar">
+              <div class="jar lg" style="width:92px;height:132px"><div class="liquid" style="height:74%"></div></div>
+              <div class="lv">370 <span style="font-size:12px;color:var(--soft)">mL</span></div>
+              <div style="font-size:12.5px;text-align:center;line-height:1.25">Sulphuric acid<br><span style="font:400 10px/1.4 var(--mono);color:var(--soft)">H₂SO₄ · order at 100</span></div>
+              <div class="holdhint">hold to pour</div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
+
+    <!-- ============================================================ 11 -->
+    <section class="row" id="benchbook">
+      <div class="meta">
+        <span class="num">11</span>
+        <h2>The Bench Book</h2>
+        <p class="one">08 × 10. A notebook whose pages are specimens: one reagent per page, its actions
+          written in the margin, and a pour that lasts exactly as long as you hold.</p>
+        <dl class="facts">
+          <div><dt>From 08</dt><dd>Paper, index tabs, ruled lines, handwriting, a page that turns on its spine.</dd></div>
+          <div><dt>From 10</dt><dd>One item at a time, enormous; actions beside the object; a deliberate hold instead of a tap.</dd></div>
+          <div><dt>New</dt><dd>The pour is continuous — the level and the number drop while your thumb is down, and stop when you let go. The amount is what you poured, not what you typed.</dd></div>
+          <div class="warn"><dt>Trade-off</dt><dd>Still slow to find things: one page per item needs a search. And “hold to break a beaker” is the wrong gesture — apparatus keeps a tap-stepper.</dd></div>
+        </dl>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="bar"><span>Bench book</span><span class="dot"></span></div>
+        <div class="sheet">
+          <div class="bk">
+            <div class="bk-index">
+              <span class="bk-tab on">Shelf</span>
+              <span class="bk-tab">Today</span>
+              <span class="bk-tab">Oct</span>
+            </div>
+            <div class="bk-pagewrap">
+              <div class="bk-page" id="bkPage">
+                <div class="bk-head">
+                  <div class="bk-nm" id="bkName">Sulphuric acid</div>
+                  <div class="bk-fx" id="bkFx">H₂SO₄ · order at 100 mL</div>
+                </div>
+                <div class="bk-stage">
+                  <span class="bk-margin bk-m-left">use</span>
+                  <span class="bk-margin bk-m-right">add</span>
+                  <div class="bk-jarwrap" id="bkJar">
+                    <svg class="bk-ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/></svg>
+                    <div class="jar lg bk-jar"><div class="liquid" id="bkLiquid" style="height:74%"></div></div>
+                  </div>
+                  <div class="bk-lv"><span id="bkNum">370</span> <em id="bkUnit">mL</em></div>
+                  <div class="bk-hint" id="bkHint">hold the bottle to pour</div>
+                </div>
+                <div class="bk-foot">
+                  <span class="bk-pageof" id="bkOf">1 / 4</span>
+                  <div class="bk-arrows"><span id="bkPrev">‹</span><span id="bkNext">›</span></div>
+                </div>
+                <p class="bk-ink" id="bkInk">two pours this morning</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
+  </div>
+
+  <p class="footer" style="margin-bottom:10px">
+    <a href="bench-book.html" style="font-weight:600">→ The working prototype of 11 lives here · The plates, and what came after: <a href="plates.html">design/plates.html</a></a>
+    — real data, real gestures, saved on your phone.
+  </p>
+  <p class="footer">
+    Pick a number — <b>01</b> through <b>11</b> — or a combination (“the ledger’s rows, the pour’s
+    gesture”). I'll build it in Flutter with the real motion tokens, not a web imitation, and keep the
+    parts of the current app that already work: the jar, the report, the batch log.
+  </p>
+</div>
+
+<script>
+  // 04 — the dial turns to whichever shelf you tap.
+  const ring = document.getElementById('ring');
+  const needle = document.getElementById('needle');
+  const dialnum = document.getElementById('dialnum');
+  document.querySelectorAll('.dialchips .tab').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.dialchips .tab').forEach(c => c.classList.remove('on'));
+      chip.classList.add('on');
+      ring.style.setProperty('--p', chip.dataset.p);
+      needle.style.setProperty('--a', chip.dataset.a + 'deg');
+      dialnum.textContent = chip.dataset.p;
+    });
+  });
+
+  // 05 — a well lifts out of the plate when tapped.
+  document.querySelectorAll('#plate .well').forEach(well => {
+    well.addEventListener('click', () => {
+      const isOpen = well.classList.contains('zoom');
+      document.querySelectorAll('#plate .well').forEach(w => w.classList.remove('zoom'));
+      if (!isOpen) well.classList.add('zoom');
+    });
+  });
+
+  // 06 — drag the card; past the threshold it flies and the beaker takes the pour.
+  const pcard = document.getElementById('pcard');
+  const pourfill = document.getElementById('pourfill');
+  const logged = document.getElementById('logged');
+  let drag = null;
+  const threshold = 78;
+  const reset = () => { pcard.style.transform = ''; pcard.style.opacity = 1; };
+  pcard.addEventListener('pointerdown', e => {
+    drag = { x: e.clientX, dx: 0 };
+    pcard.setPointerCapture(e.pointerId);
+    pcard.style.cursor = 'grabbing';
+  });
+  pcard.addEventListener('pointermove', e => {
+    if (!drag) return;
+    drag.dx = e.clientX - drag.x;
+    pcard.style.transform = `translateX(${drag.dx}px) rotate(${drag.dx / 26}deg)`;
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    const dx = drag.dx;
+    drag = null;
+    pcard.style.cursor = 'grab';
+    if (Math.abs(dx) > threshold) {
+      const toRight = dx > 0;
+      pcard.style.transform = `translateX(${toRight ? 420 : -420}px) rotate(${dx / 20}deg)`;
+      pcard.style.opacity = 0;
+      pourfill.style.height = toRight ? '64%' : '18%';
+      logged.textContent = toRight ? 'Logged · undo' : 'Restocked · undo';
+      logged.classList.add('on');
+      setTimeout(() => {
+        logged.classList.remove('on');
+        pourfill.style.height = '0%';
+        reset();
+      }, 2200);
+    } else {
+      reset();
+    }
+  };
+  pcard.addEventListener('pointerup', endDrag);
+  pcard.addEventListener('pointercancel', endDrag);
+
+  // 08 — tabs turn the page.
+  const pages = [...document.querySelectorAll('.page')];
+  document.querySelectorAll('.tabv').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tabv').forEach(t => t.classList.remove('on'));
+      tab.classList.add('on');
+      pages.forEach(p => {
+        const active = p.dataset.page === tab.dataset.page;
+        p.classList.toggle('behind', !active);
+      });
+    });
+  });
+
+  // 10 — hold to pour; releasing early pours nothing.
+  const focus = document.getElementById('focus');
+  const focusLiquid = focus.querySelector('.liquid');
+  let holdTimer = null;
+  const startHold = () => {
+    focus.classList.add('holding');
+    holdTimer = setTimeout(() => {
+      focusLiquid.style.height = '22%';
+    }, 700);
+  };
+  const endHold = () => {
+    focus.classList.remove('holding');
+    clearTimeout(holdTimer);
+  };
+  focus.addEventListener('pointerdown', startHold);
+  focus.addEventListener('pointerup', endHold);
+  focus.addEventListener('pointerleave', endHold);
+  focus.addEventListener('pointercancel', endHold);
+
+  // 11 — the bench book: pages turn, and holding the bottle pours.
+  const bk = {
+    page: document.getElementById('bkPage'),
+    jar: document.getElementById('bkJar'),
+    liquid: document.getElementById('bkLiquid'),
+    num: document.getElementById('bkNum'),
+    unit: document.getElementById('bkUnit'),
+    name: document.getElementById('bkName'),
+    fx: document.getElementById('bkFx'),
+    hint: document.getElementById('bkHint'),
+    ink: document.getElementById('bkInk'),
+    of: document.getElementById('bkOf'),
+    items: [
+      { name: 'Sulphuric acid', fx: 'H₂SO₄ · order at 100 mL', unit: 'mL', qty: 370, max: 500 },
+      { name: 'Hydrochloric acid', fx: 'HCl · order at 100 mL', unit: 'mL', qty: 260, max: 500 },
+      { name: 'Nitric acid', fx: 'HNO₃ · order at 250 mL', unit: 'mL', qty: 110, max: 500 },
+      { name: 'Beaker', fx: 'Glassware · 12 bought', unit: 'pcs', qty: 12, max: 12 }
+    ],
+    at: 0
+  };
+
+  function bkRender() {
+    const it = bk.items[bk.at];
+    bk.name.textContent = it.name;
+    bk.fx.textContent = it.fx;
+    bk.num.textContent = Math.round(it.qty);
+    bk.unit.textContent = it.unit;
+    bk.liquid.style.height = Math.max(2, (it.qty / it.max) * 100) + '%';
+    bk.liquid.classList.toggle('low', it.qty / it.max < .3);
+    bk.of.textContent = (bk.at + 1) + ' / ' + bk.items.length;
+  }
+
+  let bkBusy = false;
+  function bkTurn(dir) {
+    if (bkBusy) return;
+    bkBusy = true;
+    bk.page.classList.add(dir > 0 ? 'turn-r' : 'turn-l');
+    setTimeout(() => {
+      bk.at = (bk.at + dir + bk.items.length) % bk.items.length;
+      bkRender();
+      bk.page.classList.remove('turn-r', 'turn-l');
+      bkBusy = false;
+    }, 240);
+  }
+
+  document.getElementById('bkNext').addEventListener('click', () => bkTurn(1));
+  document.getElementById('bkPrev').addEventListener('click', () => bkTurn(-1));
+
+  // swipe the page, and let a touch ink the margin notes in
+  let bkSwipe = null;
+  bk.page.addEventListener('pointerdown', e => {
+    bkSwipe = { x: e.clientX, y: e.clientY };
+    bk.page.classList.add('touch');
+  });
+  bk.page.addEventListener('pointerup', e => {
+    bk.page.classList.remove('touch');
+    if (!bkSwipe) return;
+    const dx = e.clientX - bkSwipe.x;
+    const dy = e.clientY - bkSwipe.y;
+    bkSwipe = null;
+    if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy)) bkTurn(dx < 0 ? 1 : -1);
+  });
+
+  // the pour: continuous while held, stops where you let go
+  let pouring = false, bkPoured = 0, bkFrame = null, bkLast = 0;
+  const bkItem = () => bk.items[bk.at];
+
+  function bkStep(now) {
+    if (!pouring) return;
+    const dt = Math.min(48, now - bkLast) / 1000;
+    bkLast = now;
+    const it = bkItem();
+    const rate = it.unit === 'pcs' ? 2 : 96;        // pcs per second, or mL/s
+    const step = rate * dt;
+    const taken = Math.min(step, it.qty);
+    it.qty -= taken;
+    bkPoured += taken;
+    bkRender();
+    if (it.qty <= 0) { bkStop(); return; }
+    bkFrame = requestAnimationFrame(bkStep);
+  }
+
+  function bkStop() {
+    pouring = false;
+    bk.jar.classList.remove('holding');
+    if (bkFrame) cancelAnimationFrame(bkFrame);
+    bkFrame = null;
+    const it = bkItem();
+    if (bkPoured >= (it.unit === 'pcs' ? 1 : 2)) {
+      const amount = it.unit === 'pcs' ? Math.round(bkPoured) : Math.round(bkPoured);
+      const right = new Date();
+      bk.hint.textContent = 'logged · undo';
+      bk.ink.textContent = 'poured ' + amount + ' ' + it.unit +
+        ' · ' + String(right.getHours()).padStart(2, '0') + ':' +
+        String(right.getMinutes()).padStart(2, '0') + ' · undo';
+      setTimeout(() => {
+        if (!pouring) bk.hint.textContent = 'hold the bottle to pour';
+      }, 2400);
+    } else {
+      bk.hint.textContent = 'hold the bottle to pour';
+    }
+    bkPoured = 0;
+  }
+
+  bk.jar.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    if (pouring) return;
+    pouring = true;
+    bkPoured = 0;
+    bkLast = performance.now();
+    bk.jar.classList.add('holding');
+    bk.page.classList.add('touch');
+    bk.hint.textContent = 'pouring…';
+    bkFrame = requestAnimationFrame(bkStep);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+    bk.jar.addEventListener(ev, () => { if (pouring) bkStop(); })
+  );
+
+  bkRender();
+</script>
+</body>
+</html>

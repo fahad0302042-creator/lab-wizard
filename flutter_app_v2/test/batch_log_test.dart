@@ -116,8 +116,7 @@ void main() {
     expect(shelf.writes.length, 2);
     expect(shelf.writes.where((write) => write.contains('hcl consume')),
         hasLength(1));
-    // Glassware is broken, not consumed — the same distinction the copilot
-    // makes sentence by sentence.
+    // Glassware is broken, not consumed.
     expect(shelf.writes.where((write) => write.contains('beaker breakage')),
         hasLength(1));
     expect(find.textContaining('Logged 2 items'), findsOneWidget);

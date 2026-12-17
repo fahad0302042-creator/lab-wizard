@@ -143,6 +143,9 @@ jobs:
     # allowed to push its renders to the preview branch.
     permissions:
       contents: write
+      # The renders step explains itself in a pull request comment when it
+      # fails, which it cannot do with contents alone.
+      pull-requests: write
     defaults:
       run:
         working-directory: flutter_app_v2
@@ -162,8 +165,38 @@ jobs:
         run: flutter pub get
 
       - name: Render screenshots
+        id: render
         continue-on-error: true
-        run: flutter test --update-goldens test/screenshots.dart
+        run: |
+          set -o pipefail
+          flutter test --update-goldens test/screenshots.dart 2>&1 | tee "$RUNNER_TEMP/renders.txt"
+
+      # A preview job that fails quietly is worse than no preview job: the
+      # renders are only useful if the reason they are missing is legible from
+      # a phone.
+      - name: Say why the renders are missing
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RENDER: ${{ steps.render.outcome }}
+        run: |
+          {
+            echo "### renders — **$RENDER**"
+            echo ""
+            echo "written:"
+            echo '```'
+            ls -l test/goldens 2>/dev/null || echo "no goldens directory"
+            echo '```'
+            echo "<details><summary>flutter test --update-goldens</summary>"
+            echo ""
+            echo '```'
+            tail -c 20000 "$RUNNER_TEMP/renders.txt" 2>/dev/null || echo "no output"
+            echo '```'
+            echo ""
+            echo "</details>"
+          } > "$RUNNER_TEMP/renders.md"
+          gh pr comment "$PR" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/renders.md"
 
       - name: Upload screenshots
         if: always()
@@ -181,6 +214,9 @@ jobs:
         if: always()
         continue-on-error: true
         working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           set -e
           src="flutter_app_v2/test/goldens"
@@ -198,9 +234,23 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan "renders-${GITHUB_RUN_ID}"
           git rm -rf . >/dev/null 2>&1 || true
-          rm -rf .github android ios lib test
+          # Everything but the renders goes: the preview branch is pictures,
+          # not a second copy of the repository.
+          rm -rf .github android ios lib test design flutter_app flutter_app_v2
           mkdir -p shots
           cp /tmp/renders/*.png shots/
           git add -A
           git commit -m "UI renders from run ${GITHUB_RUN_ID} (${GITHUB_REF_NAME})"
-          git push -f origin HEAD:ui-screenshots
+          if ! git push -f origin HEAD:ui-screenshots 2> "$RUNNER_TEMP/push.txt"; then
+            {
+              echo "### the renders were made but the preview branch would not take them"
+              echo ""
+              echo "```"
+              cat "$RUNNER_TEMP/push.txt"
+              echo "```"
+            } > "$RUNNER_TEMP/push.md"
+            if [ -n "$PR" ]; then
+              gh pr comment "$PR" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/push.md"
+            fi
+            exit 1
+          fi

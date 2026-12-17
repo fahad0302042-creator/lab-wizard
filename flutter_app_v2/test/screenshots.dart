@@ -7,9 +7,9 @@ import 'package:lab_wizard_v2/core/theme/app_theme.dart';
 import 'package:lab_wizard_v2/core/widgets/glass_jar.dart';
 import 'package:lab_wizard_v2/core/widgets/jar_metrics.dart';
 import 'package:lab_wizard_v2/core/widgets/shelf_row.dart';
+import 'package:lab_wizard_v2/features/book/presentation/bench_book_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/item_view.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
-import 'package:lab_wizard_v2/features/copilot/presentation/copilot_screen.dart';
 import 'package:lab_wizard_v2/features/reports/domain/monthly_report.dart';
 import 'package:lab_wizard_v2/features/reports/presentation/usage_bars.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/item_sheet.dart';
@@ -46,6 +46,27 @@ void main() {
     );
   });
 
+  testWidgets('the bench book', (tester) async {
+    await _setUpView(tester);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const ValueKey<String>('shot'),
+        child: ProviderScope(
+          overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
+          child: _app(dark: false, child: const _BookDemo()),
+        ),
+      ),
+    );
+    // The empty jar pulses for as long as it is empty, on purpose, so this
+    // waits a fixed time rather than for everything to be still.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    await expectLater(
+      find.byKey(const ValueKey<String>('shot')),
+      matchesGoldenFile('goldens/the_book.png'),
+    );
+  });
+
   testWidgets('the usage bars', (tester) async {
     await _setUpView(tester);
     await tester.pumpWidget(
@@ -55,63 +76,6 @@ void main() {
     await expectLater(
       find.byKey(const ValueKey<String>('shot')),
       matchesGoldenFile('goldens/usage_bars.png'),
-    );
-  });
-
-  testWidgets('the copilot on a past month', (tester) async {
-    await _setUpView(tester);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
-        child: _app(
-          dark: false,
-          child: const RepaintBoundary(
-            key: ValueKey<String>('shot'),
-            child: CopilotScreen(),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.enterText(
-      find.byType(TextField),
-      'what did we use in October',
-    );
-    await tester.pump();
-    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
-    await tester.pumpAndSettle();
-
-    await expectLater(
-      find.byKey(const ValueKey<String>('shot')),
-      matchesGoldenFile('goldens/copilot_month.png'),
-    );
-  });
-
-  testWidgets('the copilot', (tester) async {
-    await _setUpView(tester);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
-        child: _app(
-          dark: false,
-          child: const RepaintBoundary(
-            key: ValueKey<String>('shot'),
-            child: CopilotScreen(),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // A question, not an action: the demo inventory cannot write, and the
-    // answer — jar, level, order point — is the thing worth photographing.
-    await tester.tap(find.text('how much HCl do we have'));
-    await tester.pumpAndSettle();
-
-    await expectLater(
-      find.byKey(const ValueKey<String>('shot')),
-      matchesGoldenFile('goldens/copilot.png'),
     );
   });
 
@@ -140,7 +104,11 @@ Future<void> _loadFonts() async {
   final kalam = FontLoader('Kalam')
     ..addFont(rootBundle.load('assets/fonts/Kalam-Regular.ttf'))
     ..addFont(rootBundle.load('assets/fonts/Kalam-Bold.ttf'));
-  await Future.wait([caveat.load(), kalam.load()]);
+  // The framework ships MaterialIcons with the test bundle; without it every
+  // icon in a render is an empty square.
+  final icons = FontLoader('MaterialIcons')
+    ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+  await Future.wait([caveat.load(), kalam.load(), icons.load()]);
 }
 
 Future<void> _setUpView(WidgetTester tester) async {
@@ -195,6 +163,17 @@ String _hex(Color color) {
   String part(double channel) =>
       (channel * 255).round().toRadixString(16).padLeft(2, '0').toUpperCase();
   return '#${part(color.r)}${part(color.g)}${part(color.b)}';
+}
+
+/// The book as it opens: the first reagent alphabetically, on paper.
+class _BookDemo extends StatelessWidget {
+  const _BookDemo();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.lab.bone,
+    body: SafeArea(child: BenchBookScreen(onOpenTab: (_) {})),
+  );
 }
 
 class _PaletteScreen extends StatelessWidget {
@@ -498,7 +477,7 @@ class _DemoInventory extends InventoryController {
         createdAt: DateTime(2026),
       ),
     ],
-    // A month's worth of use, so the copilot has something to report on.
+    // A month's worth of use, so a report has something to describe.
     logs: [
       ConsumptionLog(
         id: 'l1',

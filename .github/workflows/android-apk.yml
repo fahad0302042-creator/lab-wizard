@@ -176,12 +176,47 @@ jobs:
         run: cat "$RUNNER_TEMP/test.txt" && exit 1
 
       - name: Build signed universal APK
-        run: >-
-          flutter build apk --release
-          --dart-define-from-file=config/production.json
-          --dart-define=BUILD_LABEL=2.0.${{ github.run_number }}
-          --build-name=2.0.${{ github.run_number }}
-          --build-number=${{ github.run_number }}
+        id: build
+        run: |
+          set -o pipefail
+          flutter build apk --release \
+            --dart-define-from-file=config/production.json \
+            --dart-define=BUILD_LABEL=2.0.${{ github.run_number }} \
+            --build-name=2.0.${{ github.run_number }} \
+            --build-number=${{ github.run_number }} 2>&1 | tee "$RUNNER_TEMP/build.txt"
+
+      # Gradle is the one step whose failure is invisible from a phone: the
+      # log lives behind a redirect some networks cannot reach. The failing
+      # lines are copied into the pull request instead.
+      - name: File a report if the build failed
+        if: failure() && steps.build.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN: ${{ github.run_number }}
+        run: |
+          {
+            echo "### the APK did not build (run $RUN)"
+            echo ""
+            echo "```"
+            grep -inE "error|failed|exception|what went wrong|FAILURE:" "$RUNNER_TEMP/build.txt" | tail -80 || echo "no error lines matched"
+            echo "```"
+            echo ""
+            echo "<details><summary>last 8000 characters</summary>"
+            echo ""
+            echo "```"
+            tail -c 8000 "$RUNNER_TEMP/build.txt" 2>/dev/null || echo none
+            echo "```"
+            echo ""
+            echo "</details>"
+          } > "$RUNNER_TEMP/buildreport.md"
+          if [ -n "$PR" ]; then
+            gh pr comment "$PR" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/buildreport.md"
+          else
+            gh issue create --repo "${{ github.repository }}" \
+              --title "Lab Wizard 2 APK build failed (run $RUN)" \
+              --body-file "$RUNNER_TEMP/buildreport.md"
+          fi
 
       - name: Name APK for download
         run: cp build/app/outputs/flutter-apk/app-release.apk "Lab-Wizard-2-Android-2.0.${{ github.run_number }}.apk"
