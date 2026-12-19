@@ -10,6 +10,7 @@ import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/aurora_theme.dart';
 import '../../../core/widgets/aurora.dart';
+import '../../copilot/presentation/copilot_screen.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
 import '../../quicklog/domain/last_use.dart';
@@ -188,6 +189,15 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
               },
             ),
             ListTile(
+              leading: const Icon(Icons.mic_none_rounded),
+              title: const Text('Say what you used'),
+              subtitle: const Text('Speak or type a sentence — it logs it'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                Navigator.of(context).push(CopilotScreen.route());
+              },
+            ),
+            ListTile(
               leading: const Icon(Icons.shopping_cart_outlined),
               title: const Text('Order plan'),
               subtitle: Text(
@@ -271,6 +281,7 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                           button: true,
                           label: 'Stock actions',
                           child: GestureDetector(
+                            key: const ValueKey<String>('stock-menu'),
                             onTap: _openMenu,
                             child: Container(
                               width: 46,

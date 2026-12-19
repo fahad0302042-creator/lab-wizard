@@ -16,6 +16,7 @@ import '../../home/domain/home_metrics.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
 import '../../settings/presentation/settings_screen.dart';
+import '../../shelf/presentation/aurora_add_item_sheet.dart';
 import '../../shelf/presentation/aurora_dial_sheet.dart';
 import '../../shelf/presentation/log_sheet.dart';
 
@@ -99,10 +100,16 @@ class AuroraHomeScreen extends ConsumerWidget {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _BentoGrid(metrics: metrics, onOpenTab: onOpenTab),
-          ),
+          if (state.chemicals.isEmpty && state.apparatus.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: _FirstRunCard(onOpenTab: onOpenTab),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _BentoGrid(metrics: metrics, onOpenTab: onOpenTab),
+            ),
         ],
       ),
     );
@@ -122,6 +129,62 @@ class AuroraHomeScreen extends ConsumerWidget {
       return parts.first.substring(0, math.min(2, parts.first.length)).toUpperCase();
     }
     return (parts.first[0] + parts.last[0]).toUpperCase();
+  }
+}
+
+/// The first thing a fresh install shows instead of a wall of zeros: one
+/// card that says where to start, with the two add buttons at hand.
+class _FirstRunCard extends StatelessWidget {
+  const _FirstRunCard({required this.onOpenTab});
+
+  final ValueChanged<HomeTab> onOpenTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final lab = context.lab;
+    return TileIn(
+      index: 1,
+      child: GlassCard(
+        tint: lab.violet,
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Your bench is empty',
+              style: context.auroraTitle.copyWith(fontSize: 22),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Add the first reagent or piece of apparatus, and this page '
+              'will fill in on its own.',
+              style: context.aside.copyWith(fontSize: 14),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () =>
+                        showAuroraAddItemSheet(context, ItemKind.chemical),
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Add a reagent'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => onOpenTab(HomeTab.apparatus),
+                    icon: const Icon(Icons.science_outlined, size: 18),
+                    label: const Text('Apparatus'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -536,7 +599,9 @@ class _TileDetail extends ConsumerWidget {
           ),
           const SizedBox(height: 18),
           Text(
-            "Today's bar grows whenever you consume something anywhere in the app.",
+            'Each bar counts the entries logged on that day — consumes and '
+            'breakages, not restocks — so different units never get added '
+            'together.',
             style: context.aside,
           ),
         ];

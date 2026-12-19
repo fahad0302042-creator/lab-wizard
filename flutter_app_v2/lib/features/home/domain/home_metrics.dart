@@ -36,7 +36,10 @@ class HomeMetrics {
   /// Sum of apparatus quantities, in whole pieces.
   final int apparatusPieces;
 
-  /// Seven values, oldest first, today last: units consumed/used each day.
+  /// Seven values, oldest first, today last: how many log entries were
+  /// written each day (consumes and breakages — restocks excluded). Counting
+  /// entries rather than summing amounts keeps mL and g from being added into
+  /// one meaningless number.
   final List<double> weekUsage;
   final List<String> weekLabels;
 
@@ -118,16 +121,17 @@ class HomeMetrics {
     );
   }
 
-  /// Total used on one local day: consume + breakage count as usage, restock
-  /// does not.
+  /// How many log entries landed on one local day: consume + breakage count
+  /// as usage, restock does not. Deliberately a count, not an amount: a day
+  /// with 50 mL of acid and 50 g of salt is two entries, never "100".
   static double _usageOn(List<ConsumptionLog> logs, DateTime day) {
     final key = localDayKey(day);
-    var sum = 0.0;
+    var count = 0.0;
     for (final log in logs) {
       if (log.action == InventoryAction.restock) continue;
-      if (localDayKey(log.loggedAt) == key) sum += log.amount;
+      if (localDayKey(log.loggedAt) == key) count++;
     }
-    return sum;
+    return count;
   }
 
   /// Short day key for the weekday initial, e.g. "M" for Monday.

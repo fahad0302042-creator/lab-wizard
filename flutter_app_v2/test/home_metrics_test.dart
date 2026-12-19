@@ -110,14 +110,44 @@ void main() {
     );
 
     expect(metrics.weekUsage.length, 7);
-    expect(metrics.weekUsage.last, 42, reason: 'today: 30 + 12');
-    expect(metrics.weekUsage[5], 5, reason: 'yesterday: breakage counts');
+    expect(metrics.weekUsage.last, 2, reason: 'today: two consume entries');
+    expect(metrics.weekUsage[5], 1, reason: 'yesterday: breakage counts');
     expect(
       metrics.weekUsage.fold<double>(0, (a, b) => a + b),
-      47,
+      3,
       reason: 'restock and the 8-day-old log are excluded',
     );
-    expect(metrics.weekPeak, 42);
+    expect(metrics.weekPeak, 2);
+  });
+
+  test('weekly usage counts entries, so mL and g are never added together',
+      () {
+    final metrics = HomeMetrics.from(
+      InventoryState(
+        chemicals: [
+          _chem('acid', quantity: 400),
+          Chemical(
+            id: 'salt',
+            name: 'salt',
+            formula: '',
+            unit: 'g',
+            quantity: 400,
+            initialQuantity: 500,
+            lowStockThreshold: 100,
+            notes: '',
+            qrCode: '',
+            createdAt: DateTime(2026),
+          ),
+        ],
+        logs: [
+          _log('1', 'acid', InventoryAction.consume, 50, now),
+          _log('2', 'salt', InventoryAction.consume, 50, now),
+        ],
+      ),
+      now: now,
+    );
+    // 50 mL + 50 g is two entries, never 100 of anything.
+    expect(metrics.weekUsage.last, 2);
   });
 
   test('the most-used item is the one with the largest share used', () {

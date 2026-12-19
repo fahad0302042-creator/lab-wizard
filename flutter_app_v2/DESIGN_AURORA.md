@@ -5,19 +5,21 @@ This file is the contract the code builds against. No database changes are requi
 
 ## 1. Shape of the app
 
-All five original tabs are back, with the Aurora card-stack added as **Log**:
+All six original tabs are kept: the five from the first shell (Home, Chemicals,
+Apparatus, Scanner, Reports) plus **Quick log** as the sixth pill tab.
 
 | Tab | Pill label | Idea | What it does |
 |---|---|---|---|
 | **Home** | `HOME` | Bento dashboard | Stock-health ring, running low / out of stock counters, weekly usage bars, apparatus total, most used, live activity. Tapping a tile expands it into a full-screen detail. |
 | **Chemicals** | `CHEMS` | Accordion + Soft Dial | Filter chips (All / Healthy / Low / Empty), expandable rows with a fill bar, − / + stepping, and the **Dial** sheet: a 270° rotary knob + tank preview that doses before you commit. |
 | **Apparatus** | `GEAR` | Same shelf, apparatus only | The same accordion and Dial sheet, filtered to `ItemKind.apparatus`; stepping logs breakage/restock per piece. |
-| **Quick log** | `LOG` | Card stack | A swipe deck (swipe **right = Use**, **left = Restock**, same directions as the shelf has always used), with USE / RESTOCK stamps and two round buttons. |
+| **Quick log** | `LOG` | Apparatus bench | A deck of up to 6 apparatus cards (chosen in Settings, or by holding a card). Swipe **right = Broke**, **left = Back in**, **up = next card**; one piece per swipe, staged in a round and saved with **Log round**. See §5. |
 | **Scanner** | `SCAN` | QR scanner | The existing `ScannerScreen`, kept alive and paused (`active:`) when the tab is not visible. |
 | **Reports** | `REPORTS` | Reports & order plan | The existing `ReportsScreen`: monthly use, PDF/share, order plan. |
 
-Order plan, Copilot, QR labels, sessions and settings remain reachable from the
-Home tiles, the stock overflow menu and the Home avatar.
+Order plan, Copilot ("Say what you used"), QR labels, sessions and settings
+remain reachable from the Home tiles, the stock overflow menu and the Home
+avatar.
 
 ## 2. Palette — Aurora (dark-only)
 
@@ -88,8 +90,15 @@ dashboard's "needs attention" count never includes items with no limit.
   runs from the current quantity up to the self-healing reference
   (`max(initial_quantity, quantity)`), so restocking past the old bottle size
   works and the jar reads full instead of clamping.
-- Quick-log deck is prioritised (empty → low → the rest, alphabetical) and
-  capped at 10 cards, so a 200-chemical shelf is not 200 swipes.
+- Quick-log bench is apparatus only: the user's chosen pieces (up to 6), or
+  the first six pieces of apparatus (empty → low → alphabetical) before a
+  choice exists. The Settings checklist and the hold-a-card picker edit the
+  same list.
+- Weekly-usage bars count **log entries** per day (consumes and breakages,
+  restocks excluded), never a sum of amounts — so mL and g are never added
+  into one meaningless number.
+- The Reports month arrows stop at the current month; there is nothing to
+  show for a month that has not happened yet.
 
 ## 5. Quick log, in plain words
 
@@ -126,10 +135,16 @@ Dial), so nothing is lost by taking them off this screen.
    round — not saved yet") with a **×** per line; tapping a line removes it.
    **Log round (N)** writes every entry in one go (same
    `InventoryProvider.applyAction` path, so the offline outbox, low-stock
-   alerts and sync are unchanged) and offers **one Undo** for the round.
-   **Discard** clears the round without writing anything. A swipe past a
-   bound (nothing left to break, bench already full) is refused with a toast:
-   *"X is already out"* / *"X is already full"*.
+   alerts and sync are unchanged) and offers **one Undo** for the round, kept
+   on screen for 8 s then dismissed (tapping it dismisses early). **Discard**
+   clears the round without writing anything. A swipe past a bound (nothing
+   left to break, bench already full) is refused with a toast: *"X is already
+   out"* / *"X is already full"*.
+6. **Dots show where you are.** A dot per card sits under the deck; the
+   active one is the card in front (`Card n of N` for screen readers). When
+   the chosen cards have all left the shelf, the empty bench offers a
+   **Choose cards** button that opens the same picker — no card is needed to
+   get the bench back.
 
 Swipe direction matches the shelf rows: **right = use / broke, left = restock /
 back in**. On the shelf the swipe only *opens* the Dial in that mode — nothing
@@ -181,3 +196,9 @@ tactile taps, not chimes:
 - **Low-stock notification** → tapping it opens the order plan directly with
   everything at or below its order level (`NotificationService.onTap`,
   payload `order`).
+- **Stock overflow menu → "Say what you used"** → opens the on-device Copilot
+  (voice or typed sentence logging), which previously had no entry point in
+  the Aurora shell.
+- **First run** → with an empty shelf, Home shows one "Your bench is empty"
+  card with **Add a reagent** and **Apparatus** buttons instead of a grid of
+  zeros.

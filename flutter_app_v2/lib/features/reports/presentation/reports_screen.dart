@@ -175,7 +175,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   /// Cards unless the reader asks for columns: six numbers do not fit a phone.
   bool _asCards = true;
 
+  /// True once the reader is looking at this month: there is nothing to show
+  /// for a month that has not happened yet, so the forward arrow stops here.
+  bool get _atCurrentMonth {
+    final now = DateTime.now();
+    return _month.year == now.year && _month.month == now.month;
+  }
+
   void _shiftMonth(int delta) {
+    if (delta > 0 && _atCurrentMonth) return;
     setState(() => _month = DateTime(_month.year, _month.month + delta));
   }
 
@@ -223,9 +231,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               style: context.figure.copyWith(fontSize: 14),
             ),
             IconButton(
-              tooltip: 'Next month',
-              onPressed: () => _shiftMonth(1),
-              icon: const Icon(Icons.chevron_right, size: 22),
+              tooltip: _atCurrentMonth
+                  ? 'This is the current month'
+                  : 'Next month',
+              onPressed: _atCurrentMonth ? null : () => _shiftMonth(1),
+              icon: Icon(
+                Icons.chevron_right,
+                size: 22,
+                color: _atCurrentMonth ? lab.hair : null,
+              ),
             ),
           ],
         ),

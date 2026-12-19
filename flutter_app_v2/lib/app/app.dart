@@ -62,14 +62,13 @@ class _Gate extends ConsumerWidget {
   }
 }
 
-/// The three-tab Aurora shell: a drifting glow behind everything, the active
+/// The six-tab Aurora shell: a drifting glow behind everything, the active
 /// panel full-bleed, and the floating glass nav pill docked near the bottom.
 ///
-/// The old five-tab shell (dashboard, chemicals, apparatus, scanner, reports)
-/// was replaced by Home / Stock / Quick log. Apparatus, scanner, reports,
-/// order plan, Copilot, QR labels and settings all remain reachable: apparatus
-/// and low/empty items from the Home tiles, the QR/session actions from the
-/// stock menu, and settings from the Home avatar.
+/// The tabs are Home, Chemicals, Apparatus, Quick log, Scanner and Reports.
+/// Order plan, Copilot ("Say what you used"), QR labels, sessions and settings
+/// remain reachable from the stock overflow menu, the Home tiles and the Home
+/// avatar.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({required this.user, super.key});
 

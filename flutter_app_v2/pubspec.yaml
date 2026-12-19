@@ -51,18 +51,6 @@ flutter:
     - assets/images/
 
   fonts:
-    - family: Kalam
-      fonts:
-        - asset: assets/fonts/Kalam-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/Kalam-Bold.ttf
-          weight: 700
-    - family: Caveat
-      fonts:
-        - asset: assets/fonts/Caveat-Variable.ttf
-          weight: 400
-        - asset: assets/fonts/Caveat-Variable.ttf
-          weight: 700
     # Aurora Bento faces, bundled OFL TTFs so the app never asks the network for
     # a font. Outfit is the whole UI; JetBrains Mono is formulas and readouts.
     - family: Outfit

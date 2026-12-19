@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -77,6 +78,11 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
 
   /// Card ids currently on the deck; first is the top card.
   final List<String> _order = [];
+
+  /// The bench in its canonical (chosen/Settings) order — what the dot row
+  /// counts against, so the active dot does not jump when only the flick
+  /// order rotates.
+  List<String> _canonical = const [];
   String? _orderKey;
 
   /// The current round: staged entries in the order they were swiped.
@@ -84,6 +90,24 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
 
   /// The last committed round — powers the single Undo toast.
   List<ConsumptionLog> _undo = [];
+
+  /// The Undo toast fades itself after a few seconds so the bottom of the
+  /// screen is not pinned forever; tapping it early still dismisses it.
+  Timer? _undoTimer;
+
+  static const _undoLifetime = Duration(seconds: 8);
+
+  void _setUndo(List<ConsumptionLog> logs) {
+    _undoTimer?.cancel();
+    if (logs.isEmpty) {
+      if (mounted && _undo.isNotEmpty) setState(() => _undo = []);
+      return;
+    }
+    if (mounted) setState(() => _undo = logs);
+    _undoTimer = Timer(_undoLifetime, () {
+      if (mounted && _undo.isNotEmpty) setState(() => _undo = []);
+    });
+  }
 
   /// Top-card drag offset while the finger is down.
   Offset _drag = Offset.zero;
@@ -123,6 +147,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
 
   @override
   void dispose() {
+    _undoTimer?.cancel();
     _fly.dispose();
     _snap.dispose();
     _blur.dispose();
@@ -171,6 +196,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
     final key = ids.join('|');
     if (key != _orderKey) {
       _orderKey = key;
+      _canonical = [...ids];
       _order
         ..removeWhere((id) => !ids.contains(id))
         ..addAll(ids.where((id) => !_order.contains(id)));
@@ -316,10 +342,10 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
       );
       setState(() {
         _staged.clear();
-        _undo = result.logs;
         _flying = false;
         _now = DateTime.now();
       });
+      _setUndo(result.logs);
       if (result.failures.isEmpty) {
         _toast(
           'Logged $count item${count == 1 ? '' : 's'} — saved',
@@ -344,7 +370,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
   Future<void> _undoRound() async {
     final logs = _undo;
     if (logs.isEmpty) return;
-    setState(() => _undo = []);
+    _setUndo(const []);
     HapticFeedback.mediumImpact();
     try {
       for (final log in logs.reversed) {
@@ -415,6 +441,20 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
 
   // ---- hold a card: pick the bench -------------------------------------
 
+  /// The ids the picker should start with: the saved choice, minus anything
+  /// that has since left the shelf; before a choice exists, the bench the
+  /// deck seeded itself with.
+  List<String> _chosenIds(List<ItemView> bench, List<String> saved) {
+    if (saved.isEmpty) return [for (final item in bench) item.id];
+    final existing = {
+      for (final item in ref.read(inventoryProvider).apparatus) item.id,
+    };
+    return [
+      for (final id in saved)
+        if (existing.contains(id)) id,
+    ];
+  }
+
   Future<void> _openPicker(List<ItemView> bench) async {
     if (_isBusy) return;
     HapticFeedback.mediumImpact();
@@ -431,12 +471,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
       barrierColor: const Color(0x8C06070F),
       builder: (_) => _BenchPicker(
         all: ref.read(inventoryProvider).apparatus,
-        selected: [
-          if (ref.read(preferencesProvider).quickLogIds.isEmpty)
-            ...bench.map((item) => item.id)
-          else
-            ...ref.read(preferencesProvider).quickLogIds,
-        ],
+        selected: _chosenIds(bench, ref.read(preferencesProvider).quickLogIds),
         limit: _benchLimit,
         accentFor: AuroraShelfRow.accentFor,
       ),
@@ -599,7 +634,13 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
           ),
         Expanded(
           child: bench.isEmpty
-              ? _EmptyBench(onOpenTab: widget.onOpenTab)
+              ? _EmptyBench(
+                  onOpenTab: widget.onOpenTab,
+                  shelfHasApparatus: state.apparatus.isNotEmpty,
+                  onChoose: state.apparatus.isEmpty
+                      ? null
+                      : () => _openPicker(const []),
+                )
               : LayoutBuilder(
                   builder: (context, constraints) {
                     // The card always lays out at its full design height and
@@ -639,6 +680,14 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
                   },
                 ),
         ),
+        if (bench.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: _DeckDots(
+              count: bench.length,
+              active: math.max(0, _canonical.indexOf(bench.first.id)),
+            ),
+          ),
         SafeArea(
           top: false,
           child: Padding(
@@ -706,7 +755,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
                     child: _RoundUndoToast(
                       count: _undo.length,
                       onUndo: _undoRound,
-                      onDismiss: () => setState(() => _undo = []),
+                      onDismiss: () => _setUndo(const []),
                     ),
                   ),
               ],
@@ -722,6 +771,45 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
   String _piecesLabel(ItemView item) {
     final step = _stepFor(item);
     return '${formatQuantity(step)} pcs';
+  }
+}
+
+/// One small dot per card on the bench; the lit one is the card in front.
+/// Without it, swipe-up is a guess and there is no way to tell that every
+/// piece has been seen.
+class _DeckDots extends StatelessWidget {
+  const _DeckDots({required this.count, required this.active});
+
+  final int count;
+  final int active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Card ${active + 1} of $count',
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < count; i++)
+            AnimatedContainer(
+              duration: LabMotion.of(
+                context,
+                const Duration(milliseconds: 260),
+              ),
+              curve: Aurora.navPill,
+              width: i == active ? 18 : 6,
+              height: 6,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(3),
+                color: i == active
+                    ? const Color(0xFFA78BFA)
+                    : Colors.white.withValues(alpha: .24),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -766,9 +854,20 @@ class _HintChip extends StatelessWidget {
 }
 
 class _EmptyBench extends StatelessWidget {
-  const _EmptyBench({required this.onOpenTab});
+  const _EmptyBench({
+    required this.onOpenTab,
+    required this.shelfHasApparatus,
+    required this.onChoose,
+  });
 
   final ValueChanged<HomeTab> onOpenTab;
+
+  /// True when apparatus exists but none of the chosen cards do — the picker
+  /// is the way out, because there is no card left to hold.
+  final bool shelfHasApparatus;
+
+  /// Opens the bench picker. Null when there is no apparatus at all to pick.
+  final VoidCallback? onChoose;
 
   @override
   Widget build(BuildContext context) {
@@ -779,20 +878,32 @@ class _EmptyBench extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'No apparatus on the bench yet',
+              shelfHasApparatus
+                  ? 'Your cards left the shelf'
+                  : 'No apparatus on the shelf yet',
               style: context.aside.copyWith(fontSize: 17),
             ),
             const SizedBox(height: 6),
             Text(
-              'Hold a card to choose pieces, or add apparatus to the shelf.',
+              shelfHasApparatus
+                  ? 'The pieces you picked are no longer here. Choose new cards '
+                        'for the bench.'
+                  : 'Add a piece of apparatus and it can sit on the bench.',
               textAlign: TextAlign.center,
               style: context.label,
             ),
             const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () => onOpenTab(HomeTab.apparatus),
-              child: const Text('Open apparatus'),
-            ),
+            if (onChoose != null)
+              OutlinedButton.icon(
+                onPressed: onChoose,
+                icon: const Icon(Icons.tune_rounded, size: 18),
+                label: const Text('Choose cards'),
+              )
+            else
+              OutlinedButton(
+                onPressed: () => onOpenTab(HomeTab.apparatus),
+                child: const Text('Open apparatus'),
+              ),
           ],
         ),
       ),

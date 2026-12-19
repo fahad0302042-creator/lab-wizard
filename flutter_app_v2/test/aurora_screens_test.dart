@@ -5,6 +5,7 @@ import 'package:lab_wizard_v2/app/app.dart';
 import 'package:lab_wizard_v2/app/home_tabs.dart';
 import 'package:lab_wizard_v2/app/providers.dart';
 import 'package:lab_wizard_v2/core/theme/app_theme.dart';
+import 'package:lab_wizard_v2/features/copilot/presentation/copilot_screen.dart';
 import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
 import 'package:lab_wizard_v2/features/quicklog/presentation/aurora_quick_log_screen.dart';
@@ -66,14 +67,39 @@ class _DemoInventory extends InventoryController {
   );
 }
 
-Widget _host(Widget child) => ProviderScope(
-  overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
-  child: MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: LabTheme.dark(),
-    home: Scaffold(body: child),
-  ),
-);
+class _EmptyInventory extends InventoryController {
+  @override
+  InventoryState build() => const InventoryState();
+}
+
+/// SharedPreferences already holds a bench of items that are gone from the
+/// shelf — the dead end the empty-bench screen has to offer a way out of.
+class _StaleBenchPreferences extends PreferencesController {
+  @override
+  AppPreferences build() => const AppPreferences(quickLogIds: ['gone', 'also-gone']);
+}
+
+/// Preferences with a list of cards chosen — no plugin store involved.
+class _ChosenPreferences extends PreferencesController {
+  const _ChosenPreferences(this.ids);
+  final List<String> ids;
+
+  @override
+  AppPreferences build() => AppPreferences(quickLogIds: ids);
+}
+
+Widget _host(Widget child, {List<Override> overrides = const []}) =>
+    ProviderScope(
+      overrides: [
+        inventoryProvider.overrideWith(_DemoInventory.new),
+        ...overrides,
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: LabTheme.dark(),
+        home: Scaffold(body: child),
+      ),
+    );
 
 void main() {
   testWidgets('home shows the aurora tiles and opens a tile detail', (
@@ -180,6 +206,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Which cards on the bench?'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
+  });
+
+  testWidgets('an empty shelf shows the first-run card instead of zeros', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        AuroraHomeScreen(onOpenTab: (_) {}),
+        overrides: [inventoryProvider.overrideWith(_EmptyInventory.new)],
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.text('Your bench is empty'), findsOneWidget);
+    expect(find.text('Add a reagent'), findsOneWidget);
+    // The bento grid is not drawn over the top of it.
+    expect(find.text('Overall stock'), findsNothing);
+  });
+
+  testWidgets('a bench whose cards left the shelf offers Choose cards', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        AuroraQuickLogScreen(onOpenTab: (_) {}),
+        overrides: [
+          preferencesProvider.overrideWith(_StaleBenchPreferences.new),
+        ],
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.text('Your cards left the shelf'), findsOneWidget);
+    await tester.tap(find.text('Choose cards'));
+    await tester.pumpAndSettle();
+    expect(find.text('Which cards on the bench?'), findsOneWidget);
+    // The stale ids were filtered out: nothing on the sheet starts ticked.
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Clear the bench'), findsNothing);
+  });
+
+  testWidgets('the deck shows one dot per card and a card counter', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        AuroraQuickLogScreen(onOpenTab: (_) {}),
+        overrides: [
+          preferencesProvider.overrideWith(
+            () => _ChosenPreferences(['beaker', 'tube']),
+          ),
+        ],
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    final semantics = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('Card 1 of 2'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('the stock menu opens Say what you used', (tester) async {
+    await tester.pumpWidget(
+      _host(const AuroraStockScreen(kind: ItemKind.chemical)),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    await tester.tap(find.byKey(const ValueKey<String>('stock-menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('Say what you used'), findsOneWidget);
+    await tester.tap(find.text('Say what you used'));
+    await tester.pumpAndSettle();
+    // The Copilot screen is open now.
+    expect(find.byType(CopilotScreen), findsOneWidget);
   });
 
   testWidgets('all six tabs are back in the navigation pill', (tester) async {

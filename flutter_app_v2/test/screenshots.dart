@@ -221,20 +221,15 @@ void main() {
 /// The OFL faces the app bundles. Without them the test font draws every
 /// glyph as a box, which makes a screenshot worthless.
 Future<void> _loadFonts() async {
+  // The Aurora faces only: Outfit for the UI and JetBrains Mono for formulas.
+  // The old notebook faces (Kalam, Caveat) are no longer bundled or used.
   final outfit = FontLoader('Outfit')
     ..addFont(rootBundle.load('assets/fonts/Outfit-Variable.ttf'));
   final mono = FontLoader('JetBrainsMono')
     ..addFont(rootBundle.load('assets/fonts/JetBrainsMono-Variable.ttf'));
-  final caveat = FontLoader('Caveat')
-    ..addFont(rootBundle.load('assets/fonts/Caveat-Variable.ttf'));
-  final kalam = FontLoader('Kalam')
-    ..addFont(rootBundle.load('assets/fonts/Kalam-Regular.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Kalam-Bold.ttf'));
   await Future.wait([
     outfit.load(),
     mono.load(),
-    caveat.load(),
-    kalam.load(),
   ]);
 }
 
@@ -329,7 +324,7 @@ class _PaletteScreen extends StatelessWidget {
                 Text(
                   dark ? 'after dark' : 'daylight',
                   style: TextStyle(
-                    fontFamily: 'Caveat',
+                    fontFamily: 'Outfit',
                     fontSize: 18,
                     color: lab.soft,
                   ),
@@ -337,7 +332,7 @@ class _PaletteScreen extends StatelessWidget {
                 Text(
                   'Porcelain',
                   style: TextStyle(
-                    fontFamily: 'Caveat',
+                    fontFamily: 'Outfit',
                     fontSize: 34,
                     height: .95,
                     letterSpacing: -.4,
@@ -368,7 +363,7 @@ class _PaletteScreen extends StatelessWidget {
                 Text(
                   'JARS',
                   style: TextStyle(
-                    fontFamily: 'Kalam',
+                    fontFamily: 'Outfit',
                     fontSize: 10,
                     letterSpacing: 1.3,
                     fontWeight: FontWeight.w700,
@@ -425,7 +420,7 @@ class _PaletteScreen extends StatelessWidget {
                 Text(
                   'THE SHELF',
                   style: TextStyle(
-                    fontFamily: 'Kalam',
+                    fontFamily: 'Outfit',
                     fontSize: 10,
                     letterSpacing: 1.3,
                     fontWeight: FontWeight.w700,
@@ -470,7 +465,7 @@ class _Swatch extends StatelessWidget {
         Text(
           name,
           style: TextStyle(
-            fontFamily: 'Kalam',
+            fontFamily: 'Outfit',
             fontSize: 11,
             fontWeight: FontWeight.w700,
             color: lab.ink,
@@ -479,7 +474,7 @@ class _Swatch extends StatelessWidget {
         Text(
           _hex(color),
           style: TextStyle(
-            fontFamily: 'Kalam',
+            fontFamily: 'Outfit',
             fontSize: 9,
             color: lab.soft,
           ),
@@ -506,7 +501,7 @@ class _JarCase extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontFamily: 'Kalam',
+            fontFamily: 'Outfit',
             fontSize: 10,
             color: lab.soft,
           ),
@@ -723,7 +718,7 @@ class _BarsScreen extends StatelessWidget {
               Text(
                 'December 2026 · Chemicals',
                 style: TextStyle(
-                  fontFamily: 'Caveat',
+                  fontFamily: 'Outfit',
                   fontSize: 17,
                   color: lab.soft,
                 ),
