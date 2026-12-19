@@ -133,7 +133,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
   );
   Offset _snapFrom = Offset.zero;
 
-  /// How far the bench has blurred behind the hold-to-pick sheet (0 → 1).
+  /// How far the bench has blurred behind the hold-to-browse globe (0 → 1).
   late final AnimationController _blur = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 220),
@@ -460,11 +460,14 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      // The sheet is not dragged shut: every drag on it is a turn of the globe.
+      enableDrag: false,
       backgroundColor: Colors.transparent,
       barrierColor: const Color(0x8C06070F),
       builder: (_) => _BenchGlobe(
         items: bench,
         accentFor: AuroraShelfRow.accentFor,
+        onTick: () => ref.read(soundServiceProvider).play(LabSound.tick),
       ),
     );
     if (mounted) {
@@ -546,7 +549,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
     return AnimatedBuilder(
       animation: _blur,
       builder: (context, child) {
-        // Hold-to-pick: the whole bench softens behind the sheets, the same
+        // Hold-to-browse: the whole bench softens behind the globe, the same
         // "the screen recedes" moment the preview shows.
         if (_blur.value == 0) return child!;
         final sigma = 12 * _blur.value;
@@ -1062,7 +1065,7 @@ class _CardDeck extends StatelessWidget {
   final _StagedEntry? Function(String id) stagedFor;
   final double Function(ItemView item) remainingFor;
 
-  /// Long-press: open the bench picker over the blurred page.
+  /// Long-press: open the 3D globe browser over the blurred page.
   final VoidCallback onHold;
   final VoidCallback onDragStart;
   final ValueChanged<Offset> onDragUpdate;
@@ -1618,10 +1621,17 @@ class _Stamp extends StatelessWidget {
 /// deck, so browsing is also "put this piece in front". Under Reduce motion
 /// the globe does not spin: a drag or a tap on a neighbour swaps instantly.
 class _BenchGlobe extends StatefulWidget {
-  const _BenchGlobe({required this.items, required this.accentFor});
+  const _BenchGlobe({
+    required this.items,
+    required this.accentFor,
+    required this.onTick,
+  });
 
   final List<ItemView> items;
   final Color Function(String id) accentFor;
+
+  /// The screen's tick sound, played once per card the globe turns past.
+  final VoidCallback onTick;
 
   @override
   State<_BenchGlobe> createState() => _BenchGlobeState();
@@ -1679,6 +1689,7 @@ class _BenchGlobeState extends State<_BenchGlobe>
   void _stepBy(int direction) {
     if (_count < 2 || _settling) return;
     HapticFeedback.selectionClick();
+    widget.onTick();
     if (LabMotion.reduced(context)) {
       setState(() => _turn = (_turn + direction).roundToDouble());
       return;
@@ -1698,7 +1709,10 @@ class _BenchGlobeState extends State<_BenchGlobe>
     final width = MediaQuery.sizeOf(context).width;
     final next = _turnAtStart - details.localPosition.dx / (width * .84);
     final step = next.round();
-    if (step != _turn.round()) HapticFeedback.selectionClick();
+    if (step != _turn.round()) {
+      HapticFeedback.selectionClick();
+      widget.onTick();
+    }
     setState(() => _turn = next);
   }
 
@@ -1901,20 +1915,23 @@ class _BenchGlobeState extends State<_BenchGlobe>
       ),
     );
 
-    // Plates first (farthest behind), then the front face on top.
+    // Plates first (farthest behind), then the front face on top. A plate is
+    // drawn for every card up to half a turn away, and its turn is capped at
+    // 78° so it stays a visible sliver instead of vanishing edge-on at the
+    // crossover — the globe never flashes empty mid-turn.
     final plates = <(double, int)>[];
     for (var offset = 0; offset < _count; offset++) {
       final delta = deltaFor(offset);
       if (delta.abs() < .20) continue; // the front card draws its own face
-      if (delta.abs() > .46) continue; // nearly behind: not drawn at all
+      if (delta.abs() > .5) continue; // behind the globe: not drawn at all
       plates.add((delta.abs(), offset));
     }
     plates.sort((a, b) => b.$1.compareTo(a.$1));
     for (final (_, offset) in plates) {
       final delta = deltaFor(offset);
       final index = (front + offset) % _count;
-      final rad = delta * math.pi; // −.46..+.46 turns → ±~83°
-      final depth = math.cos(rad); // 1 facing, 0 edge-on
+      final rad = delta * math.pi * .86; // ±.5 turns → ±77°, never edge-on
+      final depth = math.cos(rad * .96); // 1 facing, ~.2 at the crossover
       final scale = .72 + .24 * depth.clamp(0.0, 1.0);
       final x = math.sin(rad) * 168;
       widgets.add(
@@ -1931,7 +1948,7 @@ class _BenchGlobeState extends State<_BenchGlobe>
                 width: 250,
                 height: 330,
                 accent: widget.accentFor(widget.items[index].id),
-                opacity: (.42 * depth).clamp(0.0, .42),
+                opacity: (.42 * depth).clamp(.14, .42),
               ),
             ),
           ),
@@ -1939,10 +1956,11 @@ class _BenchGlobeState extends State<_BenchGlobe>
       );
     }
 
-    // The front card: the only one with a face, and only when it is actually
-    // round-on (fading as it turns away).
-    final facing = (1 - deltaFor(0).abs() * 2.2).clamp(0.0, 1.0);
-    final faceRad = deltaFor(0) * math.pi;
+    // The front card: the only one with a face, full strength while it is
+    // within a third of a turn of centre, then fading out by the crossover.
+    final offCentre = deltaFor(0).abs();
+    final facing = ((.5 - offCentre) / .2).clamp(0.0, 1.0);
+    final faceRad = deltaFor(0) * math.pi * .92;
     widgets.add(
       Positioned(
         child: Transform(
