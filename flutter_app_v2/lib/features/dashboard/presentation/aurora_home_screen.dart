@@ -622,9 +622,9 @@ class _TileDetail extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Text(
-              '${items.length} kind${items.length == 1 ? '' : 's'} of apparatus '
-              'on the shelf. Breakage −1 and Restock +1 change the count for '
-              'that piece.',
+              '${items.length} apparatus kind${items.length == 1 ? '' : 's'} '
+              'recorded. Each one lists its own count — Breakage −1 and '
+              'Restock +1 change it.',
               style: context.aside.copyWith(fontSize: 13.5),
             ),
           ),
@@ -1643,7 +1643,7 @@ class _ApparatusCounter extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                'types on the shelf',
+                'apparatus kinds',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
