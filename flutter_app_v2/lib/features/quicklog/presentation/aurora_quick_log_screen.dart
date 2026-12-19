@@ -17,6 +17,7 @@ import '../../../core/theme/aurora_theme.dart';
 import '../../../core/widgets/aurora.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
+import '../../settings/presentation/settings_screen.dart';
 import '../../shelf/presentation/aurora_shelf_row.dart';
 import '../domain/last_use.dart';
 
@@ -34,9 +35,10 @@ import '../domain/last_use.dart';
 ///   bench. A **BROKE** / **BACK IN** stamp fades in as you drag.
 /// * **Swipe up** → the top card flies out and goes to the back of the stack,
 ///   so you can flick through the cards without logging anything.
-/// * **Hold a card** → the bench behind blurs and a sheet opens: pick which
-///   pieces of apparatus sit on the deck (up to 6). That is the shortcut to
-///   the same setting that lives in **Settings → Quick log**.
+/// * **Hold a card** → the bench behind blurs and the cards float as a 3D
+///   globe: one card face at a time, drag left or right to turn it, and the
+///   card you leave facing you comes to the top of the deck. Which cards are
+///   on the bench is a **Settings → Quick log** setting and nowhere else.
 /// * Staged entries collect in the round ledger ("This round — not saved
 ///   yet"); **Log round** commits them all with one Undo, and **Discard**
 ///   throws them away. Nothing is written before that.
@@ -439,40 +441,29 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
       );
   }
 
-  // ---- hold a card: pick the bench -------------------------------------
+  // ---- hold a card: browse the bench as a globe --------------------------
 
-  /// The ids the picker should start with: the saved choice, minus anything
-  /// that has since left the shelf; before a choice exists, the bench the
-  /// deck seeded itself with.
-  List<String> _chosenIds(List<ItemView> bench, List<String> saved) {
-    if (saved.isEmpty) return [for (final item in bench) item.id];
-    final existing = {
-      for (final item in ref.read(inventoryProvider).apparatus) item.id,
-    };
-    return [
-      for (final id in saved)
-        if (existing.contains(id)) id,
-    ];
-  }
-
-  Future<void> _openPicker(List<ItemView> bench) async {
-    if (_isBusy) return;
+  /// Long-press: the bench softens behind a 3D carousel of its cards — one
+  /// card face at a time, the rest only as floating plates around the globe.
+  /// Drag left or right to turn it; the card left facing you becomes the top
+  /// card of the deck again. This only changes the order you browse in:
+  /// *which* cards are on the bench is a Settings setting, never set here.
+  Future<void> _openGlobe(List<ItemView> bench) async {
+    if (_isBusy || bench.isEmpty) return;
     HapticFeedback.mediumImpact();
     ref.read(soundServiceProvider).play(LabSound.tick);
     if (!LabMotion.reduced(context)) {
       await _blur.forward(from: 0);
     }
     if (!mounted) return;
-    final selected = await showModalBottomSheet<List<String>>(
+    final picked = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       barrierColor: const Color(0x8C06070F),
-      builder: (_) => _BenchPicker(
-        all: ref.read(inventoryProvider).apparatus,
-        selected: _chosenIds(bench, ref.read(preferencesProvider).quickLogIds),
-        limit: _benchLimit,
+      builder: (_) => _BenchGlobe(
+        items: bench,
         accentFor: AuroraShelfRow.accentFor,
       ),
     );
@@ -483,8 +474,16 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
         await _blur.reverse();
       }
     }
-    if (selected == null || !mounted) return;
-    await ref.read(preferencesProvider.notifier).setQuickLogIds(selected);
+    if (picked == null || !mounted) return;
+    // Bring the browsed card back to the top of the deck.
+    final index = bench.indexWhere((item) => item.id == picked);
+    if (index <= 0) return;
+    setState(() {
+      final id = bench[index].id;
+      _order
+        ..remove(id)
+        ..insert(0, id);
+    });
   }
 
   // ---- drag ------------------------------------------------------------
@@ -637,9 +636,6 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
               ? _EmptyBench(
                   onOpenTab: widget.onOpenTab,
                   shelfHasApparatus: state.apparatus.isNotEmpty,
-                  onChoose: state.apparatus.isEmpty
-                      ? null
-                      : () => _openPicker(const []),
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {
@@ -669,7 +665,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
                             now: _now,
                             stagedFor: _stagedFor,
                             remainingFor: _remaining,
-                            onHold: () => _openPicker(bench),
+                            onHold: () => _openGlobe(bench),
                             onDragStart: _onDragStart,
                             onDragUpdate: _onDragUpdate,
                             onDragEnd: () => _onDragEnd(bench),
@@ -857,17 +853,13 @@ class _EmptyBench extends StatelessWidget {
   const _EmptyBench({
     required this.onOpenTab,
     required this.shelfHasApparatus,
-    required this.onChoose,
   });
 
   final ValueChanged<HomeTab> onOpenTab;
 
-  /// True when apparatus exists but none of the chosen cards do — the picker
-  /// is the way out, because there is no card left to hold.
+  /// True when apparatus exists but none of the chosen cards do — the bench
+  /// has to be re-picked in Settings, from the shelf's live apparatus list.
   final bool shelfHasApparatus;
-
-  /// Opens the bench picker. Null when there is no apparatus at all to pick.
-  final VoidCallback? onChoose;
 
   @override
   Widget build(BuildContext context) {
@@ -886,18 +878,22 @@ class _EmptyBench extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               shelfHasApparatus
-                  ? 'The pieces you picked are no longer here. Choose new cards '
-                        'for the bench.'
+                  ? 'The pieces you picked are no longer here. Pick new cards in '
+                        'Settings → Quick log.'
                   : 'Add a piece of apparatus and it can sit on the bench.',
               textAlign: TextAlign.center,
               style: context.label,
             ),
             const SizedBox(height: 12),
-            if (onChoose != null)
+            if (shelfHasApparatus)
               OutlinedButton.icon(
-                onPressed: onChoose,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SettingsScreen(),
+                  ),
+                ),
                 icon: const Icon(Icons.tune_rounded, size: 18),
-                label: const Text('Choose cards'),
+                label: const Text('Open Settings'),
               )
             else
               OutlinedButton(
@@ -1517,7 +1513,7 @@ class _CardFace extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'hold to change cards',
+                        'hold to browse cards',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: 'JetBrainsMono',
@@ -1612,49 +1608,125 @@ class _Stamp extends StatelessWidget {
   }
 }
 
-/// The hold-to-pick sheet: appears over the blurred bench. Toggling pieces
-/// here is the same setting as Settings → Quick log; Done returns the list to
-/// the screen, which saves it.
-class _BenchPicker extends ConsumerStatefulWidget {
-  const _BenchPicker({
-    required this.all,
-    required this.selected,
-    required this.limit,
-    required this.accentFor,
-  });
+/// The hold-to-browse globe: the bench cards on the surface of a turning
+/// sphere. Only the card facing you shows its face; its neighbours are
+/// text-free plates — edges and back-glow, nothing readable — so a glimpse of
+/// the next card never looks like the front one.
+///
+/// Drag left or right to turn the globe one card per turn. The card left
+/// facing you is returned to the caller, which brings it to the top of the
+/// deck, so browsing is also "put this piece in front". Under Reduce motion
+/// the globe does not spin: a drag or a tap on a neighbour swaps instantly.
+class _BenchGlobe extends StatefulWidget {
+  const _BenchGlobe({required this.items, required this.accentFor});
 
-  final List<Apparatus> all;
-  final List<String> selected;
-  final int limit;
+  final List<ItemView> items;
   final Color Function(String id) accentFor;
 
   @override
-  ConsumerState<_BenchPicker> createState() => _BenchPickerState();
+  State<_BenchGlobe> createState() => _BenchGlobeState();
 }
 
-class _BenchPickerState extends ConsumerState<_BenchPicker> {
-  late final List<String> _selected = [...widget.selected];
+class _BenchGlobeState extends State<_BenchGlobe>
+    with SingleTickerProviderStateMixin {
+  /// How many cards the globe has turned from its starting position.
+  /// Fractional while a turn is settling.
+  double _turn = 0;
 
-  void _toggle(String id) {
-    HapticFeedback.selectionClick();
-    ref.read(soundServiceProvider).play(LabSound.tick);
-    setState(() {
-      if (_selected.remove(id)) return;
-      if (_selected.length >= widget.limit) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              duration: const Duration(milliseconds: 1500),
-              content: Text(
-                'The bench holds ${widget.limit} cards — take one off first',
-              ),
-            ),
-          );
-        return;
+  /// Where a drag began, in turns — so a drag across the card is one step.
+  double _turnAtStart = 0;
+  bool _settling = false;
+
+  /// One step: the time it takes to turn one card to the front.
+  late final AnimationController _spin = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+  double _from = 0;
+  double _to = 0;
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  int get _count => widget.items.length;
+
+  /// The front card's index, wrapped to 0..count-1.
+  int get _front => _mod(_turn);
+
+  int _mod(double value) {
+    final whole = value.round();
+    return ((whole % _count) + _count) % _count;
+  }
+
+  void _settleTo(double target) {
+    _from = _turn;
+    _to = target;
+    _settling = true;
+    _spin.forward(from: 0).whenComplete(() {
+      if (mounted) {
+        setState(() {
+          _turn = _to;
+          _settling = false;
+        });
       }
-      _selected.add(id);
     });
+  }
+
+  /// Turn one card in [direction] (+1 = next, −1 = previous).
+  void _stepBy(int direction) {
+    if (_count < 2 || _settling) return;
+    HapticFeedback.selectionClick();
+    if (LabMotion.reduced(context)) {
+      setState(() => _turn = (_turn + direction).roundToDouble());
+      return;
+    }
+    _settleTo(_turn.roundToDouble() + direction);
+  }
+
+  void _onDragStart(DragStartDetails details) {
+    if (_settling) return;
+    _turnAtStart = _turn;
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    if (_settling || _count < 2) return;
+    // A card's face is ~84 % of the screen wide; that much finger travel
+    // turns the globe by one card. Dragging left (negative dx) advances.
+    final width = MediaQuery.sizeOf(context).width;
+    final next = _turnAtStart - details.localPosition.dx / (width * .84);
+    final step = next.round();
+    if (step != _turn.round()) HapticFeedback.selectionClick();
+    setState(() => _turn = next);
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    if (_settling || _count < 2) return;
+    // Snap to the nearest card, or one further in the direction of a flick.
+    final velocity = details.primaryVelocity ?? 0;
+    final nearest = _turn.roundToDouble();
+    if (velocity.abs() > 240) {
+      _settleTo(nearest + (velocity < 0 ? 1 : -1));
+      return;
+    }
+    if ((_turn - nearest).abs() < .18) {
+      if (_turn != nearest) {
+        if (LabMotion.reduced(context)) {
+          setState(() => _turn = nearest);
+        } else {
+          _settleTo(nearest);
+        }
+      }
+      return;
+    }
+    final ahead = (_turn - nearest) > 0 ? nearest + 1 : nearest - 1;
+    if (LabMotion.reduced(context)) {
+      setState(() => _turn = ahead.toDouble());
+    } else {
+      _settleTo(ahead.toDouble());
+    }
   }
 
   @override
@@ -1688,59 +1760,303 @@ class _BenchPickerState extends ConsumerState<_BenchPicker> {
               ),
             ),
             Text(
-              'Which cards on the bench?',
+              'Browse the bench',
               style: context.auroraTitle.copyWith(fontSize: 22),
             ),
             const SizedBox(height: 2),
             Text(
-              'Pick up to ${widget.limit} pieces of apparatus. '
-              'The same list lives in Settings → Quick log.',
+              'Drag left or right to turn the globe. Put the card facing you '
+              'on top. Which cards are on the bench is set in Settings → '
+              'Quick log.',
               style: context.aside.copyWith(fontSize: 12.5),
             ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 356,
+              child: AnimatedBuilder(
+                animation: _spin,
+                builder: (context, _) {
+                  final t = _settling
+                      ? Aurora.settle.transform(_spin.value)
+                      : 1.0;
+                  final shown = _settling
+                      ? _from + (_to - _from) * t
+                      : _turn;
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragStart: _onDragStart,
+                    onHorizontalDragUpdate: _onDragUpdate,
+                    onHorizontalDragEnd: _onDragEnd,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      clipBehavior: Clip.none,
+                      children: _cards(context, shown),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 4),
+            // Screen readers step the globe without a drag gesture.
+            Semantics(
+              label: 'Card ${_front + 1} of $_count, ${widget.items[_front].name}',
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _GlobeArrow(
+                    icon: Icons.chevron_left_rounded,
+                    label: 'Previous card',
+                    onTap: _count > 1 ? () => _stepBy(-1) : null,
+                  ),
+                  const SizedBox(width: 6),
+                  for (var i = 0; i < _count; i++)
+                    AnimatedContainer(
+                      duration: LabMotion.of(
+                        context,
+                        const Duration(milliseconds: 260),
+                      ),
+                      curve: Aurora.navPill,
+                      width: i == _front ? 18 : 6,
+                      height: 6,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(3),
+                        color: i == _front
+                            ? const Color(0xFFA78BFA)
+                            : Colors.white.withValues(alpha: .24),
+                      ),
+                    ),
+                  const SizedBox(width: 6),
+                  _GlobeArrow(
+                    icon: Icons.chevron_right_rounded,
+                    label: 'Next card',
+                    onTap: _count > 1 ? () => _stepBy(1) : null,
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 12),
-            if (widget.all.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Text(
-                  'No apparatus on the shelf yet.',
-                  textAlign: TextAlign.center,
-                  style: context.aside,
-                ),
-              )
-            else
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 360),
-                child: SingleChildScrollView(
-                  child: Wrap(
-                    spacing: 9,
-                    runSpacing: 9,
-                    children: [
-                      for (final item in widget.all)
-                        _PickTile(
-                          item: item,
-                          selected: _selected.contains(item.id),
-                          accent: widget.accentFor(item.id),
-                          onTap: () => _toggle(item.id),
-                        ),
-                    ],
+            Row(
+              children: [
+                Expanded(
+                  child: _CommitButton(
+                    label: 'Close',
+                    icon: Icons.close_rounded,
+                    primary: false,
+                    onTap: () => Navigator.of(context).pop(),
                   ),
                 ),
-              ),
-            const SizedBox(height: 14),
-            Center(
-              child: OutlinedButton(
-                onPressed: () => Navigator.of(context).pop(_selected),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(140, 44),
-                  backgroundColor: Colors.white.withValues(alpha: .08),
-                  side: BorderSide(
-                    color: Colors.white.withValues(alpha: .16),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: _CommitButton(
+                    label: 'Put ${widget.items[_front].name} on top',
+                    icon: Icons.vertical_align_top_rounded,
+                    primary: true,
+                    onTap: () =>
+                        Navigator.of(context).pop(widget.items[_front].id),
                   ),
                 ),
-                child: Text(
-                  _selected.isEmpty ? 'Clear the bench' : 'Done',
-                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _cards(BuildContext context, double shown) {
+    final front = _mod(shown);
+    final glow = widget.accentFor(widget.items[front].id);
+    final widgets = <Widget>[];
+
+    // How far a card at [offset] positions from the front sits round the
+    // globe, in −.5..+.5 turns.
+    double deltaFor(int offset) {
+      var delta = (offset - shown) % _count;
+      if (delta > _count / 2) delta -= _count;
+      if (delta < -_count / 2) delta += _count;
+      return delta;
+    }
+
+    // The planet the cards sit on: a soft disc of light behind the plates so
+    // the ring reads as a sphere rather than a row of cards.
+    widgets.add(
+      IgnorePointer(
+        child: Container(
+          width: 300,
+          height: 300,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(
+              colors: [
+                glow.withValues(alpha: .24),
+                glow.withValues(alpha: .07),
+                Colors.transparent,
+              ],
+              stops: const [0, .55, 1],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // Plates first (farthest behind), then the front face on top.
+    final plates = <(double, int)>[];
+    for (var offset = 0; offset < _count; offset++) {
+      final delta = deltaFor(offset);
+      if (delta.abs() < .20) continue; // the front card draws its own face
+      if (delta.abs() > .46) continue; // nearly behind: not drawn at all
+      plates.add((delta.abs(), offset));
+    }
+    plates.sort((a, b) => b.$1.compareTo(a.$1));
+    for (final (_, offset) in plates) {
+      final delta = deltaFor(offset);
+      final index = (front + offset) % _count;
+      final rad = delta * math.pi; // −.46..+.46 turns → ±~83°
+      final depth = math.cos(rad); // 1 facing, 0 edge-on
+      final scale = .72 + .24 * depth.clamp(0.0, 1.0);
+      final x = math.sin(rad) * 168;
+      widgets.add(
+        Positioned(
+          child: IgnorePointer(
+            child: Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, .0012)
+                ..translateByDouble(x, 8 * (1 - depth), 0, 1)
+                ..rotateY(rad)
+                ..scaleByDouble(scale, scale, 1, 1),
+              child: _GlobePlate(
+                width: 250,
+                height: 330,
+                accent: widget.accentFor(widget.items[index].id),
+                opacity: (.42 * depth).clamp(0.0, .42),
               ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // The front card: the only one with a face, and only when it is actually
+    // round-on (fading as it turns away).
+    final facing = (1 - deltaFor(0).abs() * 2.2).clamp(0.0, 1.0);
+    final faceRad = deltaFor(0) * math.pi;
+    widgets.add(
+      Positioned(
+        child: Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, .0012)
+            ..rotateY(faceRad),
+          child: Opacity(
+            opacity: facing.clamp(0.0, 1.0),
+            child: Container(
+              width: 250,
+              height: 330,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(30),
+                color: const Color(0xFF171540),
+                border: Border.all(color: Colors.white.withValues(alpha: .16)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .45),
+                    blurRadius: 30,
+                    offset: const Offset(0, 16),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(30),
+                child: _GlobeFace(item: widget.items[front], accent: glow),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return widgets;
+  }
+}
+
+/// A small round arrow either side of the globe's dots: a second way to turn
+/// the globe for anyone who prefers a tap to a drag.
+class _GlobeArrow extends StatelessWidget {
+  const _GlobeArrow({required this.icon, required this.label, this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 180),
+          opacity: enabled ? 1 : .3,
+          child: Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: .10),
+              border: Border.all(color: Colors.white.withValues(alpha: .18)),
+            ),
+            child: Icon(icon, size: 20, color: Colors.white),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A neighbour card on the globe: only its plate and the glow of its accent.
+/// Nothing readable is drawn on it — a card behind the front one must never
+/// be mistaken for the front one.
+class _GlobePlate extends StatelessWidget {
+  const _GlobePlate({
+    required this.width,
+    required this.height,
+    required this.accent,
+    required this.opacity,
+  });
+
+  final double width;
+  final double height;
+  final Color accent;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: opacity,
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(30),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(accent, const Color(0xFF1C1A45), .72)!,
+              const Color(0xFF12102E),
+            ],
+          ),
+          border: Border.all(color: Colors.white.withValues(alpha: .12)),
+          boxShadow: [
+            BoxShadow(
+              color: accent.withValues(alpha: .25),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
             ),
           ],
         ),
@@ -1749,121 +2065,176 @@ class _BenchPickerState extends ConsumerState<_BenchPicker> {
   }
 }
 
-class _PickTile extends StatelessWidget {
-  const _PickTile({
-    required this.item,
-    required this.selected,
-    required this.accent,
-    required this.onTap,
-  });
+/// The front card's face on the globe: the same identity a bench card shows,
+/// at a size that fits inside the sheet.
+class _GlobeFace extends StatelessWidget {
+  const _GlobeFace({required this.item, required this.accent});
 
-  final Apparatus item;
-  final bool selected;
+  final ItemView item;
   final Color accent;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final width = (MediaQuery.sizeOf(context).width - 32 - 18) / 3;
-    final sym = item.name.replaceAll(RegExp(r'[^A-Za-z]'), '');
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: item.name,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: width,
-          padding: const EdgeInsets.fromLTRB(6, 10, 6, 9),
+    final signal = item.metrics.signal;
+    final signalColor = context.lab.forState(signal);
+    final full = item.initialQuantity > 0
+        ? math.max(item.initialQuantity, item.quantity)
+        : 0.0;
+    final fill = full > 0
+        ? (item.quantity / full).clamp(0.0, 1.0)
+        : (item.quantity > 0 ? 1.0 : 0.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          height: 86,
+          padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            color: selected
-                ? accent.withValues(alpha: .22)
-                : Colors.white.withValues(alpha: .06),
-            border: Border.all(
-              color: selected ? accent : Colors.white.withValues(alpha: .14),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                accent,
+                Color.lerp(accent, const Color(0xFF1B1946), .55)!,
+              ],
             ),
           ),
-          child: Stack(
+          child: Row(
             children: [
-              Column(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          accent,
-                          Color.lerp(accent, const Color(0xFF1B1946), .55)!,
-                        ],
-                      ),
-                    ),
-                    child: Text(
-                      sym.isEmpty
-                          ? '?'
-                          : sym.substring(0, math.min(2, sym.length)),
-                      style: const TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    item.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontFamily: 'Outfit',
-                      fontSize: 11.5,
-                      height: 1.2,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '${formatQuantity(item.quantity)} pcs',
-                    style: const TextStyle(
-                      fontFamily: 'JetBrainsMono',
-                      fontSize: 10,
-                      color: Color(0xFFB4B2D8),
-                    ),
-                  ),
-                ],
-              ),
-              if (selected)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: Container(
-                    width: 18,
-                    height: 18,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Color(0xFFA78BFA),
-                    ),
-                    child: const Icon(
-                      Icons.check_rounded,
-                      size: 12,
-                      color: Color(0xFF08071C),
-                    ),
+              Expanded(
+                child: Text(
+                  _symbol(item),
+                  style: const TextStyle(
+                    fontFamily: 'Outfit',
+                    fontSize: 42,
+                    height: 1.05,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
                   ),
                 ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(99),
+                  color: Colors.black.withValues(alpha: .35),
+                ),
+                child: Text(
+                  switch (signal) {
+                    StockSignal.fine => 'ON BENCH',
+                    StockSignal.order => 'LOW',
+                    StockSignal.empty => 'OUT',
+                  },
+                  style: TextStyle(
+                    fontFamily: 'JetBrainsMono',
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .6,
+                    color: signal == StockSignal.fine
+                        ? Colors.white
+                        : signalColor,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
-      ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Outfit',
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  item.subtitle.isEmpty ? 'apparatus' : item.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'JetBrainsMono',
+                    fontSize: 12,
+                    color: Colors.white.withValues(alpha: .78),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: SizedBox(
+                      width: 112,
+                      height: 112,
+                      child: CustomPaint(
+                        painter: _CardRingPainter(fraction: fill, color: accent),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                formatQuantity(item.quantity),
+                                style: const TextStyle(
+                                  fontFamily: 'Outfit',
+                                  fontSize: 28,
+                                  height: 1,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                  fontFeatures: [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'pcs',
+                                style: TextStyle(
+                                  fontFamily: 'Outfit',
+                                  fontSize: 11,
+                                  color: Colors.white.withValues(alpha: .78),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Text(
+                  '${formatQuantity(item.quantity)} of '
+                  '${formatQuantity(full > 0 ? full : item.quantity)} pcs on '
+                  'the shelf',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Outfit',
+                    fontSize: 12,
+                    color: Colors.white.withValues(alpha: .78),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
+  }
+
+  static String _symbol(ItemView item) {
+    final letters = item.name.replaceAll(RegExp(r'[^A-Za-z]'), '');
+    if (letters.isEmpty) return '?';
+    return letters.substring(0, math.min(2, letters.length));
   }
 }
 

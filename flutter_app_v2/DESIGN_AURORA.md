@@ -10,10 +10,10 @@ Apparatus, Scanner, Reports) plus **Quick log** as the sixth pill tab.
 
 | Tab | Pill label | Idea | What it does |
 |---|---|---|---|
-| **Home** | `HOME` | Bento dashboard | Stock-health ring, running low / out of stock counters, weekly usage bars, apparatus total, most used, live activity. Tapping a tile expands it into a full-screen detail. |
+| **Home** | `HOME` | Bento dashboard | Stock-health ring, running low / out of stock counters, weekly usage wave, apparatus kinds, most used, live activity. Tapping a tile expands it into a full-screen detail. |
 | **Chemicals** | `CHEMS` | Accordion + Soft Dial | Filter chips (All / Healthy / Low / Empty), expandable rows with a fill bar, − / + stepping, and the **Dial** sheet: a 270° rotary knob + tank preview that doses before you commit. |
 | **Apparatus** | `GEAR` | Same shelf, apparatus only | The same accordion and Dial sheet, filtered to `ItemKind.apparatus`; stepping logs breakage/restock per piece. |
-| **Quick log** | `LOG` | Apparatus bench | A deck of up to 6 apparatus cards (chosen in Settings, or by holding a card). Swipe **right = Broke**, **left = Back in**, **up = next card**; one piece per swipe, staged in a round and saved with **Log round**. See §5. |
+| **Quick log** | `LOG` | Apparatus bench | A deck of up to 6 apparatus cards (chosen in Settings — only in Settings). Swipe **right = Broke**, **left = Back in**, **up = next card**; one piece per swipe, staged in a round and saved with **Log round**. **Hold a card** to browse the bench as a 3D globe: one face at a time, drag left/right to turn. See §5. |
 | **Scanner** | `SCAN` | QR scanner | The existing `ScannerScreen`, kept alive and paused (`active:`) when the tab is not visible. |
 | **Reports** | `REPORTS` | Reports & order plan | The existing `ReportsScreen`: monthly use, PDF/share, order plan. |
 
@@ -53,10 +53,15 @@ The HTML mock-up's `backdrop-filter: blur(22px)` on every card is replaced by
 shadow, one draw call. Real `BackdropFilter` is reserved for `GlassCard(frosted:
 true)` (the floating nav pill uses the plain glass look too — it sits over a
 static page gradient). The three aurora blobs are painted by
-`AuroraBackdrop` as radial gradients on a `RepaintBoundary`, drifting on a 9 s
-ease-in-out loop at readable opacity (violet .46, cyan .32, pink .24), so the
-background is plainly alive at a glance. Drift stops only under reduced motion
-(Settings → Reduce motion, or Android's "Remove animations").
+`AuroraBackdrop` as radial gradients on a `RepaintBoundary`, each on its own
+8 s circular orbit (violet top-left, cyan right, pink bottom-left) with a
+breathing opacity and radius, so there is always a blob mid-swing. There is
+**one** `AuroraBackdrop` for the whole app: it sits in `LabWizardApp.builder`
+behind the navigator, every `Scaffold` is transparent, and the theme's
+`scaffoldBackgroundColor` is transparent too, so the glow keeps moving on
+every tab and every pushed screen (Settings, Copilot, a tile detail). Drift
+stops only under reduced motion (Settings → Reduce motion, or Android's
+"Remove animations").
 
 Curves are lifted from the mock-up into `core/aurora_motion.dart`:
 
@@ -108,12 +113,15 @@ lab session — *a test tube broke* — in one swipe, with no amounts and no ste
 chips. Chemicals keep their exact home on the Stock tab (expand a row, tap the
 Dial), so nothing is lost by taking them off this screen.
 
-1. **The bench is yours.** Up to **6 cards** are on the deck. They are chosen
-   in **Settings → Quick log** (checklist of every apparatus piece) or, as a
-   shortcut, by **holding a card** on this screen: the bench blurs behind a
-   sheet titled *Which cards on the bench?* and tapping a tile toggles it.
+1. **The bench is yours — set in Settings, only in Settings.** Up to **6
+   cards** are on the deck. They are chosen in **Settings → Quick log**
+   (checklist of every apparatus piece); there is no picker on the log tab.
    Until a bench is picked, the deck seeds itself with the first six pieces of
-   apparatus. (`preferencesProvider.quickLogIds`.)
+   apparatus. (`preferencesProvider.quickLogIds`.) **Holding a card** is not a
+   picker: it blurs the bench and floats the current cards on a 3D globe —
+   one card face at a time, drag left or right to turn it, and the card left
+   facing you becomes the top card of the deck. Nothing about *which* cards
+   are on the bench is changed from this screen.
 2. **One piece per swipe — and the piece count lives in Settings.** Swipe
    **right** (or tap **Broke**) stages a breakage; swipe **left** (or tap
    **Back in**) stages one piece returned to the bench. A **BROKE** /
@@ -164,7 +172,7 @@ tactile taps, not chimes:
 
 | Moment | Sound |
 | --- | --- |
-| Tab change, swipe-up to the next card, hold-to-pick, unstaging a line, toggling the switch on | `lw_tick` — a 30 ms click |
+| Tab change, swipe-up to the next card, holding a card for the globe, each knob detent while turning the Dial, turning the globe to the next card, unstaging a line, toggling the switch on | `lw_tick` — a 30 ms click |
 | A breakage (Quick log swipe, Dial, shelf −, apparatus break) | `lw_broke` — a low glass thud |
 | A restock (Back in, +, Dial in restock mode) | `lw_backin` — a soft rising tick |
 | A round or session saved, an entry corrected | `lw_saved` — a two-note confirm |

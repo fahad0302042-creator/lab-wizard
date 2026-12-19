@@ -58,6 +58,12 @@ class _DialSheetState extends ConsumerState<_DialSheet> {
   bool _dragging = false;
   bool _saving = false;
 
+  /// Which knob "notch" the finger is on. The sweep is split into 10 steps;
+  /// crossing one is a detent: a selection click in the hand and a soft tick
+  /// in the ear. `SoundService` rate-limits to one sound per 60 ms, so a fast
+  /// spin ticks and then settles rather than buzzing.
+  int _detent = 0;
+
   ItemView get item => widget.item;
 
   /// The amount to start the knob at: the last logged dose for this item,
@@ -125,6 +131,12 @@ class _DialSheetState extends ConsumerState<_DialSheet> {
       next = ((angle + 135) / 270).clamp(0.0, 1.0);
     }
     if ((next - _fraction).abs() < .004) return;
+    final notch = (next * 10).round();
+    if (notch != _detent) {
+      _detent = notch;
+      HapticFeedback.selectionClick();
+      ref.read(soundServiceProvider).play(LabSound.tick);
+    }
     if (mounted) setState(() => _fraction = next);
   }
 
@@ -168,6 +180,7 @@ class _DialSheetState extends ConsumerState<_DialSheet> {
     super.initState();
     // Open at the last dose for this item (0 if none or out of range).
     _fraction = _initialFraction();
+    _detent = (_fraction * 10).round();
   }
 
   @override

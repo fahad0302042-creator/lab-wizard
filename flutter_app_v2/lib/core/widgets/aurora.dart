@@ -24,8 +24,8 @@ class AuroraBackdrop extends StatefulWidget {
 
   final Widget child;
 
-  /// The slow 14 s drift from the design. Honoured only when animations are
-  /// enabled; under reduced motion the background is painted once, still.
+  /// The aurora drift. Honoured only when animations are enabled; under
+  /// reduced motion the background is painted once, still.
   final bool animate;
 
   /// 0–1 scale on the blob opacity. Lower for busy screens.
@@ -39,9 +39,10 @@ class _AuroraBackdropState extends State<AuroraBackdrop>
     with SingleTickerProviderStateMixin {
   late final AnimationController _drift = AnimationController(
     vsync: this,
-    // The mock-up drifts over 14 s; 9 s keeps the same slow feel while being
-    // clearly alive when you glance at the screen.
-    duration: const Duration(seconds: 9),
+    // One full orbit of the three blobs. 8 s is slow enough to read as a glow
+    // and quick enough that a glance at any screen catches it moving: the
+    // mock-up's 14 s alternate left half the cycle looking frozen.
+    duration: const Duration(seconds: 8),
   );
 
   @override
@@ -59,7 +60,9 @@ class _AuroraBackdropState extends State<AuroraBackdrop>
   void _sync() {
     final run = widget.animate && !LabMotion.reduced(context);
     if (run && !_drift.isAnimating) {
-      _drift.repeat(reverse: true);
+      // The painter's path is a closed loop, so it repeats without a seam —
+      // the glow never pauses to turn round the way a ping-pong would.
+      _drift.repeat();
     } else if (!run && _drift.isAnimating) {
       _drift.stop();
     }
@@ -77,6 +80,10 @@ class _AuroraBackdropState extends State<AuroraBackdrop>
     return Stack(
       fit: StackFit.expand,
       children: [
+        // The midnight page itself. Every Scaffold in the app is transparent
+        // so this one backdrop — behind the whole navigator — is what shows
+        // through, including under pushed screens.
+        const ColoredBox(color: Color(0xFF06070F)),
         // The glow is its own repaint layer, so a drifting blob never repaints
         // the page content on top of it.
         RepaintBoundary(
@@ -118,59 +125,72 @@ class _AuroraPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = Curves.easeInOut.transform(progress);
     final span = math.max(size.width, size.height);
-    // The three blobs from the design: violet top-left, cyan right-middle,
-    // pink bottom-left. The CSS blurred 300 px circles with
-    // `translate(70px,-90px) scale(1.3)`; a radial gradient fading to
-    // transparent is the cheap equivalent — no blur layer at all — and the
-    // drift is made deliberately readable so the page feels alive.
+    // The three blobs from the design — violet top-left, cyan right-middle,
+    // pink bottom-left — each travelling a wide orbit around its corner of
+    // the page with its own phase, so there is always a blob mid-swing. The
+    // CSS slid blurred 300 px circles by `translate(70px,-90px)` and pulsed
+    // their scale; these are radial gradients (no blur layer) with a much
+    // wider path and a breathing opacity, which is what makes the motion
+    // readable at a glance instead of something you have to stare at.
+    final turn = progress * math.pi * 2;
+
     _blob(
       canvas,
-      size,
-      color: violet.withValues(alpha: .46 * intensity),
+      color: violet,
+      // Violet: a broad circle around the top-left third.
+      alpha: .34 + .26 * _wave(turn, 0),
       center: Offset(
-        size.width * (-.10 + .18 * t),
-        size.height * (.14 - .12 * t),
+        size.width * (.10 + .26 * math.sin(turn)),
+        size.height * (.16 + .20 * math.cos(turn)),
       ),
-      radius: span * (.58 + .20 * t),
+      radius: span * (.52 + .16 * _wave(turn, math.pi)),
     );
     _blob(
       canvas,
-      size,
-      color: cyan.withValues(alpha: .32 * intensity),
+      color: cyan,
+      // Cyan: half a turn behind, sweeping the right side up and down.
+      alpha: .24 + .22 * _wave(turn, math.pi),
       center: Offset(
-        size.width * (1.06 - .18 * t),
-        size.height * (.58 + .12 * t),
+        size.width * (.86 - .24 * math.sin(turn)),
+        size.height * (.55 + .22 * math.cos(turn + math.pi / 2)),
       ),
-      radius: span * (.52 + .16 * (1 - t)),
+      radius: span * (.46 + .16 * _wave(turn, math.pi / 2)),
     );
     _blob(
       canvas,
-      size,
-      color: pink.withValues(alpha: .24 * intensity),
+      color: pink,
+      // Pink: bottom-left, swinging the opposite way to violet.
+      alpha: .20 + .20 * _wave(turn, math.pi / 2),
       center: Offset(
-        size.width * (.12 + .14 * t),
-        size.height * (.96 - .10 * t),
+        size.width * (.24 + .22 * math.cos(turn + math.pi)),
+        size.height * (.84 - .22 * math.sin(turn)),
       ),
-      radius: span * (.44 + .16 * t),
+      radius: span * (.42 + .14 * _wave(turn, 0)),
     );
   }
 
+  /// 0–1 sine of the turn, shifted by [phase] in radians.
+  static double _wave(double turn, double phase) =>
+      .5 + .5 * math.sin(turn + phase);
+
   void _blob(
-    Canvas canvas,
-    Size size, {
+    Canvas canvas, {
     required Color color,
+    required double alpha,
     required Offset center,
     required double radius,
   }) {
+    final a = (alpha * intensity).clamp(0.0, 1.0);
     final paint = Paint()
       ..shader = ui.Gradient.radial(center, radius, [
-        color,
-        color.withValues(alpha: color.a * .55),
+        color.withValues(alpha: a),
+        color.withValues(alpha: a * .55),
         color.withValues(alpha: 0),
       ], const [0, .5, 1]);
-    canvas.drawRect(Offset.zero & size, paint);
+    // Only the blob's own disc needs blending: the gradient is fully
+    // transparent past `radius`, so the rest of the screen is never touched.
+    canvas.drawRect(Rect.fromCircle(center: center, radius: radius), paint);
   }
 
   @override

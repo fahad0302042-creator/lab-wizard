@@ -292,7 +292,12 @@ abstract final class LabTheme {
 
     return base.copyWith(
       colorScheme: scheme,
-      scaffoldBackgroundColor: lab.bone,
+      // The page itself is transparent: one aurora backdrop sits behind the
+      // whole navigator (see `LabWizardApp.builder`), so every screen — tabs
+      // and pushed routes alike — shows the same drifting glow. A painted
+      // bone background on any Scaffold would hide it. Sheets, cards and
+      // dialogs that want a solid surface set their own colour.
+      scaffoldBackgroundColor: Colors.transparent,
       canvasColor: lab.bone,
       extensions: [lab],
       splashFactory: InkSparkle.splashFactory,

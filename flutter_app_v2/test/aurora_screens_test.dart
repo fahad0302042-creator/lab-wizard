@@ -200,15 +200,84 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('holding a card opens the bench picker', (tester) async {
+  testWidgets('holding a card opens the globe bench browser', (tester) async {
     await tester.pumpWidget(
-      _host(AuroraQuickLogScreen(onOpenTab: (_) {})),
+      _host(
+        AuroraQuickLogScreen(onOpenTab: (_) {}),
+        preferences: () => _ChosenPreferences(['beaker', 'tube']),
+      ),
     );
     await tester.pump(const Duration(seconds: 2));
+    final semantics = tester.ensureSemantics();
     await tester.longPress(find.textContaining('Beaker'));
-    await tester.pumpAndSettle();
-    expect(find.text('Which cards on the bench?'), findsOneWidget);
-    expect(find.text('Done'), findsOneWidget);
+    // pumpAndSettle would hang: the blurred bench behind the sheet is still
+    // animating. Pump just past the sheet's arrival instead.
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Browse the bench'), findsOneWidget);
+    // One card face at a time: the front card is named on the globe, and the
+    // neighbour only by the counter under it.
+    expect(find.text('Put Beaker 250 mL on top'), findsOneWidget);
+    expect(find.text('Beaker 250 mL'), findsWidgets);
+    expect(find.text('Test tube'), findsNothing);
+    // The bench's membership is never edited here — that lives in Settings.
+    expect(find.textContaining('Which cards'), findsNothing);
+    expect(find.text('Choose cards'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('turning the globe brings the next card face forward', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        AuroraQuickLogScreen(onOpenTab: (_) {}),
+        preferences: () => _ChosenPreferences(['beaker', 'tube']),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    final semantics = tester.ensureSemantics();
+    await tester.longPress(find.textContaining('Beaker'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.bySemanticsLabel('Next card'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Put Test tube on top'), findsOneWidget);
+    expect(find.text('Test tube'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('picking a globe card brings it to the top of the deck', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        AuroraQuickLogScreen(onOpenTab: (_) {}),
+        preferences: () => _ChosenPreferences(['beaker', 'tube']),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    final semantics = tester.ensureSemantics();
+    await tester.longPress(find.textContaining('Beaker'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.bySemanticsLabel('Next card'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 300));
+    semantics.dispose();
+    await tester.tap(find.text('Put Test tube on top'));
+    // Let the sheet and the blur close.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    // The deck's top card is now the one picked on the globe.
+    expect(find.text('Test tube'), findsOneWidget);
+    expect(find.text('Beaker 250 mL'), findsNothing);
   });
 
   testWidgets('an empty shelf shows the first-run card instead of zeros', (
@@ -228,7 +297,7 @@ void main() {
     expect(find.text('Overall stock'), findsNothing);
   });
 
-  testWidgets('a bench whose cards left the shelf offers Choose cards', (
+  testWidgets('a bench whose cards left the shelf points to Settings', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -240,15 +309,14 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
 
     expect(find.text('Your cards left the shelf'), findsOneWidget);
-    await tester.tap(find.text('Choose cards'));
+    // Which cards are on the bench is a Settings setting: the dead end offers
+    // Settings, never a picker on the log tab.
+    expect(find.text('Choose cards'), findsNothing);
+    expect(find.textContaining('Settings → Quick log'), findsOneWidget);
+    await tester.tap(find.text('Open Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('Which cards on the bench?'), findsOneWidget);
-    // The stale ids were filtered out: nothing on the sheet starts ticked, so
-    // the confirm button reads 'Clear the bench' until a card is picked.
-    expect(find.text('Clear the bench'), findsOneWidget);
-    await tester.tap(find.text('Beaker 250 mL').last);
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Pieces per swipe'), findsOneWidget);
   });
 
   testWidgets('the deck shows one dot per card and a card counter', (
@@ -275,7 +343,9 @@ void main() {
 
     await tester.ensureVisible(find.text('Chemicals'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('2'));
+    // The header count circle comes first in the tree; the filter chips also
+    // carry counts now (All 2 · Healthy 1 · Low 0 · Empty 1).
+    await tester.tap(find.text('2').first);
     await tester.pumpAndSettle();
     expect(find.text('Say what you used'), findsOneWidget);
     await tester.tap(find.text('Say what you used'));

@@ -56,31 +56,67 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
   bool get _isChemical => widget.kind == ItemKind.chemical;
   bool get _isApparatus => widget.kind == ItemKind.apparatus;
 
-  List<ItemView> _items(InventoryState state) {
-    final query = _search.text.trim().toLowerCase();
-    final all = <ItemView>[
-      if (widget.kind == null || _isChemical)
-        ...state.chemicals.map(ItemView.fromChemical),
-      if (widget.kind == null || _isApparatus)
-        ...state.apparatus.map(ItemView.fromApparatus),
-    ];
-    final filtered = all.where((item) {
-      final signal = item.metrics.signal;
-      final matchesFilter = switch (_filter) {
+  /// Every item this tab covers, before any filter or search.
+  List<ItemView> _shelf(InventoryState state) => <ItemView>[
+    if (widget.kind == null || _isChemical)
+      ...state.chemicals.map(ItemView.fromChemical),
+    if (widget.kind == null || _isApparatus)
+      ...state.apparatus.map(ItemView.fromApparatus),
+  ];
+
+  /// How many items sit under each chip, so the filter bar reports the same
+  /// totals the header count shows: All = every item on this shelf.
+  Map<_StockFilter, int> _counts(List<ItemView> shelf) {
+    var healthy = 0;
+    var low = 0;
+    var empty = 0;
+    for (final item in shelf) {
+      switch (item.metrics.signal) {
+        case StockSignal.fine:
+          healthy++;
+        case StockSignal.order:
+          low++;
+        case StockSignal.empty:
+          empty++;
+      }
+    }
+    return {
+      _StockFilter.all: shelf.length,
+      _StockFilter.healthy: healthy,
+      _StockFilter.low: low,
+      _StockFilter.empty: empty,
+    };
+  }
+
+  bool _matches(_StockFilter filter, ItemView item) =>
+      switch (filter) {
         _StockFilter.all => true,
-        _StockFilter.healthy => signal == StockSignal.fine,
-        _StockFilter.low => signal == StockSignal.order,
+        _StockFilter.healthy => item.metrics.signal == StockSignal.fine,
+        _StockFilter.low => item.metrics.signal == StockSignal.order,
         _StockFilter.empty => item.quantity <= 0,
       };
-      if (!matchesFilter) return false;
+
+  List<ItemView> _items(InventoryState state) {
+    final query = _search.text.trim().toLowerCase();
+    final filtered = _shelf(state).where((item) {
+      if (!_matches(_filter, item)) return false;
       if (query.isEmpty) return true;
       return '${item.name} ${item.subtitle} ${item.notes}'
           .toLowerCase()
           .contains(query);
     }).toList();
-    filtered.sort(
-      (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-    );
+    // Problems first, then alphabetical: an empty jar is the one you came to
+    // the shelf for, and the order is stable so a row never jumps on re-sort.
+    int rank(ItemView item) => switch (item.metrics.signal) {
+      StockSignal.empty => 0,
+      StockSignal.order => 1,
+      StockSignal.fine => 2,
+    };
+    filtered.sort((a, b) {
+      final byRank = rank(a).compareTo(rank(b));
+      if (byRank != 0) return byRank;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
     return filtered;
   }
 
@@ -149,6 +185,33 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(friendlyError(error))),
       );
+    }
+  }
+
+  /// The empty state says what the filter actually means, so an empty
+  /// "Low" list never reads like a broken shelf.
+  String _emptyMessage() {
+    final searching = _search.text.trim().isNotEmpty;
+    final filtered = _filter != _StockFilter.all;
+    if (searching) {
+      return filtered
+          ? 'Nothing in "${_filterLabel(_filter)}" matches that search'
+          : 'Nothing matches that search';
+    }
+    switch (_filter) {
+      case _StockFilter.all:
+        return _isApparatus
+            ? 'No apparatus on the shelf yet'
+            : _isChemical
+            ? 'No chemicals on the shelf yet'
+            : 'The shelf is empty';
+      case _StockFilter.healthy:
+        return 'Nothing is healthy yet — no item is above its order level';
+      case _StockFilter.low:
+        return 'Nothing is running low. Set an order level on an item to be '
+            'warned before it runs out';
+      case _StockFilter.empty:
+        return 'Nothing is empty right now';
     }
   }
 
@@ -240,12 +303,8 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
     final lab = context.lab;
     final state = ref.watch(inventoryProvider);
     final items = _items(state);
-    final all = <ItemView>[
-      if (widget.kind == null || _isChemical)
-        ...state.chemicals.map(ItemView.fromChemical),
-      if (widget.kind == null || _isApparatus)
-        ...state.apparatus.map(ItemView.fromApparatus),
-    ];
+    final all = _shelf(state);
+    final counts = _counts(all);
     final title = switch (widget.kind) {
       ItemKind.chemical => 'Chemicals',
       ItemKind.apparatus => 'Apparatus',
@@ -334,6 +393,7 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                         ),
                       _FilterBar(
                         filter: _filter,
+                        counts: counts,
                         onFilter: (value) => setState(() => _filter = value),
                         onSearch: () => setState(() => _searching = true),
                       ),
@@ -371,14 +431,7 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            _search.text.trim().isNotEmpty ||
-                                    _filter != _StockFilter.all
-                                ? 'Nothing matches that filter'
-                                : _isApparatus
-                                ? 'No apparatus on the shelf yet'
-                                : _isChemical
-                                ? 'No chemicals on the shelf yet'
-                                : 'The shelf is empty',
+                            _emptyMessage(),
                             style: context.aside.copyWith(fontSize: 17),
                           ),
                           const SizedBox(height: 12),
@@ -443,14 +496,26 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
   }
 }
 
+String _filterLabel(_StockFilter value) => switch (value) {
+  _StockFilter.all => 'All',
+  _StockFilter.healthy => 'Healthy',
+  _StockFilter.low => 'Low',
+  _StockFilter.empty => 'Empty',
+};
+
 class _FilterBar extends StatelessWidget {
   const _FilterBar({
     required this.filter,
+    required this.counts,
     required this.onFilter,
     required this.onSearch,
   });
 
   final _StockFilter filter;
+
+  /// How many items each chip would show. The same source the header count
+  /// uses, so the header and the chips can never disagree.
+  final Map<_StockFilter, int> counts;
   final ValueChanged<_StockFilter> onFilter;
   final VoidCallback onSearch;
 
@@ -520,15 +585,38 @@ class _FilterBar extends StatelessWidget {
                                   onFilter(value);
                                 },
                                 child: Center(
-                                  child: Text(
-                                    label,
-                                    style: TextStyle(
-                                      fontFamily: 'Outfit',
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                      color: value == filter
-                                          ? Colors.white
-                                          : Colors.white.withValues(alpha: .75),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          label,
+                                          style: TextStyle(
+                                            fontFamily: 'Outfit',
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            color: value == filter
+                                                ? Colors.white
+                                                : Colors.white
+                                                      .withValues(alpha: .75),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          '${counts[value] ?? 0}',
+                                          style: TextStyle(
+                                            fontFamily: 'JetBrainsMono',
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: value == filter
+                                                ? Colors.white
+                                                    .withValues(alpha: .85)
+                                                : Colors.white
+                                                      .withValues(alpha: .55),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),

@@ -205,8 +205,12 @@ class _BentoGrid extends StatelessWidget {
         index: 1,
         tint: lab.violet,
         label: 'Overall stock',
-        minHeight: 206,
+        minHeight: 228,
         onTap: () => _openTile(context, _TileKind.overall, onOpenTab),
+        // The mock-up's sparkline: a smooth line across the bottom of the
+        // hero tile that draws itself in from the left, so the tile is alive
+        // before you touch anything.
+        backdrop: _UsageWave(metrics: metrics),
         child: _StockHero(metrics: metrics),
       ),
     ];
@@ -415,7 +419,8 @@ class _TileDetail extends ConsumerWidget {
     // The shell's aurora stays visible behind this non-opaque route; painting a
     // second drifting backdrop here would double the animation for no gain.
     return Scaffold(
-      backgroundColor: const Color(0xE60B0A22),
+      // Translucent so the drifting glow stays visible through the detail.
+      backgroundColor: const Color(0x990B0A22),
       body: SafeArea(
         child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -611,6 +616,15 @@ class _TileDetail extends ConsumerWidget {
           return [const _DetailEmpty(message: 'No apparatus recorded')];
         }
         return [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Text(
+              '${items.length} kind${items.length == 1 ? '' : 's'} of apparatus '
+              'on the shelf. Breakage −1 and Restock +1 change the count for '
+              'that piece.',
+              style: context.aside.copyWith(fontSize: 13.5),
+            ),
+          ),
           for (var i = 0; i < items.length; i++)
             _DetailRow(
               index: i,
@@ -1098,6 +1112,7 @@ class _BentoWide extends StatelessWidget {
     required this.child,
     required this.onTap,
     this.minHeight,
+    this.backdrop,
   });
 
   final int index;
@@ -1106,6 +1121,10 @@ class _BentoWide extends StatelessWidget {
   final Widget child;
   final VoidCallback onTap;
   final double? minHeight;
+
+  /// A full-bleed layer behind the tile's content, clipped to the card's
+  /// rounded edge. Used for the hero's usage wave.
+  final Widget? backdrop;
 
   @override
   Widget build(BuildContext context) {
@@ -1118,32 +1137,179 @@ class _BentoWide extends StatelessWidget {
           tint: tint,
           onTap: onTap,
           minHeight: minHeight ?? 0,
-          padding: const EdgeInsets.all(16),
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 22),
-                child: Text(label, style: _tileLabel(context)),
-              ),
-              Positioned(
-                right: 0,
-                top: 0,
-                child: Icon(
-                  Icons.north_east_rounded,
-                  size: 18,
-                  color: Colors.white.withValues(alpha: .7),
+          padding: EdgeInsets.zero,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: Stack(
+              children: [
+                if (backdrop != null)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: 64,
+                    child: IgnorePointer(child: backdrop!),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Stack(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 22),
+                        child: Text(label, style: _tileLabel(context)),
+                      ),
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        child: Icon(
+                          Icons.north_east_rounded,
+                          size: 18,
+                          color: Colors.white.withValues(alpha: .7),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 22),
+                        child: child,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 22),
-                child: child,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The mock-up's sparkline in the Overall-stock tile: the week's log entries
+/// drawn as a smooth cubic line across the bottom of the card, drawing itself
+/// in from the left over two seconds.
+///
+/// The curve is the mock-up's `smooth()`: between each pair of points the
+/// control points sit at the horizontal midpoint, so the line arrives and
+/// leaves every point flat — a wave rather than a zigzag.
+class _UsageWave extends StatefulWidget {
+  const _UsageWave({required this.metrics});
+
+  final HomeMetrics metrics;
+
+  @override
+  State<_UsageWave> createState() => _UsageWaveState();
+}
+
+class _UsageWaveState extends State<_UsageWave>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _draw = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2000),
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (LabMotion.reduced(context)) {
+      _draw.value = 1;
+      return;
+    }
+    // The mock-up's `drawIn 2s .6s`: a short beat after the tile lands, then
+    // the line writes itself across the card.
+    Future<void>.delayed(const Duration(milliseconds: 600), () {
+      if (mounted) _draw.forward(from: 0);
+    });
+  }
+
+  @override
+  void dispose() {
+    _draw.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _draw,
+      builder: (context, _) => CustomPaint(
+        painter: _UsageWavePainter(
+          values: widget.metrics.weekUsage,
+          peak: widget.metrics.weekPeak,
+          progress: Curves.ease.transform(_draw.value),
+        ),
+        size: Size.infinite,
+      ),
+    );
+  }
+}
+
+class _UsageWavePainter extends CustomPainter {
+  const _UsageWavePainter({
+    required this.values,
+    required this.peak,
+    required this.progress,
+  });
+
+  final List<double> values;
+  final double peak;
+
+  /// 0–1: how much of the line has been drawn so far.
+  final double progress;
+
+  static const _line = Color(0xFFC4B5FD);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.length < 2 || size.isEmpty) return;
+    final top = 6.0;
+    final bottom = size.height - 4;
+    final span = bottom - top;
+    final points = <Offset>[
+      for (var i = 0; i < values.length; i++)
+        Offset(
+          size.width * i / (values.length - 1),
+          bottom - (values[i].clamp(0.0, peak) / peak) * span,
+        ),
+    ];
+
+    // smooth(): C mx a.y, mx b.y, b.x b.y
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (var i = 1; i < points.length; i++) {
+      final a = points[i - 1];
+      final b = points[i];
+      final mx = (a.dx + b.dx) / 2;
+      path.cubicTo(mx, a.dy, mx, b.dy, b.dx, b.dy);
+    }
+
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = _line.withValues(alpha: .9);
+
+    if (progress >= 1) {
+      canvas.drawPath(path, stroke);
+      return;
+    }
+    if (progress <= 0) return;
+    // Draw-in: reveal the first `progress` share of the path's own length,
+    // which is the SVG's stroke-dashoffset trick without a fixed dash count.
+    for (final metric in path.computeMetrics()) {
+      canvas.drawPath(
+        metric.extractPath(0, metric.length * progress),
+        stroke,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_UsageWavePainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.peak != peak ||
+      oldDelegate.values != values;
 }
 
 class _BentoTile extends StatelessWidget {
@@ -1426,7 +1592,7 @@ class _ApparatusCounter extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AuroraCount(
-          value: metrics.apparatusPieces.toDouble(),
+          value: metrics.apparatusCount.toDouble(),
           builder: (context, v) => Text(
             '${v.round()}',
             style: const TextStyle(
@@ -1440,18 +1606,27 @@ class _ApparatusCounter extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Row(
           children: [
-            for (var i = 0; i < 4; i++)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: Icon(
-                  Icons.science_outlined,
-                  size: 20,
-                  color: const Color(0xFF86EFAC).withValues(alpha: .9),
+            Icon(
+              Icons.science_outlined,
+              size: 16,
+              color: const Color(0xFF86EFAC).withValues(alpha: .9),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'types on the shelf',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Outfit',
+                  fontSize: 12,
+                  color: Colors.white.withValues(alpha: .75),
                 ),
               ),
+            ),
           ],
         ),
       ],

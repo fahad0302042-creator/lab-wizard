@@ -40,7 +40,10 @@ class LabWizardApp extends ConsumerWidget {
                 media.disableAnimations || preferences.reduceMotion,
             textScaler: media.textScaler.clamp(maxScaleFactor: 1.6),
           ),
-          child: child!,
+          // One backdrop behind the whole navigator: the tabs and every
+          // pushed screen (Settings, Copilot, the Dial, Reports) share the
+          // same moving glow, because each Scaffold is transparent.
+          child: AuroraBackdrop(child: child!),
         );
       },
       home: const _Gate(),
@@ -148,41 +151,39 @@ class _HomeShellState extends ConsumerState<HomeShell>
     ];
     final index = _tab.index;
 
-    return AuroraBackdrop(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          bottom: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1000),
-              child: Stack(
-                children: [
-                  LabTabArrival(
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1000),
+            child: Stack(
+              children: [
+                LabTabArrival(
+                  index: index,
+                  child: IndexedStack(
                     index: index,
-                    child: IndexedStack(
-                      index: index,
-                      sizing: StackFit.expand,
-                      children: List.generate(
-                        pages.length,
-                        (page) => TickerMode(
-                          enabled: page == index,
-                          child: pages[page],
-                        ),
+                    sizing: StackFit.expand,
+                    children: List.generate(
+                      pages.length,
+                      (page) => TickerMode(
+                        enabled: page == index,
+                        child: pages[page],
                       ),
                     ),
                   ),
-                  Positioned(
-                    left: 14,
-                    right: 14,
-                    bottom: 20,
-                    child: AuroraNavPill(
-                      current: _tab,
-                      onSelected: _open,
-                    ),
+                ),
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  bottom: 20,
+                  child: AuroraNavPill(
+                    current: _tab,
+                    onSelected: _open,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

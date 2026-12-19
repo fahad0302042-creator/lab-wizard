@@ -309,7 +309,7 @@ class _CopilotScreenState extends ConsumerState<CopilotScreen> {
     final aside = context.aside;
 
     return Scaffold(
-      backgroundColor: lab.bone,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
           children: [

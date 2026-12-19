@@ -18,7 +18,7 @@ class HomeMetrics {
     required this.low,
     required this.empty,
     required this.total,
-    required this.apparatusPieces,
+    required this.apparatusCount,
     required this.weekUsage,
     required this.weekLabels,
     required this.mostUsed,
@@ -33,8 +33,15 @@ class HomeMetrics {
   final int empty;
   final int total;
 
-  /// Sum of apparatus quantities, in whole pieces.
-  final int apparatusPieces;
+  /// How many pieces of apparatus are on the shelf (one per record), not the
+  /// sum of their quantities.
+  ///
+  /// The sum is not trustworthy: a quantity is free text on each record and a
+  /// single mistyped or imported row can turn "about a hundred pieces of
+  /// glassware" into six figures. Counting the records is a number the shelf
+  /// can always stand behind, and the tile detail lists every piece with its
+  /// own count so nothing is hidden.
+  final int apparatusCount;
 
   /// Seven values, oldest first, today last: how many log entries were
   /// written each day (consumes and breakages — restocks excluded). Counting
@@ -81,8 +88,6 @@ class HomeMetrics {
                   100)
               .round();
 
-    final pieces = apparatus.fold<double>(0, (sum, item) => sum + item.quantity);
-
     final labels = <String>[];
     final usage = List<double>.filled(7, 0);
     for (var i = 0; i < 7; i++) {
@@ -112,7 +117,7 @@ class HomeMetrics {
       low: low,
       empty: empty,
       total: chemicals.length,
-      apparatusPieces: pieces.round(),
+      apparatusCount: apparatus.length,
       weekUsage: usage,
       weekLabels: labels,
       mostUsed: mostUsed,

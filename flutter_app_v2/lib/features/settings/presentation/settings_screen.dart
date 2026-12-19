@@ -23,7 +23,9 @@ class SettingsScreen extends ConsumerWidget {
     final inventory = ref.watch(inventoryProvider);
 
     return Scaffold(
-      backgroundColor: lab.bone,
+      // Transparent: the app-wide aurora backdrop is painted behind every
+      // route, so the glow keeps moving while Settings is open.
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         title: const Text('Settings'),
@@ -158,9 +160,10 @@ class SettingsScreen extends ConsumerWidget {
           Text('QUICK LOG', style: context.label),
           const SizedBox(height: 6),
           Text(
-            'The cards on the Quick log bench. Pick up to 6 pieces of '
-            'apparatus and how many pieces one swipe records. You can also '
-            'hold a card on the Quick log screen to change the bench.',
+            'This is the only place the Quick log bench is set up: which '
+            'pieces of apparatus sit on the bench (up to 6) and how many '
+            'pieces one Broke or Back in swipe records. On the Quick log tab '
+            'itself, hold a card to browse the bench as a globe.',
             style: TextStyle(fontSize: 13, height: 1.5, color: lab.soft),
           ),
           const SizedBox(height: 6),
