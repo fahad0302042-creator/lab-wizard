@@ -188,6 +188,24 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
     }
   }
 
+  /// "161 chemicals · 0 low · 8 empty" for the header. Counts come from the
+  /// same pass as the filter chips, so the two never disagree.
+  String _headerCountLine(int total, Map<_StockFilter, int> counts) {
+    final noun = switch (widget.kind) {
+      ItemKind.chemical => total == 1 ? 'chemical' : 'chemicals',
+      ItemKind.apparatus => total == 1 ? 'apparatus piece' : 'apparatus pieces',
+      null => total == 1 ? 'item' : 'items',
+    };
+    final parts = <String>['$total $noun'];
+    if (counts[_StockFilter.low]! > 0) {
+      parts.add('${counts[_StockFilter.low]} low');
+    }
+    if (counts[_StockFilter.empty]! > 0) {
+      parts.add('${counts[_StockFilter.empty]} empty');
+    }
+    return parts.join(' · ');
+  }
+
   /// The empty state says what the filter actually means, so an empty
   /// "Low" list never reads like a broken shelf.
   String _emptyMessage() {
@@ -333,6 +351,15 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                               Text('Inventory', style: context.auroraEyebrow),
                               const SizedBox(height: 2),
                               Text(title, style: context.auroraTitle),
+                              const SizedBox(height: 4),
+                              // The same total the All chip shows, spelled out
+                              // so the header and the chips agree and the
+                              // number is not hidden inside the menu button.
+                              Text(
+                                _headerCountLine(all.length, counts),
+                                key: const ValueKey<String>('stock-count'),
+                                style: context.label.copyWith(fontSize: 11.5),
+                              ),
                             ],
                           ),
                         ),
@@ -353,9 +380,10 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                                   color: Colors.white.withValues(alpha: .18),
                                 ),
                               ),
-                              child: Text(
-                                '${all.length}',
-                                style: context.figure.copyWith(fontSize: 15),
+                              child: Icon(
+                                Icons.tune_rounded,
+                                size: 20,
+                                color: lab.ink,
                               ),
                             ),
                           ),

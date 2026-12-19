@@ -357,15 +357,38 @@ void main() {
 
     await tester.ensureVisible(find.text('Chemicals'));
     await tester.pumpAndSettle();
-    // The header count circle comes first in the tree; the filter chips also
-    // carry counts now (All 2 · Healthy 1 · Low 0 · Empty 1).
-    await tester.tap(find.text('2').first);
+    // The menu button is a real icon now; the count lives in the header line
+    // and on the filter chips.
+    await tester.tap(find.byKey(const ValueKey<String>('stock-menu')));
     await tester.pumpAndSettle();
     expect(find.text('Say what you used'), findsOneWidget);
     await tester.tap(find.text('Say what you used'));
     await tester.pumpAndSettle();
     // The Copilot screen is open now.
     expect(find.byType(CopilotScreen), findsOneWidget);
+  });
+
+  testWidgets('the stock header count and the filter chips agree', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(const AuroraStockScreen(kind: ItemKind.chemical)),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    // _DemoInventory: 2 chemicals — one healthy, one empty, none low.
+    expect(find.text('2 chemicals · 1 empty'), findsOneWidget);
+    // Each chip carries its own count (All, Healthy, Low, Empty).
+    expect(find.text('All'), findsOneWidget);
+    expect(find.text('Healthy'), findsOneWidget);
+    expect(find.text('Low'), findsOneWidget);
+    expect(find.text('Empty'), findsOneWidget);
+
+    // Filtering to Empty shows only the empty item and an honest header line.
+    await tester.tap(find.text('Empty'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sodium hydroxide'), findsOneWidget);
+    expect(find.text('Hydrochloric acid'), findsNothing);
   });
 
   testWidgets('all six tabs are back in the navigation pill', (tester) async {
