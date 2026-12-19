@@ -238,8 +238,11 @@ class _BentoGrid extends StatelessWidget {
           index: 4,
           tint: const Color(0xFF6366F1),
           label: 'Weekly usage',
-          minHeight: 132,
+          minHeight: 164,
           onTap: () => _openTile(context, _TileKind.week, onOpenTab),
+          // The white-violet wave from the mock-up: the week's entries as a
+          // smooth line that draws itself in under the bars.
+          backdrop: _UsageWave(metrics: metrics),
           child: _MiniBars(metrics: metrics),
         ),
         _BentoTile(
@@ -1320,6 +1323,7 @@ class _BentoTile extends StatelessWidget {
     required this.child,
     required this.onTap,
     this.minHeight,
+    this.backdrop,
   });
 
   final int index;
@@ -1328,6 +1332,10 @@ class _BentoTile extends StatelessWidget {
   final Widget child;
   final VoidCallback onTap;
   final double? minHeight;
+
+  /// Full-bleed layer behind the tile's content, clipped to the card's rounded
+  /// edge — the usage wave under the Weekly usage tile.
+  final Widget? backdrop;
 
   @override
   Widget build(BuildContext context) {
@@ -1340,15 +1348,33 @@ class _BentoTile extends StatelessWidget {
           tint: tint,
           onTap: onTap,
           minHeight: minHeight ?? 0,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(label, style: _tileLabel(context)),
-              const SizedBox(height: 8),
-              child,
-            ],
+          padding: EdgeInsets.zero,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: Stack(
+              children: [
+                if (backdrop != null)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: 56,
+                    child: IgnorePointer(child: backdrop!),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(label, style: _tileLabel(context)),
+                      const SizedBox(height: 8),
+                      child,
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

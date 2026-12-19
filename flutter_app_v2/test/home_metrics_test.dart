@@ -174,4 +174,30 @@ void main() {
     expect(metrics.mostUsed?.id, 'empty');
     expect(metrics.mostUsed!.metrics.signal, StockSignal.empty);
   });
+
+  test('apparatus counts records, never the sum of their quantities', () {
+    Apparatus piece(String id, double quantity, double initial) => Apparatus(
+      id: id,
+      name: id,
+      category: 'glassware',
+      quantity: quantity,
+      initialQuantity: initial,
+      lowStockThreshold: 0,
+      notes: '',
+      createdAt: DateTime(2026),
+    );
+    final metrics = HomeMetrics.from(
+      InventoryState(
+        apparatus: [
+          piece('flask', 4, 6),
+          piece('beaker', 2, 2),
+          // A row whose quantity is junk (a six-figure import) adds one kind,
+          // not six figures: the tile counts what the shelf can vouch for.
+          piece('junk', 17587, 0),
+        ],
+      ),
+      now: now,
+    );
+    expect(metrics.apparatusCount, 3);
+  });
 }
