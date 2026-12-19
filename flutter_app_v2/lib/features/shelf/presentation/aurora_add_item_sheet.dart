@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/error_text.dart';
-import '../../../core/theme/aurora_theme.dart';
 import '../../../core/widgets/aurora_sheet.dart';
 import '../../inventory/domain/models.dart';
 

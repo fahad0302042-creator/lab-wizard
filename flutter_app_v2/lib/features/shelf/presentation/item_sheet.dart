@@ -191,10 +191,13 @@ class _ItemSheetState extends ConsumerState<_ItemSheet>
         builder: (context, controller) => Container(
           // The same indigo glass as the Dial and the menu sheets, clipped to
           // the sheet's rounded top so the item page doesn't look like a
-          // different app next to the rest of Aurora.
+          // different app next to the rest of Aurora. The Material sits
+          // *inside* the gradient so the list's ink splashes stay visible.
           clipBehavior: Clip.antiAlias,
           decoration: auroraSheetDecoration,
-          child: ListView(
+          child: Material(
+            type: MaterialType.transparency,
+            child: ListView(
             controller: controller,
             padding: EdgeInsets.fromLTRB(20, 10, 20, 26 + bottomInset),
             children: [
@@ -480,6 +483,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet>
               ),
             ],
           ),
+        ),
         ),
       ),
     );
