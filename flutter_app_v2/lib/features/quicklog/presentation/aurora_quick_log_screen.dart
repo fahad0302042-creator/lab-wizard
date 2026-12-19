@@ -385,18 +385,19 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
         // One-line instructions, so the gesture is never a guess.
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
-          child: Row(
-            children: [
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: const [
               _HintChip(
                 icon: Icons.swipe_right_alt_rounded,
                 label: 'Right = Use',
-                color: const Color(0xFFFB7185),
+                color: Color(0xFFFB7185),
               ),
-              const SizedBox(width: 8),
               _HintChip(
                 icon: Icons.swipe_left_alt_rounded,
                 label: 'Left = Restock',
-                color: const Color(0xFF4ADE80),
+                color: Color(0xFF4ADE80),
               ),
             ],
           ),
@@ -449,7 +450,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
                 ),
         ),
         SizedBox(
-          height: 132,
+          height: 144,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
