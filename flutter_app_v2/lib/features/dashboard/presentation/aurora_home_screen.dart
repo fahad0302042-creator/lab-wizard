@@ -346,11 +346,12 @@ class _TileDetail extends ConsumerWidget {
       _TileKind.activity => lab.cyan,
     };
 
-    return AuroraBackdrop(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: Column(
+    // The shell's aurora stays visible behind this non-opaque route; painting a
+    // second drifting backdrop here would double the animation for no gain.
+    return Scaffold(
+      backgroundColor: const Color(0xE60B0A22),
+      body: SafeArea(
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
@@ -395,8 +396,7 @@ class _TileDetail extends ConsumerWidget {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   List<Widget> _detailBody(

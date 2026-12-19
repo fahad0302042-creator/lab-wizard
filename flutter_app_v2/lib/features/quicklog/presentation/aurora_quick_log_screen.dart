@@ -669,7 +669,9 @@ class _CardFace extends StatelessWidget {
                     ),
                     Expanded(
                       child: Center(
-                        child: SizedBox(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: SizedBox(
                           width: 118,
                           height: 118,
                           child: CustomPaint(
@@ -707,6 +709,7 @@ class _CardFace extends StatelessWidget {
                               ),
                             ),
                           ),
+                        ),
                         ),
                       ),
                     ),
