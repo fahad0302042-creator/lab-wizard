@@ -30,7 +30,6 @@ class AuroraHomeScreen extends ConsumerWidget {
   });
 
   final ValueChanged<HomeTab> onOpenTab;
-  final ValueChanged<HomeTab>? onOpenSettings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -271,6 +270,9 @@ class _TileSheetRoute extends PageRoute<void> {
 
   @override
   bool get opaque => false;
+
+  @override
+  bool get maintainState => true;
 
   @override
   Color? get barrierColor => Colors.transparent;

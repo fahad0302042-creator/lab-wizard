@@ -213,10 +213,6 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
       ...state.chemicals.map(ItemView.fromChemical),
       ...state.apparatus.map(ItemView.fromApparatus),
     ];
-    final attention = all
-        .where((item) => item.metrics.signal != StockSignal.fine)
-        .length;
-
     return Stack(
       children: [
         RefreshIndicator(
