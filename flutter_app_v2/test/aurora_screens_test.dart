@@ -81,25 +81,28 @@ class _StaleBenchPreferences extends PreferencesController {
 
 /// Preferences with a list of cards chosen — no plugin store involved.
 class _ChosenPreferences extends PreferencesController {
-  const _ChosenPreferences(this.ids);
+  _ChosenPreferences(this.ids);
   final List<String> ids;
 
   @override
   AppPreferences build() => AppPreferences(quickLogIds: ids);
 }
 
-Widget _host(Widget child, {List<Override> overrides = const []}) =>
-    ProviderScope(
-      overrides: [
-        inventoryProvider.overrideWith(_DemoInventory.new),
-        ...overrides,
-      ],
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: LabTheme.dark(),
-        home: Scaffold(body: child),
-      ),
-    );
+Widget _host(
+  Widget child, {
+  InventoryController Function()? inventory,
+  PreferencesController Function()? preferences,
+}) => ProviderScope(
+  overrides: [
+    inventoryProvider.overrideWith(inventory ?? _DemoInventory.new),
+    if (preferences != null) preferencesProvider.overrideWith(preferences),
+  ],
+  child: MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: LabTheme.dark(),
+    home: Scaffold(body: child),
+  ),
+);
 
 void main() {
   testWidgets('home shows the aurora tiles and opens a tile detail', (
@@ -214,7 +217,7 @@ void main() {
     await tester.pumpWidget(
       _host(
         AuroraHomeScreen(onOpenTab: (_) {}),
-        overrides: [inventoryProvider.overrideWith(_EmptyInventory.new)],
+        inventory: _EmptyInventory.new,
       ),
     );
     await tester.pump(const Duration(seconds: 2));
@@ -231,9 +234,7 @@ void main() {
     await tester.pumpWidget(
       _host(
         AuroraQuickLogScreen(onOpenTab: (_) {}),
-        overrides: [
-          preferencesProvider.overrideWith(_StaleBenchPreferences.new),
-        ],
+        preferences: _StaleBenchPreferences.new,
       ),
     );
     await tester.pump(const Duration(seconds: 2));
@@ -253,11 +254,7 @@ void main() {
     await tester.pumpWidget(
       _host(
         AuroraQuickLogScreen(onOpenTab: (_) {}),
-        overrides: [
-          preferencesProvider.overrideWith(
-            () => _ChosenPreferences(['beaker', 'tube']),
-          ),
-        ],
+        preferences: () => _ChosenPreferences(['beaker', 'tube']),
       ),
     );
     await tester.pump(const Duration(seconds: 2));
