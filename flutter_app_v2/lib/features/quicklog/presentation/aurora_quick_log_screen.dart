@@ -580,27 +580,38 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
               ? _EmptyBench(onOpenTab: widget.onOpenTab)
               : LayoutBuilder(
                   builder: (context, constraints) {
-                    final height = math.min(
-                      _cardHeight,
-                      math.max(270.0, constraints.maxHeight - 6),
+                    // The card always lays out at its full design height and
+                    // is scaled down when the screen is shorter (a small
+                    // phone, a keyboard, the ledger open) — never squeezed
+                    // into an overflowing column.
+                    final width = math.min(
+                      _CardDeck._cardWidth,
+                      MediaQuery.sizeOf(context).width - 40,
                     );
                     return Center(
-                      child: _CardDeck(
-                        deck: bench,
-                        height: height,
-                        drag: _shownDrag,
-                        dragging: _dragging,
-                        flying: _flying,
-                        flyDirection: _flyDirection,
-                        flyAnimation: _fly,
-                        lastUseOf: (id) => LastUse.forItem(state.logs, id),
-                        now: _now,
-                        stagedFor: _stagedFor,
-                        remainingFor: _remaining,
-                        onHold: () => _openPicker(bench),
-                        onDragStart: _onDragStart,
-                        onDragUpdate: _onDragUpdate,
-                        onDragEnd: () => _onDragEnd(bench),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(
+                          width: width,
+                          height: _cardHeight + 24,
+                          child: _CardDeck(
+                            deck: bench,
+                            height: _cardHeight,
+                            drag: _shownDrag,
+                            dragging: _dragging,
+                            flying: _flying,
+                            flyDirection: _flyDirection,
+                            flyAnimation: _fly,
+                            lastUseOf: (id) => LastUse.forItem(state.logs, id),
+                            now: _now,
+                            stagedFor: _stagedFor,
+                            remainingFor: _remaining,
+                            onHold: () => _openPicker(bench),
+                            onDragStart: _onDragStart,
+                            onDragUpdate: _onDragUpdate,
+                            onDragEnd: () => _onDragEnd(bench),
+                          ),
+                        ),
                       ),
                     );
                   },
@@ -1125,9 +1136,19 @@ class _CardFace extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxHeight < 340;
-        final bandHeight = compact ? 76.0 : 100.0;
-        final ringSize = compact ? 88.0 : 118.0;
+        // The deck scales the whole card to fit, so the face always has its
+        // full design height here; `compact` only covers a very short card.
+        final compact = constraints.maxHeight < 360;
+        final bandHeight = compact ? 80.0 : 100.0;
+        final ringSize = compact
+            ? math.max(
+                52.0,
+                math.min(
+                  100.0,
+                  constraints.maxHeight - bandHeight - 150,
+                ),
+              )
+            : 118.0;
         return DecoratedBox(
           decoration: BoxDecoration(
             gradient: const LinearGradient(

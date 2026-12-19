@@ -160,6 +160,9 @@ void main() {
     // The staged line and the button both read one piece, never an amount.
     expect(find.text('− 1 pcs'), findsWidgets);
     // It was staged, not saved — discard leaves the shelf untouched.
+    // (The toast shares the screen with Discard while it is up, so wait for
+    // it to clear before tapping.)
+    await tester.pump(const Duration(seconds: 3));
     await tester.tap(find.text('Discard'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('This round — not saved yet'), findsNothing);
