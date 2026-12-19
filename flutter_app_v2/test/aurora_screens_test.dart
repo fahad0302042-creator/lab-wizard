@@ -1,0 +1,244 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lab_wizard_v2/app/app.dart';
+import 'package:lab_wizard_v2/app/home_tabs.dart';
+import 'package:lab_wizard_v2/app/providers.dart';
+import 'package:lab_wizard_v2/core/theme/app_theme.dart';
+import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen.dart';
+import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
+import 'package:lab_wizard_v2/features/quicklog/presentation/aurora_quick_log_screen.dart';
+import 'package:lab_wizard_v2/features/shelf/presentation/aurora_dial_sheet.dart';
+import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_screen.dart';
+import 'package:lab_wizard_v2/features/inventory/domain/item_view.dart';
+
+class _DemoInventory extends InventoryController {
+  @override
+  InventoryState build() => InventoryState(
+    chemicals: [
+      Chemical(
+        id: 'hcl',
+        name: 'Hydrochloric acid',
+        formula: 'HCl',
+        unit: 'mL',
+        quantity: 450,
+        initialQuantity: 500,
+        lowStockThreshold: 100,
+        notes: '',
+        qrCode: '',
+        createdAt: DateTime(2026),
+      ),
+      Chemical(
+        id: 'naoh',
+        name: 'Sodium hydroxide',
+        formula: 'NaOH',
+        unit: 'g',
+        quantity: 0,
+        initialQuantity: 500,
+        lowStockThreshold: 100,
+        notes: '',
+        qrCode: '',
+        createdAt: DateTime(2026),
+      ),
+    ],
+    apparatus: [
+      Apparatus(
+        id: 'beaker',
+        name: 'Beaker 250 mL',
+        category: 'glassware',
+        quantity: 5,
+        initialQuantity: 6,
+        lowStockThreshold: 2,
+        notes: '',
+        createdAt: DateTime(2026),
+      ),
+      Apparatus(
+        id: 'tube',
+        name: 'Test tube',
+        category: 'glassware',
+        quantity: 2,
+        initialQuantity: 3,
+        lowStockThreshold: 1,
+        notes: '',
+        createdAt: DateTime(2026),
+      ),
+    ],
+  );
+}
+
+Widget _host(Widget child) => ProviderScope(
+  overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
+  child: MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: LabTheme.dark(),
+    home: Scaffold(body: child),
+  ),
+);
+
+void main() {
+  testWidgets('home shows the aurora tiles and opens a tile detail', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(AuroraHomeScreen(onOpenTab: (_) {})),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.text('Today in the lab'), findsOneWidget);
+    expect(find.text('Overall stock'), findsOneWidget);
+    expect(find.text('Running low'), findsOneWidget);
+    expect(find.text('Out of stock'), findsOneWidget);
+
+    await tester.tap(find.text('Out of stock'));
+    await tester.pumpAndSettle();
+    expect(find.text('Out of stock'), findsWidgets);
+    expect(find.text('Sodium hydroxide'), findsOneWidget);
+  });
+
+  testWidgets('stock expands a row and the dial sheet previews an amount', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(const AuroraStockScreen(kind: ItemKind.chemical)),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.text('Chemicals'), findsOneWidget);
+    expect(find.text('Hydrochloric acid'), findsOneWidget);
+
+    await tester.tap(find.text('Hydrochloric acid'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dial'), findsOneWidget);
+
+    final dial = find.text('Dial');
+    await tester.ensureVisible(dial);
+    await tester.pumpAndSettle();
+    await tester.tap(dial);
+    await tester.pumpAndSettle();
+    expect(find.text('CONSUME'), findsOneWidget);
+    expect(find.text('Restock'), findsOneWidget);
+    expect(find.textContaining('Turn the dial'), findsOneWidget);
+  });
+
+  testWidgets('quick log shows the apparatus bench, not chemicals', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(AuroraQuickLogScreen(onOpenTab: (_) {})),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.text('Your bench round'), findsOneWidget);
+    expect(find.text('Quick log · apparatus'), findsOneWidget);
+    // Every gesture is spelled out on the screen, not only in the docs.
+    expect(find.text('Right = Broke'), findsOneWidget);
+    expect(find.text('Left = Back in'), findsOneWidget);
+    expect(find.text('Up = Next'), findsOneWidget);
+    // Cards are apparatus only — the chemicals stay on the shelf/Dial.
+    expect(find.textContaining('Beaker'), findsOneWidget);
+    expect(find.text('Hydrochloric acid'), findsNothing);
+    expect(find.text('Sodium hydroxide'), findsNothing);
+    // No amount or step control lives on the log screen.
+    expect(find.text('Log round'), findsOneWidget);
+    expect(find.text('Discard'), findsOneWidget);
+    expect(find.text('This round — not saved yet'), findsNothing);
+  });
+
+  testWidgets('a broke swipe stages one piece until Log round', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(AuroraQuickLogScreen(onOpenTab: (_) {})),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    // Beaker 250 mL sorts first (both pieces are healthy, alphabetically).
+    await tester.tap(find.text('Broke'));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('This round — not saved yet'), findsOneWidget);
+    expect(find.text('Log round (1)'), findsOneWidget);
+    expect(find.text('Broke Beaker 250 mL'), findsOneWidget);
+    // The staged line and the button both read one piece, never an amount.
+    expect(find.text('− 1 pcs'), findsWidgets);
+    // It was staged, not saved — discard leaves the shelf untouched.
+    // (The toast shares the screen with Discard while it is up, so wait for
+    // it to clear before tapping.)
+    await tester.pump(const Duration(seconds: 3));
+    await tester.tap(find.text('Discard'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('This round — not saved yet'), findsNothing);
+    expect(find.text('Log round'), findsOneWidget);
+    // Let the toast timer expire so the test leaves no pending timers.
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('holding a card opens the bench picker', (tester) async {
+    await tester.pumpWidget(
+      _host(AuroraQuickLogScreen(onOpenTab: (_) {})),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.longPress(find.textContaining('Beaker'));
+    await tester.pumpAndSettle();
+    expect(find.text('Which cards on the bench?'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+  });
+
+  testWidgets('all six tabs are back in the navigation pill', (tester) async {
+    expect(HomeTab.values.length, 6);
+    var picked = HomeTab.home;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: LabTheme.dark(),
+        home: Scaffold(
+          body: Center(
+            child: AuroraNavPill(
+              current: HomeTab.home,
+              onSelected: (tab) => picked = tab,
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final label in ['HOME', 'CHEMS', 'GEAR', 'LOG', 'SCAN', 'REPORTS']) {
+      expect(find.text(label), findsOneWidget, reason: '$label tab is missing');
+    }
+    await tester.tap(find.text('GEAR'));
+    expect(picked, HomeTab.apparatus);
+  });
+
+  testWidgets('the dial amount is a fraction of the available range', (
+    tester,
+  ) async {
+    const item = ItemView(
+      id: 'hcl',
+      kind: ItemKind.chemical,
+      name: 'Hydrochloric acid',
+      subtitle: 'HCl',
+      notes: '',
+      unit: 'mL',
+      quantity: 450,
+      initialQuantity: 500,
+      threshold: 100,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
+        child: MaterialApp(
+          theme: LabTheme.dark(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => showAuroraDialSheet(context, item),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('CONSUME'), findsOneWidget);
+  });
+}

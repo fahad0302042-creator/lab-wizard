@@ -234,7 +234,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
             Text(
               'Fix this entry',
               style: TextStyle(
-                fontFamily: 'Caveat',
+                fontFamily: 'Outfit',
                 fontSize: 30,
                 height: 1,
                 fontWeight: FontWeight.w700,
@@ -301,7 +301,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
                   icon: const Icon(Icons.event_outlined, size: 17),
                   label: Text(
                     DateFormat('d MMM yyyy').format(_date),
-                    style: const TextStyle(fontFamily: 'Caveat', fontSize: 18),
+                    style: const TextStyle(fontFamily: 'Outfit', fontSize: 18),
                   ),
                 ),
                 const Spacer(),
