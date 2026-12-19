@@ -63,7 +63,7 @@ class SoundService {
   bool debugForceSupported = false;
 
   Future<void> init() async {
-    if (!isSupported || _ready) return;
+    if (!(isSupported || debugForceSupported) || _ready) return;
     try {
       await _channel.invokeMethod<void>('init');
       _ready = true;
