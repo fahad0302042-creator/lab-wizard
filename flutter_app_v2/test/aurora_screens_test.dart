@@ -10,6 +10,7 @@ import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
 import 'package:lab_wizard_v2/features/quicklog/presentation/aurora_quick_log_screen.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_dial_sheet.dart';
+import 'package:lab_wizard_v2/features/settings/presentation/settings_screen.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/item_view.dart';
 
@@ -320,8 +321,16 @@ void main() {
     expect(find.textContaining('Settings → Quick log'), findsOneWidget);
     await tester.tap(find.text('Open Settings'));
     await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Pieces per swipe'), findsOneWidget);
+    // The bench's controls live down in the Quick log section of Settings.
+    final quickLog = find.text('QUICK LOG');
+    await tester.scrollUntilVisible(
+      quickLog,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(quickLog, findsOneWidget);
   });
 
   testWidgets('the deck shows one dot per card and a card counter', (
