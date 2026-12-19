@@ -11,6 +11,7 @@ import '../../../core/theme/aurora_theme.dart';
 import '../../../core/widgets/aurora.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
+import '../../quicklog/domain/last_use.dart';
 import '../../reports/presentation/order_plan_screen.dart';
 import '../../session/presentation/session_screen.dart';
 import 'aurora_add_item_sheet.dart';
@@ -119,8 +120,12 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
     }
   }
 
-  Future<void> _dial(ItemView item) async {
-    final log = await showAuroraDialSheet(context, item);
+  Future<void> _dial(ItemView item, {bool startRestock = false}) async {
+    final log = await showAuroraDialSheet(
+      context,
+      item,
+      startRestock: startRestock,
+    );
     if (log != null && mounted) setState(() => _undo = log);
   }
 
@@ -391,6 +396,12 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                         }),
                         onStep: (direction) => _step(item, direction),
                         onDial: () => _dial(item),
+                        // Swipe right = use, swipe left = restock. The swipe
+                        // opens the Dial in that mode; nothing is written
+                        // until Apply, so a swipe can never log a surprise.
+                        onSwipe: (direction) =>
+                            _dial(item, startRestock: direction < 0),
+                        lastUse: LastUse.forItem(state.logs, item.id),
                       );
                     },
                   ),

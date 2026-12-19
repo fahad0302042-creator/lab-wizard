@@ -66,7 +66,7 @@ Curves are lifted from the mock-up into `core/aurora_motion.dart`:
 | Tab panel slide | `cubic-bezier(.2,.9,.2,1)` | 700 ms / 450 ms fade |
 | Dial knob / tank | `cubic-bezier(.3,1.3,.4,1)` | 450–520 ms |
 | Consume/Restock toggle | `cubic-bezier(.34,1.6,.5,1)` | 400–650 ms |
-| Card fly-out | `cubic-bezier(.5,0,.8,.4)` | 480 ms |
+| Card fly-out (stage) | `cubic-bezier(.5,0,.8,.4)` | 500 ms |
 | Count-up | quartic ease-out `1-(1-p)^4` | 500–1300 ms |
 
 Reduced motion (`preferences.reduceMotion` or Android's "remove animations")
@@ -93,19 +93,61 @@ dashboard's "needs attention" count never includes items with no limit.
 
 ## 5. Quick log, in plain words
 
-The **LOG** tab is a little deck of cards, one item per card.
+The **LOG** tab is the chemist's **apparatus bench**: a deck of 5–6 cards, one
+piece of apparatus per card. It answers the event that actually interrupts a
+lab session — *a test tube broke* — in one swipe, with no amounts and no step
+chips. Chemicals keep their exact home on the Stock tab (expand a row, tap the
+Dial), so nothing is lost by taking them off this screen.
 
-1. **Read the top card.** It shows the item, its status, how much is left and
-   a ring with the percentage full.
-2. **Swipe it right** (or tap **Use**) to log that you used some — one step is
-   10% of the bottle's original size for a chemical, or 1 piece of apparatus.
-3. **Swipe it left** (or tap **Restock**) to log a restock — 20% of the
-   original size, or 1 piece.
-4. While you drag, a **USE** or **RESTOCK** stamp fades in on the card so you
-   can see which way it will go; let go early and the card springs back.
-5. The card flies off, the next one rises to the top, and a small toast under
-   the deck says what was logged — tap **Undo** to take it back.
+1. **The bench is yours.** Up to **6 cards** are on the deck. They are chosen
+   in **Settings → Quick log** (checklist of every apparatus piece) or, as a
+   shortcut, by **holding a card** on this screen: the bench blurs behind a
+   sheet titled *Which cards on the bench?* and tapping a tile toggles it.
+   Until a bench is picked, the deck seeds itself with the first six pieces of
+   apparatus. (`preferencesProvider.quickLogIds`.)
+2. **One piece per swipe — and the piece count lives in Settings.** Swipe
+   **right** (or tap **Broke**) stages a breakage; swipe **left** (or tap
+   **Back in**) stages one piece returned to the bench. A **BROKE** /
+   **BACK IN** stamp fades in with the drag, and letting go early springs the
+   card back. **Settings → Quick log → Pieces per swipe** (1–9) decides how
+   many pieces a swipe records; the buttons show that number so it is never a
+   surprise (`preferencesProvider.quickLogPieces`). No amount or step control
+   exists on the log screen.
+3. **Swipe up = next card.** A vertical flick (dy < −72, |dx| < 72) flies the
+   top card out of the top and cycles it to the back of the stack; nothing is
+   logged. After a swipe that logs, the card also cycles to the back so the
+   next piece is ready.
+4. **Read the card.** Formula-free title, status pill (ON BENCH / LOW / OUT),
+   the last breakage from the log history ("Last broken 2 d ago", "Never
+   broken"), a ring of `n pcs` against the starting quantity, and the line
+   `n of max on the bench · low below L`, with "hold to change cards" as the
+   quiet reminder of the gesture.
+5. **Staged, then one commit.** Swipes collect in the round ledger ("This
+   round — not saved yet") with a **×** per line; tapping a line removes it.
+   **Log round (N)** writes every entry in one go (same
+   `InventoryProvider.applyAction` path, so the offline outbox, low-stock
+   alerts and sync are unchanged) and offers **one Undo** for the round.
+   **Discard** clears the round without writing anything. A swipe past a
+   bound (nothing left to break, bench already full) is refused with a toast:
+   *"X is already out"* / *"X is already full"*.
 
-The card in front is the only one that ever shows its contents; the cards
-behind it are solid dark plates that peek out beneath its bottom edge, so the
-stack reads as a stack rather than a jumble of overlapping text.
+Swipe direction matches the shelf rows: **right = use / broke, left = restock /
+back in**. On the shelf the swipe only *opens* the Dial in that mode — nothing
+is written until Apply; here a swipe stages the round line, and nothing is
+written until **Log round**.
+
+The card in front is the only one that shows its contents; the cards behind it
+are solid dark plates that peek out beneath it. Hold-to-pick blurs the page
+(and the aurora blobs behind it) under a 12 px `ImageFiltered` while the
+sheet is open; that blur is skipped when Reduce motion is on.
+
+## 6. Small paths that save a detour
+
+- **Most used tile** → each row has a dial button that opens the Soft Dial
+  for that item (the shortest path from "most used" to logging it), with an
+  Undo on the result toast.
+- **Activity tile** → tapping a history row opens the existing *Fix this
+  entry* sheet (correct or remove that entry).
+- **Low-stock notification** → tapping it opens the order plan directly with
+  everything at or below its order level (`NotificationService.onTap`,
+  payload `order`).

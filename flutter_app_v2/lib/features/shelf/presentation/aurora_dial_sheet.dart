@@ -23,21 +23,25 @@ import 'aurora_shelf_row.dart';
 /// exactly like every other entry point.
 Future<ConsumptionLog?> showAuroraDialSheet(
   BuildContext context,
-  ItemView item,
-) {
+  ItemView item, {
+  bool startRestock = false,
+}) {
   return showModalBottomSheet<ConsumptionLog>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _DialSheet(item: item),
+    builder: (_) => _DialSheet(item: item, startRestock: startRestock),
   );
 }
 
 class _DialSheet extends ConsumerStatefulWidget {
-  const _DialSheet({required this.item});
+  const _DialSheet({required this.item, this.startRestock = false});
 
   final ItemView item;
+
+  /// Open straight in restock mode (a left swipe on the shelf row).
+  final bool startRestock;
 
   @override
   ConsumerState<_DialSheet> createState() => _DialSheetState();
@@ -45,7 +49,7 @@ class _DialSheet extends ConsumerStatefulWidget {
 
 class _DialSheetState extends ConsumerState<_DialSheet> {
   /// true = restock, false = consume/breakage.
-  bool _restock = false;
+  late bool _restock = widget.startRestock;
 
   /// 0–1 position of the knob.
   double _fraction = 0;
@@ -54,6 +58,31 @@ class _DialSheetState extends ConsumerState<_DialSheet> {
   bool _saving = false;
 
   ItemView get item => widget.item;
+
+  /// The amount to start the knob at: the last logged dose for this item,
+  /// when it fits the current range, otherwise 0. A lab pours 50 mL again and
+  /// again, so opening at zero makes the dial retrace the same ground every
+  /// time.
+  double _initialFraction() {
+    if (item.initialQuantity <= 0 || _range <= 0) return 0;
+    final logs = ref
+        .read(inventoryProvider)
+        .logs
+        .where(
+          (log) =>
+              log.itemId == item.id &&
+              (_restock
+                  ? log.action == InventoryAction.restock
+                  : log.action != InventoryAction.restock),
+        )
+        .toList();
+    if (logs.isEmpty) return 0;
+    logs.sort((a, b) => b.loggedAt.compareTo(a.loggedAt));
+    final last = logs.first.amount;
+    if (last <= 0 || last > _range) return 0;
+    final fraction = (last / _range).clamp(0.0, 1.0).toDouble();
+    return fraction < .04 ? 0 : fraction;
+  }
 
   double get _upperBound {
     if (!_restock) return item.quantity;
@@ -127,6 +156,13 @@ class _DialSheetState extends ConsumerState<_DialSheet> {
         SnackBar(content: Text(friendlyError(error))),
       );
     }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Open at the last dose for this item (0 if none or out of range).
+    _fraction = _initialFraction();
   }
 
   @override
@@ -313,7 +349,7 @@ class _DialSheetState extends ConsumerState<_DialSheet> {
                 accent: accent,
                 onChanged: (value) => setState(() {
                   _restock = value;
-                  _fraction = 0;
+                  _fraction = _initialFraction();
                 }),
               ),
               const SizedBox(height: 14),

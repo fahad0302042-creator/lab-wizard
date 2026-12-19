@@ -15,6 +15,8 @@ import '../../home/domain/home_metrics.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
 import '../../settings/presentation/settings_screen.dart';
+import '../../shelf/presentation/aurora_dial_sheet.dart';
+import '../../shelf/presentation/log_sheet.dart';
 
 /// Aurora Bento — Home.
 ///
@@ -573,6 +575,7 @@ class _TileDetail extends ConsumerWidget {
               title: '${i + 1}. ${items[i].name}',
               value: '${(100 * (1 - items[i].metrics.fill)).round()}% used',
               fraction: 1 - items[i].metrics.fill,
+              trailing: _DialChip(item: items[i]),
             ),
         ];
       case _TileKind.activity:
@@ -584,9 +587,18 @@ class _TileDetail extends ConsumerWidget {
           for (final c in state.chemicals) c.id: c.name,
           for (final a in state.apparatus) a.id: a.name,
         };
+        final units = <String, String>{
+          for (final c in state.chemicals) c.id: c.unit,
+          for (final a in state.apparatus) a.id: 'pcs',
+        };
         return [
           for (var i = 0; i < logs.length; i++)
-            _ActivityRow(index: i, log: logs[i], name: names[logs[i].itemId]),
+            _ActivityRow(
+              index: i,
+              log: logs[i],
+              name: names[logs[i].itemId],
+              unit: units[logs[i].itemId] ?? '',
+            ),
         ];
     }
   }
@@ -601,6 +613,7 @@ class _DetailRow extends StatelessWidget {
     required this.value,
     required this.fraction,
     this.actions = const [],
+    this.trailing,
   });
 
   final int index;
@@ -609,6 +622,7 @@ class _DetailRow extends StatelessWidget {
   final String value;
   final double fraction;
   final List<Widget> actions;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -640,6 +654,10 @@ class _DetailRow extends StatelessWidget {
                       color: color,
                     ),
                   ),
+                  if (trailing != null) ...[
+                    const SizedBox(width: 8),
+                    trailing!,
+                  ],
                 ],
               ),
               const SizedBox(height: 10),
@@ -659,6 +677,79 @@ class _DetailRow extends StatelessWidget {
                 Row(children: actions),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The shortest path from "most used" to the dial: one tap opens the Soft
+/// Dial for that item with its last dose already turned in, and the toast
+/// offers a real Undo of the log it wrote.
+class _DialChip extends ConsumerStatefulWidget {
+  const _DialChip({required this.item});
+
+  final ItemView item;
+
+  @override
+  ConsumerState<_DialChip> createState() => _DialChipState();
+}
+
+class _DialChipState extends ConsumerState<_DialChip> {
+  Future<void> _open() async {
+    HapticFeedback.selectionClick();
+    final log = await showAuroraDialSheet(context, widget.item);
+    if (log == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            '${log.action == InventoryAction.restock ? 'Restocked' : 'Used'} '
+            '${formatQuantity(log.amount)} ${widget.item.unit}',
+          ),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              try {
+                await ref.read(inventoryProvider.notifier).undoAction(log);
+                if (!mounted) return;
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('Undone')),
+                );
+              } catch (error) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text(friendlyError(error))),
+                );
+              }
+            },
+          ),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Open the dial for ${widget.item.name}',
+      child: GestureDetector(
+        onTap: _open,
+        child: Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: .10),
+            border: Border.all(color: Colors.white.withValues(alpha: .2)),
+          ),
+          child: const Icon(
+            Icons.rotate_right_rounded,
+            size: 18,
+            color: Colors.white,
           ),
         ),
       ),
@@ -800,16 +891,21 @@ class _ApparatusActionState extends ConsumerState<_ApparatusAction> {
   }
 }
 
+/// One line in the Activity detail. Tapping it opens the existing log sheet
+/// so a mistyped amount can be corrected or the entry removed — the same
+/// "fix this entry" flow the old item sheet used.
 class _ActivityRow extends StatelessWidget {
   const _ActivityRow({
     required this.index,
     required this.log,
     required this.name,
+    required this.unit,
   });
 
   final int index;
   final ConsumptionLog log;
   final String? name;
+  final String unit;
 
   @override
   Widget build(BuildContext context) {
@@ -830,39 +926,57 @@ class _ActivityRow extends StatelessWidget {
         index: index,
         child: GlassCard(
           radius: 18,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 9,
-                height: 9,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: color,
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(alpha: .8),
-                      blurRadius: 8,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '$verb ${formatQuantity(log.amount)} · ${name ?? 'item'}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 13.5,
-                    color: Colors.white,
+          padding: EdgeInsets.zero,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            showLogSheet(
+              context,
+              log: log,
+              itemName: name ?? 'item',
+              unit: unit,
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: color,
+                    boxShadow: [
+                      BoxShadow(
+                        color: color.withValues(alpha: .8),
+                        blurRadius: 8,
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(_ago(log.loggedAt), style: context.label),
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '$verb ${formatQuantity(log.amount)} · ${name ?? 'item'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Outfit',
+                      fontSize: 13.5,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(_ago(log.loggedAt), style: context.label),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: Colors.white.withValues(alpha: .45),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -33,6 +33,38 @@ class NotificationService {
   bool _ready = false;
   bool _channelCreated = false;
 
+  /// Where a tapped notification should take the app: `'order'` for a
+  /// low-stock alert (open the order plan), `'daily'` for the daily nudge
+  /// (just open the app). Screens subscribe with [onTap].
+  final _tapListeners = <void Function(String payload)>[];
+
+  /// The payload of the notification that launched the app, if any, so a
+  /// cold start can route once a listener is attached.
+  String? _launchPayload;
+
+  void onTap(void Function(String payload) listener) {
+    _tapListeners.add(listener);
+    final pending = _launchPayload;
+    if (pending != null) {
+      _launchPayload = null;
+      listener(pending);
+    }
+  }
+
+  void removeTapListener(void Function(String payload) listener) {
+    _tapListeners.remove(listener);
+  }
+
+  void _notifyTap(String payload) {
+    if (_tapListeners.isEmpty) {
+      _launchPayload = payload;
+      return;
+    }
+    for (final listener in List.of(_tapListeners)) {
+      listener(payload);
+    }
+  }
+
   bool get isSupported => !kIsWeb && Platform.isAndroid;
 
   Future<void> init() async {
@@ -43,8 +75,25 @@ class NotificationService {
         const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         ),
+        onDidReceiveNotificationResponse: (response) {
+          final payload = response.payload;
+          if (payload != null && payload.isNotEmpty) _notifyTap(payload);
+        },
       );
       _ready = true;
+      // A tap that cold-started the app arrives through the launch details
+      // rather than the callback above.
+      try {
+        final launch = await _plugin.getNotificationAppLaunchDetails();
+        final payload = launch?.notificationResponse?.payload;
+        if (launch?.didNotificationLaunchApp == true &&
+            payload != null &&
+            payload.isNotEmpty) {
+          _launchPayload = payload;
+        }
+      } catch (_) {
+        // Not every platform reports launch details; the callback still works.
+      }
     } catch (error) {
       debugPrint('notifications unavailable: $error');
     }
@@ -190,6 +239,7 @@ class NotificationService {
             priority: Priority.defaultPriority,
           ),
         ),
+        payload: 'order',
       );
       return true;
     } catch (error) {

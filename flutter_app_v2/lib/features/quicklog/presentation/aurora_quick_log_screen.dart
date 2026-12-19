@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,32 +16,32 @@ import '../../../core/widgets/aurora.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
 import '../../shelf/presentation/aurora_shelf_row.dart';
+import '../domain/last_use.dart';
 
-/// Aurora Bento — Quick log.
+/// Aurora Bento — Quick log, as an **apparatus bench**.
+///
+/// Chemicals already have their exact workflow (the Dial + the shelf's ± and
+/// swipe-to-dial). Quick log is for the event that actually happens at the
+/// bench: **a piece of glassware breaks**. Each card is one piece of apparatus
+/// and a single swipe records exactly one piece — no amounts, no steps.
 ///
 /// ## How it works
 ///
-/// A small **deck of cards**, one item per card. You always see only the top
-/// card; the two cards behind it are solid, darker copies that peek out under
-/// the bottom edge like a real stack — nothing from a card underneath is ever
-/// visible through the one on top.
+/// * **Swipe right** (or tap **Broke**) → stages a breakage of one piece;
+///   **swipe left** (or tap **Back in**) → stages one piece returned to the
+///   bench. A **BROKE** / **BACK IN** stamp fades in as you drag.
+/// * **Swipe up** → the top card flies out and goes to the back of the stack,
+///   so you can flick through the cards without logging anything.
+/// * **Hold a card** → the bench behind blurs and a sheet opens: pick which
+///   pieces of apparatus sit on the deck (up to 6). That is the shortcut to
+///   the same setting that lives in **Settings → Quick log**.
+/// * Staged entries collect in the round ledger ("This round — not saved
+///   yet"); **Log round** commits them all with one Undo, and **Discard**
+///   throws them away. Nothing is written before that.
 ///
-/// * **Swipe the card right** (or tap the pink **Use** button) → logs use of
-///   that item by one step and the card flies off to the right.
-/// * **Swipe the card left** (or tap the green **Restock** button) → logs a
-///   restock and the card flies off to the left.
-/// * Drag a little and let go → the card snaps back to the middle.
-/// * The stamp on the card (**USE** / **RESTOCK**) appears as you drag, so you
-///   can always see which way the gesture is taking you before you let go.
-///
-/// One step is 10% of the item's original amount for chemicals (doubled for
-/// restock, exactly as the shelf's +/− buttons do), and 1 piece for apparatus.
-/// Every action goes through [InventoryProvider.applyAction], so it is queued
-/// offline and can be undone from the toast under the deck.
-///
-/// The deck is ordered by urgency — empty items first, then low, then the rest
-/// alphabetically — and capped at 10 cards so a 200-item shelf does not become
-/// 200 swipes. The deck loops: after the last card it starts again.
+/// The cards, the card count (1–9 pieces per swipe) and the bench membership
+/// are all changed in Settings, never on this screen — the deck stays a clean
+/// "break it and swipe" surface.
 class AuroraQuickLogScreen extends ConsumerStatefulWidget {
   const AuroraQuickLogScreen({
     required this.onOpenTab,
@@ -54,51 +55,66 @@ class AuroraQuickLogScreen extends ConsumerStatefulWidget {
       _AuroraQuickLogScreenState();
 }
 
+/// One staged line in the round. Not written until **Log round**.
+class _StagedEntry {
+  const _StagedEntry({
+    required this.item,
+    required this.action,
+    required this.amount,
+  });
+
+  final ItemView item;
+  final InventoryAction action;
+  final double amount;
+}
+
 class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
     with TickerProviderStateMixin {
-  static const _deckLimit = 10;
-  static const _flyDistance = 460.0;
-  static const _flingThreshold = 96.0;
-  static const _cardHeight = 360.0;
-
-  /// Height reserved at the bottom for the floating nav pill.
+  static const _benchLimit = 6;
+  static const _cardHeight = 398.0;
   static const _navReserve = 104.0;
 
-  /// Card ids in display order; first is the top card. Kept stable across
-  /// actions so a card that was just handled does not jump straight back on
-  /// top just because its status changed.
+  /// Card ids currently on the deck; first is the top card.
   final List<String> _order = [];
   String? _orderKey;
+
+  /// The current round: staged entries in the order they were swiped.
+  final List<_StagedEntry> _staged = [];
+
+  /// The last committed round — powers the single Undo toast.
+  List<ConsumptionLog> _undo = [];
 
   /// Top-card drag offset while the finger is down.
   Offset _drag = Offset.zero;
   bool _dragging = false;
   bool _flying = false;
-  int _actions = 0;
 
-  ConsumptionLog? _undo;
-  String? _undoItemName;
+  /// The direction of the current fly-out: 1 = broke (right), -1 = back in
+  /// (left), 2 = up (next card).
+  double _flyDirection = 1;
+
+  DateTime _now = DateTime.now();
 
   late final AnimationController _fly = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 480),
+    duration: const Duration(milliseconds: 500),
   );
 
-  /// The value the top card snaps back to when a drag is not committed.
   late final AnimationController _snap = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 240),
   );
   Offset _snapFrom = Offset.zero;
 
-  /// The direction of the current fly-out: 1 = use (right), -1 = restock.
-  double _flyDirection = 1;
+  /// How far the bench has blurred behind the hold-to-pick sheet (0 → 1).
+  late final AnimationController _blur = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+  );
 
   @override
   void initState() {
     super.initState();
-    // The snap-back is driven by _snap, so the deck has to rebuild each tick
-    // for _shownDrag to move the card home.
     _snap.addListener(() {
       if (mounted) setState(() {});
     });
@@ -108,144 +124,245 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
   void dispose() {
     _fly.dispose();
     _snap.dispose();
+    _blur.dispose();
     super.dispose();
   }
 
   bool get _isBusy => _flying;
 
-  /// Builds the visible deck from live state. Priority sort is empty → low →
-  /// the rest, alphabetical, capped at [_deckLimit]; [_order] then decides
-  /// which of those is on top. The order only resets when the *membership* of
-  /// the deck changes (an item enters or leaves the top 10), never when a
-  /// status changes — so after a card is handled it goes to the back of the
-  /// stack instead of bouncing back on top.
-  List<ItemView> _deck(InventoryState state) {
-    final all = <ItemView>[
-      ...state.chemicals.map(ItemView.fromChemical),
-      ...state.apparatus.map(ItemView.fromApparatus),
-    ];
-    int rank(ItemView item) {
-      final signal = item.metrics.signal;
-      if (signal == StockSignal.empty) return 0;
-      if (signal == StockSignal.order) return 1;
-      return 2;
+  /// The bench: the pieces chosen in Settings (or, before anything is
+  /// chosen, the first six pieces of apparatus, emptiest first). Always
+  /// apparatus only — chemicals never appear here.
+  List<ItemView> _bench(InventoryState state, List<String> chosen) {
+    final all = state.apparatus.map(ItemView.fromApparatus).toList();
+    final byId = {for (final item in all) item.id: item};
+
+    // The bench membership is fixed by the preferences id list; items that
+    // were removed from the shelf simply drop out. Until the user chooses,
+    // seed it with the six most relevant pieces (empty/low first, then
+    // alphabetical) so the screen is never empty on a fresh install.
+    List<ItemView> picked;
+    if (chosen.isEmpty) {
+      final ranked = [...all]
+        ..sort((a, b) {
+          final ra = a.metrics.signal == StockSignal.empty
+              ? 0
+              : a.metrics.signal == StockSignal.order
+              ? 1
+              : 2;
+          final rb = b.metrics.signal == StockSignal.empty
+              ? 0
+              : b.metrics.signal == StockSignal.order
+              ? 1
+              : 2;
+          if (ra != rb) return ra.compareTo(rb);
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+      picked = ranked.take(_benchLimit).toList();
+    } else {
+      picked = [
+        for (final id in chosen)
+          if (byId[id] != null) byId[id]!,
+      ].take(_benchLimit).toList();
     }
 
-    all.sort((a, b) {
-      final byRank = rank(a).compareTo(rank(b));
-      if (byRank != 0) return byRank;
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-
-    final deck = all.take(_deckLimit).toList();
-
-    final ids = deck.map((item) => item.id).toList();
-    final key = ([...ids]..sort()).join('|');
+    final ids = picked.map((item) => item.id).toList();
+    final key = ids.join('|');
     if (key != _orderKey) {
       _orderKey = key;
       _order
-        ..clear()
-        ..addAll(ids);
-    } else {
-      // Keep the relative order, drop ids that left the deck, append new ones.
-      _order.removeWhere((id) => !ids.contains(id));
-      for (final id in ids) {
-        if (!_order.contains(id)) _order.add(id);
-      }
+        ..removeWhere((id) => !ids.contains(id))
+        ..addAll(ids.where((id) => !_order.contains(id)));
     }
 
-    final byId = {for (final item in deck) item.id: item};
-    return [
+    // _order is the user's flick order; it persists across a round.
+    final ordered = [
       for (final id in _order)
         if (byId[id] != null) byId[id]!,
     ];
-  }
-
-  double _stepFor(ItemView item, bool restock) {
-    if (!item.isChemical) return 1;
-    if (item.initialQuantity > 0) {
-      final base = (item.initialQuantity * .1)
-          .roundToDouble()
-          .clamp(1.0, 9999.0)
-          .toDouble();
-      return restock ? base * 2 : base;
-    }
-    return restock ? 2 : 1;
+    return ordered.isEmpty ? picked : ordered;
   }
 
   double _fullReference(ItemView item) =>
-      item.initialQuantity > 0
-          ? math.max(item.initialQuantity, item.quantity)
-          : double.infinity;
+      item.initialQuantity > 0 ? math.max(item.initialQuantity, item.quantity) : double.infinity;
 
-  Future<void> _applyTop(List<ItemView> deck, int direction) async {
+  /// How much remains after the current round is accounted for.
+  double _remaining(ItemView item) {
+    var quantity = item.quantity;
+    for (final entry in _staged) {
+      if (entry.item.id != item.id) continue;
+      quantity += entry.action == InventoryAction.restock
+          ? entry.amount
+          : -entry.amount;
+    }
+    return quantity < 0 ? 0 : quantity;
+  }
+
+  _StagedEntry? _stagedFor(String id) {
+    for (final entry in _staged) {
+      if (entry.item.id == id) return entry;
+    }
+    return null;
+  }
+
+  double _stepFor(ItemView item) {
+    final pieces = ref.read(preferencesProvider).quickLogPieces;
+    return pieces.clamp(1, 9).toDouble();
+  }
+
+  /// Stages a breakage (right swipe / Broke) or a return (left swipe / Back
+  /// in) for the top card, then sends the card to the back of the stack.
+  Future<void> _stage(int direction, List<ItemView> deck) async {
     if (_isBusy || deck.isEmpty) return;
     final item = deck.first;
     final restock = direction < 0;
-    final step = _stepFor(item, restock);
 
-    if (!restock && item.quantity <= 0) {
-      _toast('${item.name} is already empty');
+    final remaining = _remaining(item);
+    if (!restock && remaining <= 0) {
+      _toast('${item.name} is already out');
       return;
     }
-    if (restock && item.quantity >= _fullReference(item)) {
+    if (restock && remaining >= _fullReference(item)) {
       _toast('${item.name} is already full');
       return;
     }
 
-    final amount = restock ? step : math.min(step, item.quantity);
+    final step = _stepFor(item);
+    final amount = restock ? step : math.min(step, remaining);
 
-    // Snap the drag away before the flight starts, so a swipe commits from
-    // where the finger let go rather than jumping back to the middle.
     _flyDirection = direction.toDouble();
     _dragging = false;
     _drag = Offset.zero;
+
+    final action = restock
+        ? InventoryAction.restock
+        : InventoryAction.breakage;
+    final existing = _staged.indexWhere((e) => e.item.id == item.id);
+    final entry = _StagedEntry(item: item, action: action, amount: amount);
+    setState(() {
+      if (existing >= 0) {
+        _staged[existing] = entry;
+      } else {
+        _staged.add(entry);
+      }
+    });
+
+    HapticFeedback.mediumImpact();
+    _toast(
+      '${restock ? 'Back in' : 'Broke'} ${formatQuantity(amount)} '
+      '${item.unit} · ${item.name} — tap Log round to save',
+      accent: restock ? const Color(0xFF4ADE80) : const Color(0xFFFB7185),
+    );
+
     if (LabMotion.reduced(context)) {
       setState(() => _flying = true);
-      await _commit(item, amount, restock);
       _rotateTop();
       if (mounted) setState(() => _flying = false);
       return;
     }
     setState(() => _flying = true);
-    final flight = _fly.forward(from: 0);
-    await _commit(item, amount, restock);
-    await flight;
+    await _fly.forward(from: 0);
     _fly.value = 0;
     _rotateTop();
     if (mounted) setState(() => _flying = false);
   }
 
-  Future<void> _commit(ItemView item, double amount, bool restock) async {
+  /// Swipe up: show the next card without logging anything.
+  Future<void> _nextCard() async {
+    if (_isBusy || _order.length < 2) return;
+    _flyDirection = 2;
+    _dragging = false;
+    _drag = Offset.zero;
+    HapticFeedback.selectionClick();
+    if (LabMotion.reduced(context)) {
+      _rotateTop();
+      return;
+    }
+    setState(() => _flying = true);
+    await _fly.forward(from: 0);
+    _fly.value = 0;
+    _rotateTop();
+    if (mounted) setState(() => _flying = false);
+  }
+
+  Future<void> _commitRound() async {
+    if (_staged.isEmpty || _isBusy) return;
+    final entries = [
+      for (final entry in _staged)
+        (
+          itemId: entry.item.id,
+          itemType: entry.item.kind,
+          action: entry.action,
+          amount: entry.amount,
+          note: 'Quick round',
+          date: DateTime.now(),
+        ),
+    ];
+    final count = entries.length;
+    setState(() => _flying = true);
     try {
-      final log = await ref
+      final result = await ref
           .read(inventoryProvider.notifier)
-          .applyAction(
-            itemId: item.id,
-            itemType: item.kind,
-            action: restock
-                ? InventoryAction.restock
-                : (item.isChemical
-                      ? InventoryAction.consume
-                      : InventoryAction.breakage),
-            amount: amount,
-            note: '',
-            date: DateTime.now(),
-          );
-      HapticFeedback.mediumImpact();
+          .applyRound(entries);
       if (!mounted) return;
+      HapticFeedback.mediumImpact();
       setState(() {
-        _actions++;
-        _undo = log;
-        _undoItemName = item.name;
+        _staged.clear();
+        _undo = result.logs;
+        _flying = false;
+        _now = DateTime.now();
       });
+      if (result.failures.isEmpty) {
+        _toast(
+          'Logged $count item${count == 1 ? '' : 's'} — saved',
+          accent: const Color(0xFF34D399),
+        );
+      } else {
+        _toast(
+          '${result.logs.length} of $count saved; ${result.failures.length} '
+          'could not be logged. ${result.failures.first}',
+          accent: const Color(0xFFFBBF24),
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       HapticFeedback.heavyImpact();
+      setState(() => _flying = false);
+      _toast(friendlyError(error));
+    }
+  }
+
+  Future<void> _undoRound() async {
+    final logs = _undo;
+    if (logs.isEmpty) return;
+    setState(() => _undo = []);
+    HapticFeedback.mediumImpact();
+    try {
+      for (final log in logs.reversed) {
+        await ref.read(inventoryProvider.notifier).undoAction(log);
+      }
+      if (mounted) {
+        _toast('Round undone — nothing saved', accent: const Color(0xFFB4B2D8));
+      }
+    } catch (error) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(friendlyError(error))),
       );
     }
+  }
+
+  void _unstage(int index) {
+    if (index < 0 || index >= _staged.length) return;
+    HapticFeedback.selectionClick();
+    setState(() => _staged.removeAt(index));
+  }
+
+  void _discardRound() {
+    if (_staged.isEmpty) return;
+    HapticFeedback.selectionClick();
+    setState(_staged.clear);
+    _toast('Round cleared — nothing was saved', accent: const Color(0xFFB4B2D8));
   }
 
   void _rotateTop() {
@@ -253,36 +370,67 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
     _order.add(_order.removeAt(0));
   }
 
-  void _toast(String message) {
-    HapticFeedback.selectionClick();
+  void _toast(String message, {Color accent = const Color(0xFFA78BFA)}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message),
-          duration: const Duration(milliseconds: 1400),
+          duration: const Duration(milliseconds: 2200),
+          content: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: accent),
+              ),
+              const SizedBox(width: 9),
+              Expanded(child: Text(message)),
+            ],
+          ),
         ),
       );
   }
 
-  Future<void> _undoLast() async {
-    final log = _undo;
-    if (log == null) return;
-    setState(() {
-      _undo = null;
-      _undoItemName = null;
-    });
+  // ---- hold a card: pick the bench -------------------------------------
+
+  Future<void> _openPicker(List<ItemView> bench) async {
+    if (_isBusy) return;
     HapticFeedback.mediumImpact();
-    try {
-      await ref.read(inventoryProvider.notifier).undoAction(log);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(error))),
-      );
+    if (!LabMotion.reduced(context)) {
+      await _blur.forward(from: 0);
     }
+    if (!mounted) return;
+    final selected = await showModalBottomSheet<List<String>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: const Color(0x8C06070F),
+      builder: (_) => _BenchPicker(
+        all: ref.read(inventoryProvider).apparatus,
+        selected: [
+          if (ref.read(preferencesProvider).quickLogIds.isEmpty)
+            ...bench.map((item) => item.id)
+          else
+            ...ref.read(preferencesProvider).quickLogIds,
+        ],
+        limit: _benchLimit,
+        accentFor: AuroraShelfRow.accentFor,
+      ),
+    );
+    if (mounted) {
+      if (LabMotion.reduced(context)) {
+        _blur.value = 0;
+      } else {
+        await _blur.reverse();
+      }
+    }
+    if (selected == null || !mounted) return;
+    await ref.read(preferencesProvider.notifier).setQuickLogIds(selected);
   }
+
+  // ---- drag ------------------------------------------------------------
 
   void _onDragStart() {
     if (_flying) return;
@@ -305,11 +453,16 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
   void _onDragEnd(List<ItemView> deck) {
     if (_flying) return;
     final dx = _drag.dx;
-    if (dx.abs() > _flingThreshold) {
-      _applyTop(deck, dx > 0 ? 1 : -1);
+    final dy = _drag.dy;
+    // Up first: a vertical flick is "next card", never a breakage.
+    if (dy < -72 && dx.abs() < 72) {
+      _nextCard();
       return;
     }
-    // Not far enough: animate the card back to the middle.
+    if (dx.abs() > 96) {
+      _stage(dx > 0 ? 1 : -1, deck);
+      return;
+    }
     _snapFrom = _drag;
     _dragging = false;
     if (LabMotion.reduced(context)) {
@@ -330,9 +483,23 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(inventoryProvider);
-    final deck = _deck(state);
+    final preferences = ref.watch(preferencesProvider);
+    final bench = _bench(state, preferences.quickLogIds);
+    final top = bench.isEmpty ? null : bench.first;
 
-    return Column(
+    return AnimatedBuilder(
+      animation: _blur,
+      builder: (context, child) {
+        // Hold-to-pick: the whole bench softens behind the sheets, the same
+        // "the screen recedes" moment the preview shows.
+        if (_blur.value == 0) return child!;
+        final sigma = 12 * _blur.value;
+        return ImageFiltered(
+          imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+          child: child,
+        );
+      },
+      child: Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 2),
@@ -343,9 +510,9 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Quick log', style: context.auroraEyebrow),
+                    Text('Quick log · apparatus', style: context.auroraEyebrow),
                     const SizedBox(height: 2),
-                    Text('Swipe to update', style: context.auroraTitle),
+                    Text('Your bench round', style: context.auroraTitle),
                   ],
                 ),
               ),
@@ -357,23 +524,19 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
                 ),
                 child: Column(
                   children: [
-                    AuroraCount(
-                      value: _actions.toDouble(),
-                      duration: const Duration(milliseconds: 500),
-                      builder: (context, value) => Text(
-                        '${value.round()}',
-                        style: const TextStyle(
-                          fontFamily: 'Outfit',
-                          fontSize: 22,
-                          height: 1.1,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
+                    Text(
+                      '${_staged.length}',
+                      style: const TextStyle(
+                        fontFamily: 'Outfit',
+                        fontSize: 22,
+                        height: 1.1,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                     Text(
-                      'logged',
+                      'in round',
                       style: context.label.copyWith(fontSize: 9.5),
                     ),
                   ],
@@ -382,7 +545,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
             ],
           ),
         ),
-        // One-line instructions, so the gesture is never a guess.
+        // One-line instructions, so neither gesture is a guess.
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
           child: Wrap(
@@ -391,113 +554,141 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
             children: const [
               _HintChip(
                 icon: Icons.swipe_right_alt_rounded,
-                label: 'Right = Use',
+                label: 'Right = Broke',
                 color: Color(0xFFFB7185),
               ),
               _HintChip(
                 icon: Icons.swipe_left_alt_rounded,
-                label: 'Left = Restock',
+                label: 'Left = Back in',
                 color: Color(0xFF4ADE80),
+              ),
+              _HintChip(
+                icon: Icons.swipe_up_alt_rounded,
+                label: 'Up = Next',
+                color: Color(0xFFA78BFA),
               ),
             ],
           ),
         ),
+        if (_staged.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: _RoundLedger(entries: _staged, onRemove: _unstage),
+          ),
         Expanded(
-          child: deck.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Nothing on the shelf to log',
-                          style: context.aside.copyWith(fontSize: 17),
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton(
-                          onPressed: () =>
-                              widget.onOpenTab(HomeTab.chemicals),
-                          child: const Text('Open chemicals'),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
+          child: bench.isEmpty
+              ? _EmptyBench(onOpenTab: widget.onOpenTab)
               : LayoutBuilder(
                   builder: (context, constraints) {
-                    // Shrink the card a little on short screens; the ring and
-                    // text scale with FittedBox, so nothing clips.
                     final height = math.min(
                       _cardHeight,
-                      math.max(220.0, constraints.maxHeight - _navReserve - 6),
+                      math.max(270.0, constraints.maxHeight - 6),
                     );
                     return Center(
                       child: _CardDeck(
-                        deck: deck,
+                        deck: bench,
                         height: height,
                         drag: _shownDrag,
                         dragging: _dragging,
                         flying: _flying,
                         flyDirection: _flyDirection,
                         flyAnimation: _fly,
+                        lastUseOf: (id) => LastUse.forItem(state.logs, id),
+                        now: _now,
+                        stagedFor: _stagedFor,
+                        remainingFor: _remaining,
+                        onHold: () => _openPicker(bench),
                         onDragStart: _onDragStart,
                         onDragUpdate: _onDragUpdate,
-                        onDragEnd: () => _onDragEnd(deck),
+                        onDragEnd: () => _onDragEnd(bench),
                       ),
                     );
                   },
                 ),
         ),
-        SizedBox(
-          height: 144,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_undo != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
-                  child: _QuickUndoToast(
-                    log: _undo!,
-                    itemName: _undoItemName,
-                    onUndo: _undoLast,
-                    onDismiss: () => setState(() {
-                      _undo = null;
-                      _undoItemName = null;
-                    }),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
-                child: Row(
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     _ActionButton(
                       icon: Icons.remove_rounded,
-                      label: 'Use',
+                      label: 'Broke',
+                      amountLabel: top == null ? '—' : '− ${_piecesLabel(top)}',
                       color: const Color(0xFFFDA4AF),
-                      onTap: _flying || deck.isEmpty
+                      onTap: _flying || top == null || _remaining(top) <= 0
                           ? null
-                          : () => _applyTop(deck, 1),
+                          : () => _stage(1, bench),
                     ),
-                    const SizedBox(width: 34),
+                    const SizedBox(width: 30),
                     _ActionButton(
                       icon: Icons.add_rounded,
-                      label: 'Restock',
+                      label: 'Back in',
+                      amountLabel: top == null ? '—' : '+ ${_piecesLabel(top)}',
                       color: const Color(0xFF86EFAC),
-                      onTap: _flying || deck.isEmpty
+                      onTap:
+                          _flying ||
+                              top == null ||
+                              _remaining(top) >= _fullReference(top)
                           ? null
-                          : () => _applyTop(deck, -1),
+                          : () => _stage(-1, bench),
                     ),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _CommitButton(
+                        label: 'Discard',
+                        icon: Icons.close_rounded,
+                        primary: false,
+                        onTap: _staged.isEmpty || _flying ? null : _discardRound,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: _CommitButton(
+                        label: _staged.isEmpty
+                            ? 'Log round'
+                            : 'Log round (${_staged.length})',
+                        icon: Icons.check_rounded,
+                        primary: true,
+                        busy: _flying && _staged.isNotEmpty,
+                        onTap:
+                            _staged.isEmpty || _flying ? null : _commitRound,
+                      ),
+                    ),
+                  ],
+                ),
+                if (_undo.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: _RoundUndoToast(
+                      count: _undo.length,
+                      onUndo: _undoRound,
+                      onDismiss: () => setState(() => _undo = []),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: _navReserve),
       ],
+      ),
     );
+  }
+
+  String _piecesLabel(ItemView item) {
+    final step = _stepFor(item);
+    return '${formatQuantity(step)} pcs';
   }
 }
 
@@ -541,7 +732,161 @@ class _HintChip extends StatelessWidget {
   }
 }
 
-/// The visual deck: the top card is interactive; the next cards are stacked
+class _EmptyBench extends StatelessWidget {
+  const _EmptyBench({required this.onOpenTab});
+
+  final ValueChanged<HomeTab> onOpenTab;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'No apparatus on the bench yet',
+              style: context.aside.copyWith(fontSize: 17),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Hold a card to choose pieces, or add apparatus to the shelf.',
+              textAlign: TextAlign.center,
+              style: context.label,
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () => onOpenTab(HomeTab.apparatus),
+              child: const Text('Open apparatus'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The current round in one compact card: every staged entry with a tap-to-
+/// remove cross, so a wrong swipe never needs a dialog.
+class _RoundLedger extends StatelessWidget {
+  const _RoundLedger({required this.entries, required this.onRemove});
+
+  final List<_StagedEntry> entries;
+  final ValueChanged<int> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      radius: 20,
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'This round — not saved yet',
+                  style: context.label.copyWith(
+                    fontSize: 10,
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                '${entries.length} item${entries.length == 1 ? '' : 's'}',
+                style: context.label.copyWith(
+                  fontSize: 10,
+                  color: const Color(0xFFA78BFA),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 88),
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  for (var i = 0; i < entries.length; i++)
+                    _LedgerRow(entry: entries[i], onRemove: () => onRemove(i)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LedgerRow extends StatelessWidget {
+  const _LedgerRow({required this.entry, required this.onRemove});
+
+  final _StagedEntry entry;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final restock = entry.action == InventoryAction.restock;
+    final color = restock ? const Color(0xFF4ADE80) : const Color(0xFFFB7185);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '${restock ? 'Back in' : 'Broke'} ${entry.item.name}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: 'Outfit',
+                fontSize: 13,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          Text(
+            '${restock ? '+' : '−'} ${formatQuantity(entry.amount)} pcs',
+            style: TextStyle(
+              fontFamily: 'JetBrainsMono',
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+          Semantics(
+            button: true,
+            label: 'Remove ${entry.item.name} from the round',
+            child: GestureDetector(
+              onTap: onRemove,
+              behavior: HitTestBehavior.opaque,
+              child: const Padding(
+                padding: EdgeInsets.fromLTRB(8, 2, 4, 2),
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 15,
+                  color: Color(0xFFB4B2D8),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The visual deck: the top card is interactive; the next three are stacked
 /// *behind* it, scaled down and darkened so only their edges peek out.
 class _CardDeck extends StatelessWidget {
   const _CardDeck({
@@ -552,6 +897,11 @@ class _CardDeck extends StatelessWidget {
     required this.flying,
     required this.flyDirection,
     required this.flyAnimation,
+    required this.lastUseOf,
+    required this.now,
+    required this.stagedFor,
+    required this.remainingFor,
+    required this.onHold,
     required this.onDragStart,
     required this.onDragUpdate,
     required this.onDragEnd,
@@ -567,18 +917,22 @@ class _CardDeck extends StatelessWidget {
   final bool flying;
   final double flyDirection;
   final AnimationController flyAnimation;
+  final LastUse? Function(String id) lastUseOf;
+  final DateTime now;
+  final _StagedEntry? Function(String id) stagedFor;
+  final double Function(ItemView item) remainingFor;
+
+  /// Long-press: open the bench picker over the blurred page.
+  final VoidCallback onHold;
   final VoidCallback onDragStart;
   final ValueChanged<Offset> onDragUpdate;
   final VoidCallback onDragEnd;
 
-  static const _cardWidth = 320.0;
+  static const _cardWidth = 340.0;
 
   @override
   Widget build(BuildContext context) {
-    final width = math.min(
-      _cardWidth,
-      MediaQuery.sizeOf(context).width - 56,
-    );
+    final width = math.min(_cardWidth, MediaQuery.sizeOf(context).width - 40);
     final top = deck.first;
     return SizedBox(
       width: width,
@@ -587,20 +941,25 @@ class _CardDeck extends StatelessWidget {
         alignment: Alignment.topCenter,
         clipBehavior: Clip.none,
         children: [
-          // Cards behind the top one, furthest last. They are opaque dark
-          // plates — not glass — so the card on top never shows their text.
           for (var q = math.min(3, deck.length - 1); q >= 1; q--)
-            _buildBackCard(context, q, width),
-          // Top card, draggable.
+            _buildBackCard(q, width),
           AnimatedBuilder(
             animation: flyAnimation,
             builder: (context, child) {
               if (!flying) return child!;
               final t = Aurora.fly.transform(flyAnimation.value);
+              if (flyDirection == 2) {
+                // Swipe up: the card flies out the top, next one rises.
+                return Transform.translate(
+                  offset: Offset(0, -520 * t),
+                  child: Transform.scale(
+                    scale: 1 - .06 * t,
+                    child: Opacity(opacity: 1 - t, child: child),
+                  ),
+                );
+              }
               final offset = Offset(
-                flyDirection *
-                    (_AuroraQuickLogScreenState._flyDistance + drag.dx) *
-                    t,
+                flyDirection * (460.0 + drag.dx) * t,
                 -50 * t,
               );
               return Transform.translate(
@@ -618,17 +977,17 @@ class _CardDeck extends StatelessWidget {
     );
   }
 
-  Widget _buildBackCard(BuildContext context, int q, double width) {
-    final progress = dragging
-        ? (drag.dx.abs() / 110).clamp(0.0, 1.0)
+  Widget _buildBackCard(int q, double width) {
+    final progress = dragging ? (drag.dx.abs() / 110).clamp(0.0, 1.0) : 0.0;
+    // Up-drag peels the next card forward, same as a horizontal drag: the
+    // stack should always respond to the thumb.
+    final upProgress = dragging
+        ? ((-drag.dy) / 90).clamp(0.0, 1.0) * .6
         : 0.0;
-    // Each deeper card sits lower and is slightly smaller, like the stack in
-    // the HTML mock-up: translateY(q * 14px) scale(1 - q * .055).
-    final peel = q == 1 ? progress : 0.0;
+    final peel = q == 1 ? math.max(progress, upProgress) : 0.0;
     final translateY = 14.0 * q * (1 - peel);
     final scale = (1 - q * .055) + .055 * peel;
     final opacity = (1 - q * .10).clamp(0.0, 1.0);
-    final radius = 34.0 * scale;
 
     return Positioned(
       top: 0,
@@ -643,11 +1002,7 @@ class _CardDeck extends StatelessWidget {
                 width: width,
                 height: height,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(radius),
-                  // Solid dark plate, deliberately opaque: the top card is a
-                  // glass card, and anything painted behind it would show
-                  // through. A quiet gradient + hairline reads as "another
-                  // card" without competing with the one in front.
+                  borderRadius: BorderRadius.circular(34 * scale),
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -675,17 +1030,18 @@ class _CardDeck extends StatelessWidget {
   Widget _buildTopCard(BuildContext context, ItemView item, double width) {
     final x = drag.dx;
     final y = drag.dy;
-    // Right drag = use, left drag = restock — matches the shelf rows.
-    final useStamp = (x / 80).clamp(0.0, 1.0);
-    final restockStamp = (-x / 80).clamp(0.0, 1.0);
+    // Right drag = broke, left drag = back in — matches the shelf rows.
+    final brokeStamp = (x / 86).clamp(0.0, 1.0);
+    final backStamp = (-x / 86).clamp(0.0, 1.0);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onLongPress: onHold,
       onPanStart: (_) => onDragStart(),
       onPanUpdate: (details) => onDragUpdate(details.delta),
       onPanEnd: (_) => onDragEnd(),
       onPanCancel: onDragEnd,
       child: Transform.translate(
-        offset: Offset(x, y * .35),
+        offset: Offset(x, y * .45),
         child: Transform.rotate(
           angle: x / 18 * math.pi / 180,
           child: SizedBox(
@@ -696,32 +1052,38 @@ class _CardDeck extends StatelessWidget {
                 Positioned.fill(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(34),
-                    child: _CardFace(item: item),
+                    child: _CardFace(
+                      item: item,
+                      remaining: remainingFor(item),
+                      lastUse: lastUseOf(item.id),
+                      now: now,
+                      staged: stagedFor(item.id) != null,
+                    ),
                   ),
                 ),
                 Positioned(
-                  top: height < 310 ? 140 : 122,
-                  right: 18,
+                  top: height < 310 ? 140 : 128,
+                  right: 16,
                   child: Opacity(
-                    opacity: useStamp,
+                    opacity: brokeStamp,
                     child: Transform.rotate(
                       angle: 12 * math.pi / 180,
                       child: const _Stamp(
-                        label: 'USE',
+                        label: 'BROKE',
                         color: Color(0xFFFB7185),
                       ),
                     ),
                   ),
                 ),
                 Positioned(
-                  top: height < 310 ? 140 : 122,
-                  left: 18,
+                  top: height < 310 ? 140 : 128,
+                  left: 16,
                   child: Opacity(
-                    opacity: restockStamp,
+                    opacity: backStamp,
                     child: Transform.rotate(
                       angle: -12 * math.pi / 180,
                       child: const _Stamp(
-                        label: 'RESTOCK',
+                        label: 'BACK IN',
                         color: Color(0xFF4ADE80),
                       ),
                     ),
@@ -737,25 +1099,35 @@ class _CardDeck extends StatelessWidget {
 }
 
 class _CardFace extends StatelessWidget {
-  const _CardFace({required this.item});
+  const _CardFace({
+    required this.item,
+    required this.remaining,
+    required this.lastUse,
+    required this.now,
+    required this.staged,
+  });
 
   final ItemView item;
+  final double remaining;
+  final LastUse? lastUse;
+  final DateTime now;
+  final bool staged;
 
   @override
   Widget build(BuildContext context) {
     final accent = AuroraShelfRow.accentFor(item.id);
-    final metrics = item.metrics;
-    final signal = metrics.signal;
+    final signal = item.metrics.signal;
     final signalColor = context.lab.forState(signal);
-    final fill = metrics.fill.clamp(0.0, 1.0);
+    final full = item.initialQuantity > 0
+        ? math.max(item.initialQuantity, item.quantity)
+        : 0.0;
+    final fill = full > 0 ? (remaining / full).clamp(0.0, 1.0) : (remaining > 0 ? 1.0 : 0.0);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxHeight < 310;
-        final bandHeight = compact ? 74.0 : 100.0;
-        final ringSize = compact ? 88.0 : 112.0;
-        // An opaque dark base with a tinted header band: the card's own
-        // colours are solid enough that nothing behind it can bleed through.
+        final compact = constraints.maxHeight < 340;
+        final bandHeight = compact ? 76.0 : 100.0;
+        final ringSize = compact ? 88.0 : 118.0;
         return DecoratedBox(
           decoration: BoxDecoration(
             gradient: const LinearGradient(
@@ -776,10 +1148,9 @@ class _CardFace extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Colour band with the symbol tile.
               Container(
                 height: bandHeight,
-                padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+                padding: const EdgeInsets.fromLTRB(18, 10, 14, 10),
                 decoration: BoxDecoration(
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(33),
@@ -797,22 +1168,51 @@ class _CardFace extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
-                      child: Text(
-                        _symbol(item),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Outfit',
-                          fontSize: compact ? 38 : 52,
-                          height: 1.05,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _symbol(item),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Outfit',
+                                fontSize: compact ? 38 : 48,
+                                height: 1.05,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          if (staged) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(99),
+                                color: Colors.black.withValues(alpha: .35),
+                              ),
+                              child: const Text(
+                                'IN ROUND',
+                                style: TextStyle(
+                                  fontFamily: 'JetBrainsMono',
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: .6,
+                                  color: Color(0xFFA78BFA),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
+                        horizontal: 10,
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
@@ -821,13 +1221,13 @@ class _CardFace extends StatelessWidget {
                       ),
                       child: Text(
                         switch (signal) {
-                          StockSignal.fine => 'IN STOCK',
+                          StockSignal.fine => 'ON BENCH',
                           StockSignal.order => 'LOW',
-                          StockSignal.empty => 'EMPTY',
+                          StockSignal.empty => 'OUT',
                         },
                         style: TextStyle(
                           fontFamily: 'JetBrainsMono',
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: .6,
                           color: signal == StockSignal.fine
@@ -842,10 +1242,10 @@ class _CardFace extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
-                    22,
-                    compact ? 8 : 14,
-                    22,
-                    compact ? 10 : 16,
+                    20,
+                    compact ? 8 : 12,
+                    20,
+                    compact ? 8 : 12,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -856,21 +1256,48 @@ class _CardFace extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Outfit',
-                          fontSize: compact ? 18 : 22,
+                          fontSize: compact ? 18 : 21,
                           fontWeight: FontWeight.w600,
                           color: Colors.white,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 1),
                       Text(
-                        item.subtitle.isEmpty ? item.unit : item.subtitle,
+                        item.subtitle.isEmpty ? 'apparatus' : item.subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'JetBrainsMono',
-                          fontSize: 13,
+                          fontSize: 12.5,
                           color: Colors.white.withValues(alpha: .78),
                         ),
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.history_rounded,
+                            size: 13,
+                            color: Colors.white.withValues(alpha: .6),
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              lastUse == null
+                                  ? 'Never broken'
+                                  : lastUse!.action == InventoryAction.restock
+                                  ? 'Last restocked ${lastUse!.ago(now)}'
+                                  : 'Last broken ${lastUse!.ago(now)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Outfit',
+                                fontSize: 11.5,
+                                color: Colors.white.withValues(alpha: .7),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       Expanded(
                         child: Center(
@@ -889,10 +1316,10 @@ class _CardFace extends StatelessWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        formatQuantity(item.quantity),
+                                        formatQuantity(remaining),
                                         style: TextStyle(
                                           fontFamily: 'Outfit',
-                                          fontSize: compact ? 25 : 30,
+                                          fontSize: compact ? 25 : 32,
                                           height: 1,
                                           fontWeight: FontWeight.w600,
                                           color: Colors.white,
@@ -903,10 +1330,10 @@ class _CardFace extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        item.unit,
+                                        'pcs',
                                         style: TextStyle(
                                           fontFamily: 'Outfit',
-                                          fontSize: 12,
+                                          fontSize: 11.5,
                                           color: Colors.white.withValues(
                                             alpha: .78,
                                           ),
@@ -921,15 +1348,28 @@ class _CardFace extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${(fill * 100).round()}% full'
-                        '${item.threshold > 0 ? ' · low below ${formatQuantity(item.threshold)} ${item.unit}' : ' · no order level'}',
+                        '${formatQuantity(remaining)} of '
+                        '${formatQuantity(full > 0 ? full : item.quantity)} '
+                        'on the bench'
+                        '${item.threshold > 0 ? ' · low below ${formatQuantity(item.threshold)}' : ''}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: 'Outfit',
-                          fontSize: 12.5,
-                          color: Colors.white.withValues(alpha: .80),
+                          fontSize: 12,
+                          color: Colors.white.withValues(alpha: .78),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'hold to change cards',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'JetBrainsMono',
+                          fontSize: 10,
+                          letterSpacing: .4,
+                          color: Colors.white.withValues(alpha: .45),
                         ),
                       ),
                     ],
@@ -944,9 +1384,7 @@ class _CardFace extends StatelessWidget {
   }
 
   static String _symbol(ItemView item) {
-    final source = item.isChemical && item.subtitle.isNotEmpty
-        ? item.subtitle
-        : item.name;
+    final source = item.name;
     final letters = source.replaceAll(RegExp(r'[^A-Za-z]'), '');
     if (letters.isEmpty) return '?';
     return letters.substring(0, math.min(2, letters.length));
@@ -1020,16 +1458,272 @@ class _Stamp extends StatelessWidget {
   }
 }
 
+/// The hold-to-pick sheet: appears over the blurred bench. Toggling pieces
+/// here is the same setting as Settings → Quick log; Done returns the list to
+/// the screen, which saves it.
+class _BenchPicker extends StatefulWidget {
+  const _BenchPicker({
+    required this.all,
+    required this.selected,
+    required this.limit,
+    required this.accentFor,
+  });
+
+  final List<Apparatus> all;
+  final List<String> selected;
+  final int limit;
+  final Color Function(String id) accentFor;
+
+  @override
+  State<_BenchPicker> createState() => _BenchPickerState();
+}
+
+class _BenchPickerState extends State<_BenchPicker> {
+  late final List<String> _selected = [...widget.selected];
+
+  void _toggle(String id) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_selected.remove(id)) return;
+      if (_selected.length >= widget.limit) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(milliseconds: 1500),
+              content: Text(
+                'The bench holds ${widget.limit} cards — take one off first',
+              ),
+            ),
+          );
+        return;
+      }
+      _selected.add(id);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF211F52), Color(0xFF15133A)],
+        ),
+        border: Border(top: BorderSide(color: Color(0x2EFFFFFF))),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 5,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .3),
+                  borderRadius: BorderRadius.circular(5),
+                ),
+              ),
+            ),
+            Text(
+              'Which cards on the bench?',
+              style: context.auroraTitle.copyWith(fontSize: 22),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Pick up to ${widget.limit} pieces of apparatus. '
+              'The same list lives in Settings → Quick log.',
+              style: context.aside.copyWith(fontSize: 12.5),
+            ),
+            const SizedBox(height: 12),
+            if (widget.all.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Text(
+                  'No apparatus on the shelf yet.',
+                  textAlign: TextAlign.center,
+                  style: context.aside,
+                ),
+              )
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 360),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 9,
+                    runSpacing: 9,
+                    children: [
+                      for (final item in widget.all)
+                        _PickTile(
+                          item: item,
+                          selected: _selected.contains(item.id),
+                          accent: widget.accentFor(item.id),
+                          onTap: () => _toggle(item.id),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 14),
+            Center(
+              child: OutlinedButton(
+                onPressed: () => Navigator.of(context).pop(_selected),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(140, 44),
+                  backgroundColor: Colors.white.withValues(alpha: .08),
+                  side: BorderSide(
+                    color: Colors.white.withValues(alpha: .16),
+                  ),
+                ),
+                child: Text(
+                  _selected.isEmpty ? 'Clear the bench' : 'Done',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PickTile extends StatelessWidget {
+  const _PickTile({
+    required this.item,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final Apparatus item;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = (MediaQuery.sizeOf(context).width - 32 - 18) / 3;
+    final sym = item.name.replaceAll(RegExp(r'[^A-Za-z]'), '');
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.name,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: width,
+          padding: const EdgeInsets.fromLTRB(6, 10, 6, 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            color: selected
+                ? accent.withValues(alpha: .22)
+                : Colors.white.withValues(alpha: .06),
+            border: Border.all(
+              color: selected ? accent : Colors.white.withValues(alpha: .14),
+            ),
+          ),
+          child: Stack(
+            children: [
+              Column(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          accent,
+                          Color.lerp(accent, const Color(0xFF1B1946), .55)!,
+                        ],
+                      ),
+                    ),
+                    child: Text(
+                      sym.isEmpty
+                          ? '?'
+                          : sym.substring(0, math.min(2, sym.length)),
+                      style: const TextStyle(
+                        fontFamily: 'Outfit',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    item.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontFamily: 'Outfit',
+                      fontSize: 11.5,
+                      height: 1.2,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${formatQuantity(item.quantity)} pcs',
+                    style: const TextStyle(
+                      fontFamily: 'JetBrainsMono',
+                      fontSize: 10,
+                      color: Color(0xFFB4B2D8),
+                    ),
+                  ),
+                ],
+              ),
+              if (selected)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0xFFA78BFA),
+                    ),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      size: 12,
+                      color: Color(0xFF08071C),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ActionButton extends StatelessWidget {
   const _ActionButton({
     required this.icon,
     required this.label,
+    required this.amountLabel,
     required this.color,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
+  final String amountLabel;
   final Color color;
   final VoidCallback? onTap;
 
@@ -1039,15 +1733,15 @@ class _ActionButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: enabled,
-      label: label,
+      label: '$label $amountLabel',
       child: GestureDetector(
         onTap: onTap,
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 200),
           opacity: enabled ? 1 : .45,
           child: Container(
-            width: 70,
-            height: 70,
+            width: 84,
+            height: 84,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: Colors.white.withValues(alpha: .08),
@@ -1063,16 +1757,29 @@ class _ActionButton extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 28, color: color),
-                const SizedBox(height: 1),
+                Icon(icon, size: 26, color: color),
                 Text(
                   label,
                   maxLines: 1,
                   style: TextStyle(
                     fontFamily: 'Outfit',
                     fontSize: 11,
+                    height: 1.1,
                     fontWeight: FontWeight.w600,
                     color: color,
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    amountLabel,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'JetBrainsMono',
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: color.withValues(alpha: .9),
+                    ),
                   ),
                 ),
               ],
@@ -1084,44 +1791,129 @@ class _ActionButton extends StatelessWidget {
   }
 }
 
-class _QuickUndoToast extends StatelessWidget {
-  const _QuickUndoToast({
-    required this.log,
-    required this.itemName,
+class _CommitButton extends StatelessWidget {
+  const _CommitButton({
+    required this.label,
+    required this.icon,
+    required this.primary,
+    required this.onTap,
+    this.busy = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool primary;
+  final VoidCallback? onTap;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 200),
+          opacity: enabled || busy ? 1 : .35,
+          child: Container(
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              gradient: primary
+                  ? const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xF27C3AED), Color(0xD906B6D4)],
+                    )
+                  : null,
+              color: primary ? null : Colors.white.withValues(alpha: .07),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: primary ? .2 : .14),
+              ),
+              boxShadow: primary && enabled
+                  ? [
+                      BoxShadow(
+                        color: const Color(0xFF7C3AED).withValues(alpha: .45),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (busy)
+                  const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                else
+                  Icon(
+                    icon,
+                    size: 18,
+                    color: primary ? Colors.white : const Color(0xFFB4B2D8),
+                  ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Outfit',
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: primary ? Colors.white : const Color(0xFFB4B2D8),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoundUndoToast extends StatelessWidget {
+  const _RoundUndoToast({
+    required this.count,
     required this.onUndo,
     required this.onDismiss,
   });
 
-  final ConsumptionLog log;
-  final String? itemName;
+  final int count;
   final VoidCallback onUndo;
   final VoidCallback onDismiss;
 
   @override
   Widget build(BuildContext context) {
-    final isUse = log.action != InventoryAction.restock;
-    final verb = switch (log.action) {
-      InventoryAction.restock => 'Restocked',
-      InventoryAction.consume => 'Used',
-      InventoryAction.breakage => 'Broken',
-    };
-    final name = itemName == null ? '' : ' · $itemName';
     return GestureDetector(
       onTap: onDismiss,
       child: GlassCard(
         radius: 22,
-        padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+        padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
         child: Row(
           children: [
-            Icon(
-              isUse ? Icons.remove_rounded : Icons.add_rounded,
+            const Icon(
+              Icons.check_circle_rounded,
               size: 17,
-              color: isUse ? context.lab.berry : context.lab.sage,
+              color: Color(0xFF34D399),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '$verb ${formatQuantity(log.amount)}$name',
+                'Logged $count item${count == 1 ? '' : 's'}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -1135,7 +1927,7 @@ class _QuickUndoToast extends StatelessWidget {
               onPressed: onUndo,
               style: TextButton.styleFrom(
                 foregroundColor: Colors.white,
-                minimumSize: const Size(0, 38),
+                minimumSize: const Size(0, 36),
               ),
               child: const Text('Undo'),
             ),

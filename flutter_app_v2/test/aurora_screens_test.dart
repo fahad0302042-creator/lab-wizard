@@ -41,6 +41,28 @@ class _DemoInventory extends InventoryController {
         createdAt: DateTime(2026),
       ),
     ],
+    apparatus: [
+      Apparatus(
+        id: 'beaker',
+        name: 'Beaker 250 mL',
+        category: 'glassware',
+        quantity: 5,
+        initialQuantity: 6,
+        lowStockThreshold: 2,
+        notes: '',
+        createdAt: DateTime(2026),
+      ),
+      Apparatus(
+        id: 'tube',
+        name: 'Test tube',
+        category: 'glassware',
+        quantity: 2,
+        initialQuantity: 3,
+        lowStockThreshold: 1,
+        notes: '',
+        createdAt: DateTime(2026),
+      ),
+    ],
   );
 }
 
@@ -98,7 +120,7 @@ void main() {
     expect(find.textContaining('Turn the dial'), findsOneWidget);
   });
 
-  testWidgets('quick log shows the deck and the action buttons', (
+  testWidgets('quick log shows the apparatus bench, not chemicals', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -106,15 +128,55 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 2));
 
-    expect(find.text('Swipe to update'), findsOneWidget);
-    // The gesture is spelled out on the screen, not only in the docs.
-    expect(find.text('Right = Use'), findsOneWidget);
-    expect(find.text('Left = Restock'), findsOneWidget);
-    expect(find.text('Use'), findsOneWidget);
-    expect(find.text('Restock'), findsOneWidget);
-    // The empty item sorts to the top of the deck and is the only one shown.
-    expect(find.text('Sodium hydroxide'), findsOneWidget);
+    expect(find.text('Your bench round'), findsOneWidget);
+    expect(find.text('Quick log · apparatus'), findsOneWidget);
+    // Every gesture is spelled out on the screen, not only in the docs.
+    expect(find.text('Right = Broke'), findsOneWidget);
+    expect(find.text('Left = Back in'), findsOneWidget);
+    expect(find.text('Up = Next'), findsOneWidget);
+    // Cards are apparatus only — the chemicals stay on the shelf/Dial.
+    expect(find.textContaining('Beaker'), findsOneWidget);
     expect(find.text('Hydrochloric acid'), findsNothing);
+    expect(find.text('Sodium hydroxide'), findsNothing);
+    // No amount or step control lives on the log screen.
+    expect(find.text('Log round'), findsOneWidget);
+    expect(find.text('Discard'), findsOneWidget);
+    expect(find.text('This round — not saved yet'), findsNothing);
+  });
+
+  testWidgets('a broke swipe stages one piece until Log round', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(AuroraQuickLogScreen(onOpenTab: (_) {})),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    // Beaker 250 mL sorts first (both pieces are healthy, alphabetically).
+    await tester.tap(find.text('Broke'));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('This round — not saved yet'), findsOneWidget);
+    expect(find.text('Log round (1)'), findsOneWidget);
+    expect(find.text('Broke Beaker 250 mL'), findsOneWidget);
+    // The staged line and the button both read one piece, never an amount.
+    expect(find.text('− 1 pcs'), findsWidgets);
+    // It was staged, not saved — discard leaves the shelf untouched.
+    await tester.tap(find.text('Discard'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('This round — not saved yet'), findsNothing);
+    expect(find.text('Log round'), findsOneWidget);
+    // Let the toast timer expire so the test leaves no pending timers.
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('holding a card opens the bench picker', (tester) async {
+    await tester.pumpWidget(
+      _host(AuroraQuickLogScreen(onOpenTab: (_) {})),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.longPress(find.textContaining('Beaker'));
+    await tester.pumpAndSettle();
+    expect(find.text('Which cards on the bench?'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
   });
 
   testWidgets('all six tabs are back in the navigation pill', (tester) async {

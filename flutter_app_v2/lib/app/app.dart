@@ -12,6 +12,7 @@ import '../features/auth/presentation/auth_screen.dart';
 import '../features/dashboard/presentation/aurora_home_screen.dart';
 import '../features/inventory/domain/models.dart';
 import '../features/quicklog/presentation/aurora_quick_log_screen.dart';
+import '../features/reports/presentation/order_plan_screen.dart';
 import '../features/reports/presentation/reports_screen.dart';
 import '../features/scanner/presentation/scanner_screen.dart';
 import '../features/shelf/presentation/aurora_shelf_screen.dart';
@@ -81,13 +82,32 @@ class _HomeShellState extends ConsumerState<HomeShell>
     with WidgetsBindingObserver {
   HomeTab _tab = HomeTab.home;
 
+  /// Tapping a low-stock notification opens the order plan with everything
+  /// that is at or below its order level — one tap from the alert to the
+  /// order, instead of landing on Home and hunting for the items.
+  void _onNotificationTap(String payload) {
+    if (!mounted || payload != 'order') return;
+    final items = ref.read(inventoryProvider).needsOrdering;
+    if (items.isEmpty) {
+      setState(() => _tab = HomeTab.home);
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrderPlanScreen(items: items),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final notifications = ref.read(notificationServiceProvider);
+    notifications.onTap(_onNotificationTap);
     Future.microtask(() async {
       await ref.read(inventoryProvider.notifier).bootstrap(widget.user.id);
-      await ref.read(notificationServiceProvider).init();
+      await notifications.init();
       if (mounted) {
         await ref.read(preferencesProvider.notifier).refreshDailyReminder();
       }
@@ -104,6 +124,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    ref.read(notificationServiceProvider).removeTapListener(_onNotificationTap);
     super.dispose();
   }
 

@@ -7,13 +7,20 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/aurora.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
+import '../../quicklog/domain/last_use.dart';
 
 /// One expandable row on the Aurora stock shelf.
 ///
-/// Collapsed it shows the item's accent dot, name, formula and quantity.
+/// Collapsed it shows the item's accent dot, name, formula and quantity, and
+/// a quiet "last used 2 d ago" line when the log history has one.
+///
 /// Tapping the header opens the row: a fill bar and the −/+ stepping buttons
-/// plus the **Dial** button that opens the soft-dial sheet. The row never
-/// mutates anything itself — the screen owns every write.
+/// plus the **Dial** button that opens the soft-dial sheet. Swiping the row
+/// **right** opens the Dial sheet in consume mode and swiping **left** opens
+/// it in restock mode — the same direction convention as Quick log, and like
+/// the old shelf a swipe opens the confirmation panel rather than logging on
+/// its own. The row never mutates anything itself — the screen owns every
+/// write.
 class AuroraShelfRow extends StatelessWidget {
   const AuroraShelfRow({
     required this.index,
@@ -22,6 +29,9 @@ class AuroraShelfRow extends StatelessWidget {
     required this.onToggle,
     required this.onStep,
     required this.onDial,
+    this.onSwipe,
+    this.lastUse,
+    this.now,
     super.key,
   });
 
@@ -31,6 +41,14 @@ class AuroraShelfRow extends StatelessWidget {
   final VoidCallback onToggle;
   final ValueChanged<int> onStep;
   final VoidCallback onDial;
+
+  /// Called when the row is swiped: `< 0` = restock (left), `> 0` = use
+  /// (right). The screen opens the Dial in that mode.
+  final ValueChanged<int>? onSwipe;
+
+  /// The last entry for this item, shown as "last used 2 d ago".
+  final LastUse? lastUse;
+  final DateTime? now;
 
   /// The accent an item's row and dial sheet are drawn in. Deterministic so a
   /// row keeps its colour between rebuilds and screens.
@@ -68,7 +86,8 @@ class AuroraShelfRow extends StatelessWidget {
     final step = _stepSize();
     final bar = (metrics.fill * 100).clamp(0.0, 100.0);
 
-    return Padding(
+    final swipe = onSwipe;
+    final body = Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TileIn(
         index: index,
@@ -146,6 +165,18 @@ class AuroraShelfRow extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: context.formula,
                               ),
+                              if (lastUse != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    lastUse!.action == InventoryAction.restock
+                                        ? 'Restocked ${lastUse!.ago(now ?? DateTime.now())}'
+                                        : 'Last used ${lastUse!.ago(now ?? DateTime.now())}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.label.copyWith(fontSize: 10),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -240,6 +271,19 @@ class AuroraShelfRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (swipe == null) return body;
+    // A horizontal drag is the shortcut to the Dial panel: right = use,
+    // left = restock, and nothing is written until the Dial's Apply.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        if (velocity.abs() < 240) return;
+        HapticFeedback.selectionClick();
+        swipe(velocity > 0 ? 1 : -1);
+      },
+      child: body,
     );
   }
 }
