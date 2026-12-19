@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lab Wizard — Quick log (preview v2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #06070f;
+    color: #fff;
+    font-family: 'Outfit', system-ui, sans-serif;
+    display: grid;
+    place-items: center;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* ---- phone shell ---- */
+  .phone {
+    width: 390px; height: 800px; max-width: 100vw; max-height: 100dvh;
+    border-radius: 52px; padding: 10px;
+    background: linear-gradient(145deg, #33364a, #0b0c11);
+    box-shadow: 0 0 0 2px #444759, 0 50px 120px -20px rgba(0,0,0,.85), 0 0 90px -10px rgba(124,58,237,.45);
+  }
+  .screen {
+    position: relative; width: 100%; height: 100%;
+    border-radius: 44px; overflow: hidden; isolation: isolate;
+    background: #090a1c;
+  }
+  @media (max-width: 520px) {
+    body { display: block; }
+    .phone { width: 100vw; height: 100dvh; border-radius: 0; padding: 0; box-shadow: none; }
+    .screen { border-radius: 0; }
+  }
+
+  /* ---- aurora backdrop ---- */
+  .blobs { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+  .blobs i { position: absolute; border-radius: 50%; filter: blur(52px); opacity: .85; animation: blob 9s ease-in-out infinite alternate; }
+  .blobs i:nth-child(1) { width: 300px; height: 300px; background: #7c3aed; left: -90px; top: 10px; }
+  .blobs i:nth-child(2) { width: 270px; height: 270px; background: #06b6d4; right: -100px; top: 310px; animation-delay: -3s; }
+  .blobs i:nth-child(3) { width: 250px; height: 250px; background: #ec4899; left: 10px; bottom: -80px; animation-delay: -6s; }
+  @keyframes blob { to { transform: translate(96px, -110px) scale(1.32); } }
+
+  /* ---- shared glass ---- */
+  .gl {
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.17);
+    backdrop-filter: blur(22px) saturate(1.5);
+    -webkit-backdrop-filter: blur(22px) saturate(1.5);
+    box-shadow: 0 12px 40px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.26);
+  }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+  /* ---- header ---- */
+  .panel { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; padding-top: 18px; }
+  header { padding: 6px 18px 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #b4b2d8; margin: 0; }
+  h1 { margin: 2px 0 0; font-size: 29px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+  .counter { border-radius: 20px; padding: 6px 14px; text-align: center; min-width: 74px; }
+  .counter b { display: block; font-size: 22px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .counter span { font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: #b4b2d8; }
+  .counter.hit b { animation: pop .5s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+
+  /* ---- legend / explanation strip ---- */
+  .legend { display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 18px 0; }
+  .hint {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 500;
+    border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent);
+  }
+  .hint.use { color: #fb7185; }
+  .hint.restock { color: #4ade80; }
+  .hint svg { width: 15px; height: 15px; }
+
+  /* ---- round ledger (staged, uncommitted) ---- */
+  .ledger {
+    margin: 8px 16px 0; border-radius: 20px; padding: 8px 12px;
+    max-height: 92px; overflow-y: auto; display: none;
+  }
+  .ledger.show { display: block; animation: drop .45s cubic-bezier(.2,1.3,.4,1); }
+  @keyframes drop { from { opacity: 0; transform: translateY(-10px) scale(.96); } }
+  .ledger h2 { margin: 0 0 4px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: #b4b2d8; font-family: 'JetBrains Mono', monospace; font-weight: 700; display: flex; justify-content: space-between; }
+  .ledger h2 span:last-child { color: #a78bfa; }
+  .lrow { display: flex; align-items: center; gap: 8px; padding: 5px 2px; font-size: 13px; border-top: 1px solid rgba(255,255,255,.08); animation: rowIn .35s cubic-bezier(.2,1.2,.4,1); }
+  @keyframes rowIn { from { opacity: 0; transform: translateX(-8px); } }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .lrow .who { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lrow .qty { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .lrow button { background: none; border: 0; color: #b4b2d8; cursor: pointer; font-size: 12px; padding: 2px 4px; border-radius: 8px; }
+  .lrow button:hover { color: #fff; background: rgba(255,255,255,.1); }
+
+  /* ---- deck ---- */
+  .deck-wrap { position: relative; flex: 1; min-height: 0; margin-top: 6px; }
+  .deck { position: absolute; inset: 0; touch-action: none; }
+  .card {
+    position: absolute; left: 50%; top: 4px; width: 330px; max-width: calc(100% - 36px);
+    height: min(392px, 100%); margin-left: -165px;
+    border-radius: 34px; overflow: hidden; transform-origin: 50% 95%;
+    transition: transform .55s cubic-bezier(.3,1.35,.5,1), opacity .35s;
+    will-change: transform;
+    box-shadow: 0 26px 54px -18px rgba(0,0,0,.7);
+    border: 1px solid rgba(255,255,255,.16);
+    background: linear-gradient(180deg, #171540 0%, #0e0c26 100%);
+  }
+  @media (max-width: 520px) { .card { width: calc(100% - 40px); margin-left: 0; left: 20px; } }
+  .card.behind { background: linear-gradient(160deg, #1c1a45, #12102e); border-color: rgba(255,255,255,.1); }
+  .card.behind .inner { display: none; }
+
+  .band { height: 96px; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; position: relative; overflow: hidden; }
+  .band::after { content: ""; position: absolute; right: -30px; top: -36px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.14); }
+  .band .sym { font-size: 50px; font-weight: 600; line-height: 1; text-shadow: 0 4px 18px rgba(0,0,0,.25); }
+  .chip { font-family: 'JetBrains Mono', monospace; z-index: 1; font-size: 10.5px; font-weight: 700; padding: 5px 11px; border-radius: 99px; background: rgba(0,0,0,.35); letter-spacing: .06em; }
+
+  .inner { padding: 12px 20px 14px; display: flex; flex-direction: column; height: calc(100% - 96px); }
+  .inner h3 { margin: 0; font-size: 21px; font-weight: 600; }
+  .sub { margin: 1px 0 0; font-size: 12.5px; color: #b4b2d8; font-family: 'JetBrains Mono', monospace; }
+  .lastuse { margin-top: 5px; font-size: 12px; color: #b4b2d8; display: flex; align-items: center; gap: 5px; }
+  .lastuse b { color: #fff; font-weight: 500; }
+  .gauge { flex: 1; display: grid; place-items: center; position: relative; }
+  .ring { position: relative; width: 108px; height: 108px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .t { fill: none; stroke: rgba(255,255,255,.14); stroke-width: 11; }
+  .ring .r { fill: none; stroke-width: 11; stroke-linecap: round; transition: stroke-dashoffset .9s cubic-bezier(.3,1.2,.4,1); }
+  .ring .mid { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .ring b { font-size: 28px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ring small { font-size: 11.5px; color: #b4b2d8; }
+  .foot { font-size: 12px; color: rgba(255,255,255,.78); text-align: center; }
+
+  /* step chooser */
+  .steps { display: flex; gap: 6px; justify-content: center; margin-top: 8px; }
+  .steps button {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    padding: 4px 10px; border-radius: 99px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.17); background: rgba(255,255,255,.07); color: #b4b2d8;
+    transition: .25s cubic-bezier(.3,1.6,.5,1);
+  }
+  .steps button.on { background: linear-gradient(135deg, #7c3aed, #06b6d4); color: #fff; border-color: transparent; transform: translateY(-1px); }
+
+  .stamp {
+    position: absolute; top: 132px; font-size: 27px; font-weight: 700; letter-spacing: .06em;
+    border: 4px solid; padding: 2px 12px; border-radius: 12px; pointer-events: none;
+    background: rgba(14,12,38,.72); opacity: 0;
+  }
+  .stamp.use { right: 16px; color: #fb7185; transform: rotate(12deg); }
+  .stamp.restock { left: 16px; color: #4ade80; transform: rotate(-12deg); }
+
+  /* ---- actions ---- */
+  .actions { padding: 10px 20px 0; }
+  .acts { display: flex; justify-content: center; gap: 30px; }
+  .acts button {
+    width: 76px; height: 76px; border-radius: 50%; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    font-size: 11px; font-weight: 600; border: 1px solid rgba(255,255,255,.17);
+    background: rgba(255,255,255,.08); transition: .35s cubic-bezier(.3,1.7,.5,1);
+    box-shadow: 0 10px 24px rgba(0,0,0,.35);
+  }
+  .acts button b { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 700; }
+  .acts button svg { width: 25px; height: 25px; }
+  .acts button:active { transform: scale(.86); }
+  .acts .use { color: #fda4af; }
+  .acts .restock { color: #86efac; }
+  .acts button:disabled { opacity: .35; cursor: default; }
+
+  /* ---- commit bar ---- */
+  .commit { display: flex; gap: 10px; padding: 10px 20px 0; }
+  .commit button {
+    flex: 1; height: 50px; border-radius: 25px; cursor: pointer; font-size: 14.5px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .commit .save {
+    background: linear-gradient(135deg, rgba(124,58,237,.95), rgba(6,182,212,.85));
+    color: #fff; border: 0; box-shadow: 0 8px 26px rgba(124,58,237,.45);
+  }
+  .commit .save:disabled { opacity: .35; box-shadow: none; cursor: default; }
+  .commit .clear { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); color: #b4b2d8; }
+  .commit .clear:disabled { opacity: .3; cursor: default; }
+
+  /* ---- bottom padding for nav pill ---- */
+  .tail { height: 104px; flex: none; }
+
+  /* ---- toast ---- */
+  .toast {
+    position: absolute; left: 50%; top: 18px; z-index: 50; translate: -50% 0;
+    max-width: 330px; padding: 10px 16px; border-radius: 99px; font-size: 13px; font-weight: 500;
+    background: rgba(15,14,40,.94); border: 1px solid rgba(255,255,255,.15);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    opacity: 0; transform: translateY(-22px) scale(.88); pointer-events: none;
+    transition: opacity .28s, transform .5s cubic-bezier(.3,1.6,.5,1);
+    white-space: nowrap; display: flex; align-items: center; gap: 8px;
+  }
+  .toast.show { opacity: 1; transform: none; }
+  .toast i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .toast button { background: none; border: 0; color: #a78bfa; font-weight: 600; cursor: pointer; padding: 0 2px; }
+
+  /* ---- nav pill preview (inert) ---- */
+  .nav {
+    position: absolute; left: 14px; right: 14px; bottom: 18px; height: 64px; z-index: 20;
+    border-radius: 32px; padding: 6px; display: grid; grid-template-columns: repeat(6, 1fr);
+    background: rgba(20,18,50,.62); border: 1px solid rgba(255,255,255,.17);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  }
+  .nav .ind {
+    position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc((100% - 12px) / 6);
+    border-radius: 26px; background: linear-gradient(135deg, rgba(124,58,237,.95), rgba(6,182,212,.85));
+    box-shadow: 0 6px 24px rgba(124,58,237,.55); transform: translateX(300%);
+  }
+  .nav span { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 9.5px; font-weight: 600; letter-spacing: .4px; opacity: .6; }
+  .nav span.on { opacity: 1; }
+  .nav svg { width: 19px; height: 19px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="screen">
+    <div class="blobs"><i></i><i></i><i></i></div>
+
+    <div class="panel">
+      <header>
+        <div>
+          <p class="eyebrow">Quick log</p>
+          <h1>Your bench round</h1>
+        </div>
+        <div class="counter gl" id="counter"><b id="count">0</b><span>in round</span></div>
+      </header>
+
+      <div class="legend">
+        <span class="hint use">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+          Swipe right = Use
+        </span>
+        <span class="hint restock">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>
+          Swipe left = Restock
+        </span>
+      </div>
+
+      <section class="ledger gl" id="ledger">
+        <h2><span>This round — not saved yet</span><span id="ledgerCount">0</span></h2>
+        <div id="ledgerRows"></div>
+      </section>
+
+      <div class="deck-wrap">
+        <div class="deck" id="deck"></div>
+      </div>
+
+      <div class="actions">
+        <div class="acts">
+          <button class="use" id="btnUse">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg>
+            Use <b id="useAmt">− 10%</b>
+          </button>
+          <button class="restock" id="btnRestock">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Restock <b id="restockAmt">+ 20%</b>
+          </button>
+        </div>
+      </div>
+
+      <div class="commit">
+        <button class="clear" id="btnClear" disabled>Discard</button>
+        <button class="save" id="btnSave" disabled>Log round</button>
+      </div>
+      <div class="tail"></div>
+    </div>
+
+    <div class="toast" id="toast"><span></span></div>
+
+    <div class="nav">
+      <div class="ind"></div>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9h14v-9"/></svg>HOME</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 002 2h10a2 2 0 002-2l-5-9V3"/></svg>CHEMS</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 21c1-4 3.5-6 7-6s6 2 7 6"/></svg>GEAR</span>
+      <span class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>LOG</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3h-3zM20 20h.01"/></svg>SCAN</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 3 5-6"/></svg>REPORTS</span>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Quick log preview v2 — mirrors the Flutter implementation:
+   1. Round-based: swipes stage entries in a ledger, one "Log
+      round" commits them all (one undo toast).
+   2. Order: pinned → recently used (30d) → low/empty → rest.
+   3. Step chooser: 1% · 5% · 10% · 25% (+ restock doubles).
+   4. "Last used 2 d ago · 50 mL" line on each card.
+   5. Add-to-round check: cards already in the round get a tick,
+      so you can see what you already swiped this round.
+   ============================================================ */
+const PALETTE = ['#38bdf8','#fb7185','#a78bfa','#22d3ee','#f0abfc','#d946ef','#fbbf24','#facc15','#4ade80'];
+const NOW = Date.now(), DAY = 86400000;
+
+const ITEMS = [
+  { id:'hcl', name:'Hydrochloric acid', f:'HCl', unit:'mL', q:450, max:500, low:100, pinned:true,  last:{ ago: 0.1, amt: 50 } },
+  { id:'naoh', name:'Sodium hydroxide', f:'NaOH', unit:'g', q:0, max:500, low:100, pinned:false, last:{ ago: 2, amt: 40 } },
+  { id:'etoh', name:'Ethanol 96%', f:'C₂H₅OH', unit:'mL', q:180, max:1000, low:200, pinned:false, last:{ ago: 1, amt: 100 } },
+  { id:'cuso4', name:'Copper sulfate', f:'CuSO₄', unit:'g', q:320, max:500, low:50, pinned:false, last:{ ago: 6, amt: 25 } },
+  { id:'nacl', name:'Sodium chloride', f:'NaCl', unit:'g', q:500, max:500, low:100, pinned:true, last:{ ago: 3, amt: 20 } },
+  { id:'h2o2', name:'Hydrogen peroxide', f:'H₂O₂', unit:'mL', q:40, max:250, low:50, pinned:false, last:{ ago: 40, amt: 15 } },
+  { id:'koh', name:'Potassium hydroxide', f:'KOH', unit:'g', q:260, max:500, low:80, pinned:false, last:{ ago: 12, amt: 30 } },
+  { id:'beaker', name:'Beaker 250 mL', f:'Glassware', unit:'pcs', q:14, max:16, low:3, pinned:false, last:{ ago: 0.5, amt: 1 }, apparatus:true },
+  { id:'pipette', name:'Pipette 10 mL', f:'Glassware', unit:'pcs', q:6, max:8, low:2, pinned:false, last:null, apparatus:true },
+];
+
+const STEPS = [1, 5, 10, 25];
+/** Per-item step percentage for this session; 10% unless the chemist picks
+ * another chip on the card. */
+const stepPctByItem = {};
+const stepPctOf = id => stepPctByItem[id] || 10;
+
+const state = {
+  items: ITEMS.map(it => ({ ...it })),
+  order: [],
+  staged: [],            // [{ id, action:'use'|'restock', amount }]
+  dragging: false,
+  busy: false,
+};
+
+function stepFor(it, restock) {
+  if (it.apparatus) return 1;
+  const base = Math.max(1, Math.round(it.max * stepPctOf(it.id) / 100));
+  return restock ? base * 2 : base;
+}
+function signalOf(it) {
+  if (it.q <= 0) return 'empty';
+  if (it.low > 0 && it.q <= it.low) return 'low';
+  return 'ok';
+}
+function accentOf(id) {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) & 0x7fffffff;
+  return PALETTE[h % PALETTE.length];
+}
+function agoText(days) {
+  if (days < 1 / 24) return 'just now';
+  if (days < 1) return `${Math.round(days * 24)} h ago`;
+  return `${Math.round(days)} d ago`;
+}
+
+/* Order: pinned first; then inside each group, most-recently-used first,
+   then attention (low/empty), then alphabetical. Apparatus filtered because
+   "use" on glassware is a breakage event — shown but ranked last. */
+function buildOrder() {
+  const score = it => {
+    let s = 2;
+    if (it.pinned) s = 0;
+    else if (it.last && it.last.ago <= 30) s = 1;
+    return s;
+  };
+  const sorted = [...state.items].sort((a, b) => {
+    const sa = score(a), sb = score(b);
+    if (sa !== sb) return sa - sb;
+    if (sa === 1) return a.last.ago - b.last.ago;
+    const ra = signalOf(a) === 'empty' ? 0 : signalOf(a) === 'low' ? 1 : 2;
+    const rb = signalOf(b) === 'empty' ? 0 : signalOf(b) === 'low' ? 1 : 2;
+    if (ra !== rb) return ra - rb;
+    return a.name.localeCompare(b.name);
+  });
+  const ids = sorted.slice(0, 10).map(it => it.id);
+  // keep relative order of remaining, append new
+  state.order = state.order.filter(id => ids.includes(id));
+  for (const id of ids) if (!state.order.includes(id)) state.order.push(id);
+}
+
+function itemOf(id) { return state.items.find(it => it.id === id); }
+function remaining(it) {
+  let q = it.q;
+  for (const s of state.staged) if (s.id === it.id) q += s.action === 'restock' ? s.amount : -s.amount;
+  return q;
+}
+
+/* ---------- painting ---------- */
+const deck = document.getElementById('deck');
+const ledger = document.getElementById('ledger');
+const ledgerRows = document.getElementById('ledgerRows');
+
+function cardHtml(it) {
+  const accent = accentOf(it.id);
+  const sig = signalOf(it);
+  const sigTxt = sig === 'empty' ? 'EMPTY' : sig === 'low' ? 'LOW' : 'IN STOCK';
+  const sigCol = sig === 'empty' ? '#fb7185' : sig === 'low' ? '#fbbf24' : '#34d399';
+  const last = it.last ? `Last used <b>${agoText(it.last.ago)}</b>${it.last.amt ? ` · ${it.last.amt} ${it.unit}` : ''}` : '<b>Not used yet</b>';
+  return `
+    <div class="band" style="background:linear-gradient(135deg,${accent},color-mix(in srgb,${accent} 45%,#1b1946))">
+      <span class="sym">${it.f.replace(/[^A-Za-z]/g, '').slice(0,2)}</span>
+      <span class="chip" style="color:${sigCol}">${sigTxt}</span>
+    </div>
+    <div class="inner">
+      <h3>${it.name}</h3>
+      <p class="sub">${it.f || it.unit}</p>
+      <div class="lastuse">${last}</div>
+      <div class="gauge">
+        <div class="ring">
+          <svg viewBox="0 0 100 100">
+            <circle class="t" cx="50" cy="50" r="43"/>
+            <circle class="r" cx="50" cy="50" r="43" style="stroke:${accent}"/>
+          </svg>
+          <div class="mid"><b class="q">0</b><small>${it.unit}</small></div>
+        </div>
+      </div>
+      <div class="actions-step">
+        <div class="steps">
+          ${STEPS.map(p => `<button data-p="${p}" class="${p === stepPctOf(it.id) ? 'on' : ''}">${p}%</button>`).join('')}
+        </div>
+      </div>
+      <div class="foot"></div>
+    </div>
+    <div class="stamp use">USE</div>
+    <div class="stamp restock">RESTOCK</div>`;
+}
+
+function paintCard(el) {
+  const it = itemOf(el.dataset.id);
+  if (!it) return;
+  const accent = accentOf(it.id);
+  const after = remaining(it);
+  const frac = Math.max(0, Math.min(1, it.max > 0 ? after / it.max : 0));
+  el.style.borderColor = `${accent}55`;
+  const r = el.querySelector('.r');
+  if (r) { r.style.strokeDashoffset = 270 * (1 - frac); r.style.stroke = accent; }
+  const qty = el.querySelector('.q');
+  if (qty) qty.textContent = Math.round(after * 10) / 10;
+  const sig = signalOf({ ...it, q: after });
+  const chip = el.querySelector('.chip');
+  if (chip) {
+    chip.textContent = sig === 'empty' ? 'EMPTY' : sig === 'low' ? 'LOW' : 'IN STOCK';
+    chip.style.color = sig === 'empty' ? '#fb7185' : sig === 'low' ? '#fbbf24' : '#34d399';
+  }
+  const foot = el.querySelector('.foot');
+  if (foot) foot.textContent = `${Math.round(frac * 100)}% full · ${it.low > 0 ? 'low below ' + it.low + ' ' + it.unit : 'no order level'}`;
+  el.querySelectorAll('.steps button').forEach(btn => btn.classList.toggle('on', +btn.dataset.p === stepPctOf(it.id)));
+}
+
+function render() {
+  buildOrder();
+  const topIds = state.order.slice(0, 4);
+  const existing = new Map([...deck.children].map(el => [el.dataset.id, el]));
+
+  // remove cards no longer on the deck
+  for (const [id, el] of existing) if (!topIds.includes(id)) el.remove();
+
+  // create missing cards
+  for (const id of topIds) {
+    if (!existing.has(id)) {
+      const it = itemOf(id);
+      const el = document.createElement('div');
+      el.className = 'card';
+      el.dataset.id = id;
+      el.innerHTML = cardHtml(it);
+      el.querySelectorAll('.steps button').forEach(btn => {
+        // Stop the press here so choosing a step never starts a card drag.
+        btn.addEventListener('pointerdown', e => e.stopPropagation());
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          stepPctByItem[id] = +btn.dataset.p;
+          render();
+        });
+      });
+      deck.appendChild(el);
+    }
+  }
+
+  // layout stack: last in DOM on top
+  topIds.forEach((id, q) => {
+    const el = deck.querySelector(`.card[data-id="${id}"]`);
+    if (!el) return;
+    el.classList.toggle('behind', q > 0);
+    el.style.zIndex = 100 - q;
+    el.style.opacity = q > 3 ? 0 : 1;
+    el.style.transform = `translateY(${q * 14}px) scale(${1 - q * .055})`;
+    el.style.filter = q ? `brightness(${1 - q * .08})` : '';
+    el.style.pointerEvents = q ? 'none' : 'auto';
+    el.style.transition = q === 0 ? '' : 'transform .6s cubic-bezier(.3,1.35,.5,1), opacity .4s';
+    if (q === 0) {
+      el.querySelectorAll('.stamp').forEach(s => s.style.opacity = 0);
+    }
+    paintCard(el);
+  });
+
+  paintHeader();
+  paintLedger();
+}
+
+function topCard() { return deck.querySelector('.card[data-id="' + state.order[0] + '"]'); }
+function nextCard() { return deck.querySelector('.card[data-id="' + state.order[1] + '"]'); }
+
+let lastStagedCount = -1;
+function paintHeader() {
+  const c = document.getElementById('counter');
+  document.getElementById('count').textContent = state.staged.length;
+  if (state.staged.length !== lastStagedCount) {
+    lastStagedCount = state.staged.length;
+    c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit');
+  }
+
+  const top = itemOf(state.order[0]);
+  if (top) {
+    const u = stepFor(top, false), r = stepFor(top, true);
+    document.getElementById('useAmt').textContent = top.apparatus ? `− ${u} pcs` : `− ${u} ${top.unit}`;
+    document.getElementById('restockAmt').textContent = top.apparatus ? `+ 1 pc` : `+ ${r} ${top.unit}`;
+  }
+  // disable actions when the top card has nothing left / is full
+  const empty = !top || remaining(top) <= 0;
+  const full = !top || remaining(top) >= top.max;
+  document.getElementById('btnUse').disabled = state.busy || empty;
+  document.getElementById('btnRestock').disabled = state.busy || full;
+  document.getElementById('btnSave').disabled = state.busy || state.staged.length === 0;
+  document.getElementById('btnClear').disabled = state.busy || state.staged.length === 0;
+  document.getElementById('btnSave').textContent = state.staged.length
+    ? `Log round (${state.staged.length})` : 'Log round';
+}
+
+function paintLedger() {
+  const show = state.staged.length > 0;
+  ledger.classList.toggle('show', show);
+  document.getElementById('ledgerCount').textContent = `${state.staged.length} item${state.staged.length === 1 ? '' : 's'}`;
+  ledgerRows.innerHTML = state.staged.map((s, i) => {
+    const it = itemOf(s.id);
+    const col = s.action === 'restock' ? '#4ade80' : '#fb7185';
+    return `<div class="lrow" data-i="${i}">
+      <span class="dot" style="background:${col}"></span>
+      <span class="who">${s.action === 'restock' ? 'Restock' : 'Use'} ${it.name}</span>
+      <span class="qty" style="color:${col}">${s.action === 'restock' ? '+' : '−'} ${s.amount} ${it.unit}</span>
+      <button title="Remove from round">×</button>
+    </div>`;
+  }).join('');
+  ledgerRows.querySelectorAll('.lrow button').forEach((b, i) => {
+    b.addEventListener('click', () => {
+      state.staged.splice(i, 1);
+      render();
+    });
+  });
+}
+
+/* ---------- drag ---------- */
+function attachDrag() {
+  const host = deck;
+  let startX = 0, startY = 0, dx = 0, dy = 0, active = null, id = null, pointerId = null;
+
+  host.addEventListener('pointerdown', e => {
+    if (state.busy) return;
+    const el = topCard();
+    if (!el) return;
+    active = el; id = el.dataset.id; dx = dy = 0;
+    startX = e.clientX; startY = e.clientY; pointerId = e.pointerId;
+    el.style.transition = 'none';
+    el.setPointerCapture(pointerId);
+    state.dragging = true;
+  });
+
+  host.addEventListener('pointermove', e => {
+    if (!active || e.pointerId !== pointerId) return;
+    dx = e.clientX - startX; dy = e.clientY - startY;
+    const it = itemOf(id);
+    const k = Math.min(1, Math.abs(dx) / 110);
+    active.style.transform = `translate(${dx}px, ${dy * .4}px) rotate(${dx / 16}deg)`;
+    active.querySelector('.stamp.use').style.opacity = Math.max(0, Math.min(1, dx / 86));
+    active.querySelector('.stamp.restock').style.opacity = Math.max(0, Math.min(1, -dx / 86));
+
+    const n = nextCard();
+    if (n) {
+      n.style.transition = 'none';
+      n.style.transform = `translateY(${14 - 14 * k}px) scale(${.945 + .055 * k})`;
+    }
+  });
+
+  const end = e => {
+    if (!active) return;
+    const el = active, dir = dx;
+    active = null;
+    state.dragging = false;
+    if (e && e.pointerId !== pointerId) return;
+    try { deck.releasePointerCapture(pointerId); } catch (_) {}
+    pointerId = null;
+    const it = itemOf(id);
+    if (Math.abs(dir) > 96) {
+      fly(null, dir > 0 ? 'use' : 'restock', el);
+    } else {
+      el.style.transition = 'transform .35s cubic-bezier(.3,1.4,.5,1)';
+      el.style.transform = '';
+      el.querySelectorAll('.stamp').forEach(s => s.style.opacity = 0);
+      const n = nextCard();
+      if (n) { n.style.transition = 'transform .35s cubic-bezier(.3,1.4,.5,1)'; n.style.transform = ''; }
+      setTimeout(() => { if (active === null) layoutOnly(); }, 360);
+    }
+  };
+  host.addEventListener('pointerup', end);
+  host.addEventListener('pointercancel', end);
+}
+
+function layoutOnly() {
+  state.order.forEach((id, q) => {
+    const el = deck.querySelector(`.card[data-id="${id}"]`);
+    if (!el) return;
+    el.style.transition = '';
+    el.style.transform = `translateY(${q * 14}px) scale(${1 - q * .055})`;
+  });
+}
+
+/* ---------- actions ---------- */
+function fly(card, action, el) {
+  if (state.busy) return;
+  const it = itemOf(el.dataset.id);
+  const restock = action === 'restock';
+  const avail = remaining(it);
+  const step = stepFor(it, restock);
+
+  if (!restock && avail <= 0) {
+    toast(`${it.name} is already empty`, '#fb7185');
+    el.style.transition = 'transform .4s';
+    el.animate(
+      [{ transform: 'translate(0)' }, { transform: 'translate(-14px)' }, { transform: 'translate(12px)' },
+       { transform: 'translate(-8px)' }, { transform: 'translate(0)' }],
+      { duration: 420 }
+    );
+    return;
+  }
+  if (restock && avail >= it.max) {
+    toast(`${it.name} is already full`, '#4ade80');
+    el.style.transition = 'transform .4s';
+    el.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-12px)' }, { transform: 'translateY(0)' }], { duration: 380 });
+    return;
+  }
+
+  const amount = restock ? step : Math.min(step, avail);
+  state.busy = true;
+
+  // Stage one row per card item (replace the earlier row if this item was
+  // already in the round — "the last word wins").
+  const existing = state.staged.findIndex(s => s.id === it.id);
+  const row = { id: it.id, action, amount };
+  if (existing >= 0) state.staged[existing] = row; else state.staged.push(row);
+
+  // animate card off
+  const dir = action === 'use' ? 1 : -1;
+  el.style.transition = 'transform .5s cubic-bezier(.5,0,.8,.4), opacity .4s';
+  el.style.transform = `translate(${dir * 520}px, -56px) rotate(${dir * 26}deg)`;
+  el.style.opacity = 0;
+
+  toast(`${restock ? 'Restock' : 'Use'} ${amount} ${it.unit} · ${it.name} — tap Log round to save`, restock ? '#4ade80' : '#fb7185');
+
+  setTimeout(() => {
+    // move this id to the back of order
+    state.order = state.order.filter(x => x !== it.id);
+    state.order.push(it.id);
+    el.style.transition = 'none';
+    state.busy = false;
+    render();
+    requestAnimationFrame(() => layoutOnly());
+  }, 500);
+}
+
+function toast(msg, color) {
+  const t = document.getElementById('toast');
+  t.innerHTML = `<i style="background:${color || '#a78bfa'}"></i><span>${msg}</span>`;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ---------- commit ---------- */
+document.getElementById('btnSave').addEventListener('click', () => {
+  if (state.staged.length === 0 || state.busy) return;
+  state.busy = true;
+  const count = state.staged.length;
+  // apply all to the items (simulating the real applyAction loop)
+  for (const s of state.staged) {
+    const it = itemOf(s.id);
+    if (!it) continue;
+    it.q = Math.max(0, Math.round((it.q + (s.action === 'restock' ? s.amount : -s.amount)) * 100) / 100);
+    it.last = { ago: 0.001, amt: s.amount };
+  }
+  state.staged = [];
+  state.busy = false;
+  render();
+  toast(`Logged ${count} item${count === 1 ? '' : 's'} — saved`, '#34d399');
+  // add a tiny "saved" state to the counter for a moment
+  const c = document.getElementById('counter');
+  c.querySelector('span').textContent = 'saved';
+  setTimeout(() => { c.querySelector('span').textContent = 'in round'; }, 1800);
+});
+
+document.getElementById('btnClear').addEventListener('click', () => {
+  state.staged = [];
+  render();
+  toast('Round cleared — nothing was saved', '#b4b2d8');
+});
+
+document.getElementById('btnUse').addEventListener('click', () => {
+  const el = topCard();
+  if (el) fly(null, 'use', el);
+});
+document.getElementById('btnRestock').addEventListener('click', () => {
+  const el = topCard();
+  if (el) fly(null, 'restock', el);
+});
+
+/* keyboard: ← restock, → use (matches swipe direction) */
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') document.getElementById('btnUse').click();
+  if (e.key === 'ArrowLeft') document.getElementById('btnRestock').click();
+});
+
+/* ---------- boot ---------- */
+buildOrder();
+render();
+attachDrag();
+</script>
+</body>
+</html>
