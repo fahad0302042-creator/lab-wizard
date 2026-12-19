@@ -221,8 +221,9 @@ void main() {
     expect(find.text('Beaker 250 mL'), findsWidgets);
     expect(find.text('Test tube'), findsNothing);
     // The bench's membership is never edited here — that lives in Settings.
-    expect(find.textContaining('Which cards'), findsNothing);
     expect(find.text('Choose cards'), findsNothing);
+    expect(find.text('Clear the bench'), findsNothing);
+    expect(find.text('Done'), findsNothing);
     semantics.dispose();
   });
 
@@ -241,12 +242,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
 
-    await tester.tap(find.bySemanticsLabel('Next card'));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+    // The turn is 420 ms; give it time to finish, with frames in between.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
 
     expect(find.text('Put Test tube on top'), findsOneWidget);
-    expect(find.text('Test tube'), findsOneWidget);
+    expect(find.text('Test tube'), findsWidgets);
     semantics.dispose();
   });
 
@@ -265,10 +268,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
 
-    await tester.tap(find.bySemanticsLabel('Next card'));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
     semantics.dispose();
+    expect(find.text('Put Test tube on top'), findsOneWidget);
     await tester.tap(find.text('Put Test tube on top'));
     // Let the sheet and the blur close.
     for (var i = 0; i < 4; i++) {

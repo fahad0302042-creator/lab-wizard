@@ -456,7 +456,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
       await _blur.forward(from: 0);
     }
     if (!mounted) return;
-    final picked = await showModalBottomSheet<int>(
+    final picked = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
