@@ -243,9 +243,12 @@ void main() {
     await tester.tap(find.text('Choose cards'));
     await tester.pumpAndSettle();
     expect(find.text('Which cards on the bench?'), findsOneWidget);
-    // The stale ids were filtered out: nothing on the sheet starts ticked.
+    // The stale ids were filtered out: nothing on the sheet starts ticked, so
+    // the confirm button reads 'Clear the bench' until a card is picked.
+    expect(find.text('Clear the bench'), findsOneWidget);
+    await tester.tap(find.text('Beaker 250 mL').last);
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Done'), findsOneWidget);
-    expect(find.text('Clear the bench'), findsNothing);
   });
 
   testWidgets('the deck shows one dot per card and a card counter', (
@@ -270,7 +273,9 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 2));
 
-    await tester.tap(find.byKey(const ValueKey<String>('stock-menu')));
+    await tester.ensureVisible(find.text('Chemicals'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2'));
     await tester.pumpAndSettle();
     expect(find.text('Say what you used'), findsOneWidget);
     await tester.tap(find.text('Say what you used'));
