@@ -3,16 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/aurora_motion.dart';
 import '../core/motion.dart';
 import '../core/notifications/notification_service.dart';
 import '../core/theme/app_theme.dart';
+import '../core/widgets/aurora.dart';
 import '../features/auth/presentation/auth_screen.dart';
-import '../features/dashboard/presentation/dashboard_screen.dart';
-import '../features/inventory/domain/models.dart';
-import '../features/reports/presentation/reports_screen.dart';
-import '../features/scanner/presentation/scanner_screen.dart';
-import '../features/settings/presentation/settings_screen.dart';
-import '../features/shelf/presentation/shelf_screen.dart';
+import '../features/dashboard/presentation/aurora_home_screen.dart';
+import '../features/quicklog/presentation/aurora_quick_log_screen.dart';
+import '../features/shelf/presentation/aurora_shelf_screen.dart';
 import 'home_tabs.dart';
 import 'providers.dart';
 
@@ -27,7 +26,7 @@ class LabWizardApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: LabTheme.light(),
       darkTheme: LabTheme.dark(),
-      themeMode: preferences.themeMode,
+      themeMode: ThemeMode.dark,
       builder: (context, child) {
         final media = MediaQuery.of(context);
         return MediaQuery(
@@ -58,6 +57,14 @@ class _Gate extends ConsumerWidget {
   }
 }
 
+/// The three-tab Aurora shell: a drifting glow behind everything, the active
+/// panel full-bleed, and the floating glass nav pill docked near the bottom.
+///
+/// The old five-tab shell (dashboard, chemicals, apparatus, scanner, reports)
+/// was replaced by Home / Stock / Quick log. Apparatus, scanner, reports,
+/// order plan, Copilot, QR labels and settings all remain reachable: apparatus
+/// and low/empty items from the Home tiles, the QR/session actions from the
+/// stock menu, and settings from the Home avatar.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({required this.user, super.key});
 
@@ -69,7 +76,7 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell>
     with WidgetsBindingObserver {
-  HomeTab _tab = HomeTab.dashboard;
+  HomeTab _tab = HomeTab.home;
 
   @override
   void initState() {
@@ -78,7 +85,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
     Future.microtask(() async {
       await ref.read(inventoryProvider.notifier).bootstrap(widget.user.id);
       await ref.read(notificationServiceProvider).init();
-      if (mounted) await ref.read(preferencesProvider.notifier).refreshDailyReminder();
+      if (mounted) {
+        await ref.read(preferencesProvider.notifier).refreshDailyReminder();
+      }
     });
   }
 
@@ -104,136 +113,171 @@ class _HomeShellState extends ConsumerState<HomeShell>
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      DashboardScreen(onOpenTab: _open),
-      const ShelfScreen(kind: ItemKind.chemical),
-      const ShelfScreen(kind: ItemKind.apparatus),
-      ScannerScreen(active: _tab == HomeTab.scanner),
-      const ReportsScreen(),
+      AuroraHomeScreen(onOpenTab: _open),
+      const AuroraStockScreen(),
+      AuroraQuickLogScreen(onOpenTab: _open),
     ];
     final index = _tab.index;
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Center(
-          // Keep very wide screens readable while allowing a two-column shelf.
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
-            // The stack keeps every tab alive (scroll, search, scroll
-            // position); the arrival widget animates whichever one is now on
-            // screen, so a tab change reads as movement rather than a swap.
-            child: LabTabArrival(
-              index: index,
-              child: IndexedStack(
-                index: index,
-                sizing: StackFit.expand,
-                children: List.generate(
-                  pages.length,
-                  (page) =>
-                      TickerMode(enabled: page == index, child: pages[page]),
-                ),
+
+    return AuroraBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1000),
+              child: Stack(
+                children: [
+                  LabTabArrival(
+                    index: index,
+                    child: IndexedStack(
+                      index: index,
+                      sizing: StackFit.expand,
+                      children: List.generate(
+                        pages.length,
+                        (page) => TickerMode(
+                          enabled: page == index,
+                          child: pages[page],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 22,
+                    right: 22,
+                    bottom: 24,
+                    child: AuroraNavPill(
+                      current: _tab,
+                      onSelected: _open,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        ),
-      ),
-      bottomNavigationBar: _NavBar(
-        current: _tab,
-        onSelected: _open,
-        onSettings: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
         ),
       ),
     );
   }
 }
 
-/// Text-only tabs. Five labels do not fit as icons plus words, and four short
-/// words are faster to read than five glyphs with a guess under each.
-class _NavBar extends StatelessWidget {
-  const _NavBar({
+/// The floating spring-pill navigation from the design: a glass capsule with a
+/// violet→cyan indicator that slides between the three tabs with the overshoot
+/// curve.
+class AuroraNavPill extends StatelessWidget {
+  const AuroraNavPill({
     required this.current,
     required this.onSelected,
-    required this.onSettings,
+    super.key,
   });
 
   final HomeTab current;
   final ValueChanged<HomeTab> onSelected;
-  final VoidCallback onSettings;
 
-  /// Short words, because five tabs at ten pixels have to share a phone's
-  /// width. "GEAR" is the store-room word for apparatus.
   static const _labels = {
-    HomeTab.dashboard: 'HOME',
-    HomeTab.chemicals: 'CHEMS',
-    HomeTab.apparatus: 'GEAR',
-    HomeTab.scanner: 'SCAN',
-    HomeTab.reports: 'REPORTS',
+    HomeTab.home: ('Home', Icons.home_rounded),
+    HomeTab.stock: ('Stock', Icons.layers_rounded),
+    HomeTab.quickLog: ('Quick log', Icons.bolt_rounded),
   };
 
   @override
   Widget build(BuildContext context) {
-    final lab = context.lab;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: lab.bone,
-        border: Border(top: BorderSide(color: lab.hair)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 60,
-          child: Row(
-            children: [
-              for (final tab in HomeTab.values)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: current == tab,
-                    label: _labels[tab],
-                    child: InkResponse(
-                      onTap: () => onSelected(tab),
-                      radius: 40,
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _labels[tab]!,
-                              style: context.label.copyWith(
-                                fontSize: LabType.micro,
-                                letterSpacing: .6,
-                                color: current == tab ? lab.ink : lab.soft,
-                                fontWeight: current == tab
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              width: current == tab ? 14 : 0,
-                              height: 2,
-                              decoration: BoxDecoration(
-                                color: lab.sage,
-                                borderRadius: BorderRadius.circular(1),
-                              ),
-                            ),
-                          ],
+    final entries = HomeTab.values;
+    final index = entries.indexOf(current);
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        height: 64,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final segment = (width - 12) / entries.length;
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(32),
+                color: const Color(0x8C141232),
+                border: Border.all(color: Colors.white.withValues(alpha: .17)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .35),
+                    blurRadius: 28,
+                    offset: const Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: Stack(
+                children: [
+                  AnimatedPositioned(
+                    duration: LabMotion.of(context, Aurora.navDuration),
+                    curve: Aurora.navPill,
+                    left: 6 + segment * index,
+                    top: 6,
+                    bottom: 6,
+                    width: segment,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(26),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xF27C3AED), Color(0xD906B6D4)],
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF7C3AED)
+                                .withValues(alpha: .55),
+                            blurRadius: 24,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ),
-              SizedBox(
-                width: 46,
-                child: IconButton(
-                  tooltip: 'Settings',
-                  onPressed: onSettings,
-                  icon: Icon(Icons.tune, size: 18, color: lab.soft),
-                ),
+                  Row(
+                    children: [
+                      for (final tab in entries)
+                        Expanded(
+                          child: Semantics(
+                            button: true,
+                            selected: tab == current,
+                            label: _labels[tab]!.$1,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => onSelected(tab),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    _labels[tab]!.$2,
+                                    size: 21,
+                                    color: tab == current
+                                        ? Colors.white
+                                        : Colors.white.withValues(alpha: .72),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _labels[tab]!.$1,
+                                    style: TextStyle(
+                                      fontFamily: 'Outfit',
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                      color: tab == current
+                                          ? Colors.white
+                                          : Colors.white.withValues(alpha: .72),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

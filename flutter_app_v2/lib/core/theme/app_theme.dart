@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 
-/// Direction D — "Porcelain".
+/// Aurora Bento — the palette this app ships.
 ///
-/// The store-room layout, re-glazed: cool clinical porcelain instead of warm
-/// paper. The page is a pale mint-grey, rows are near-white, and ink is a deep
-/// blue-green. One accent still carries the whole app — a teal-sage for healthy
-/// stock that only becomes clay or berry when a row actually needs attention.
-/// Colours are exposed through a [LabPalette] theme extension so light and dark
-/// can lerp instead of being switched with booleans.
+/// The design is dark on purpose: a deep midnight-navy page, drifting violet /
+/// cyan / pink glow behind frosted glass cards, and one accent that only turns
+/// amber or rose when a row actually needs attention.
 ///
-/// Every text pair in both faces clears WCAG AA (4.5:1) against the surface it
-/// actually sits on. `test/porcelain_palette_test.dart` holds the exact hexes
-/// and fails the build if a future tweak drops a flag word below that line.
+/// The names [bone], [card] and [ink] are kept from the previous Porcelain
+/// theme so every existing screen re-skins from this one file: `bone` is the
+/// page, `card` is the opaque surface colour used behind glass (and the colour
+/// contrast is measured against), `ink` is primary text, `soft` is secondary.
+///
+/// Every text pair clears WCAG AA (4.5:1) against [card] and [bone]; the exact
+/// hexes live in `test/aurora_palette_test.dart`, so a future tweak cannot
+/// quietly make a flag word unreadable.
 @immutable
 class LabPalette extends ThemeExtension<LabPalette> {
   const LabPalette({
@@ -23,12 +25,16 @@ class LabPalette extends ThemeExtension<LabPalette> {
     required this.sage,
     required this.clay,
     required this.berry,
+    required this.violet,
+    required this.cyan,
+    required this.pink,
+    required this.amber,
   });
 
-  /// Page background.
+  /// Page background — midnight navy.
   final Color bone;
 
-  /// Row and sheet surface.
+  /// Row and sheet surface (opaque). Glass adds translucency on top.
   final Color card;
 
   /// Primary text.
@@ -37,7 +43,7 @@ class LabPalette extends ThemeExtension<LabPalette> {
   /// Secondary text and quiet labels.
   final Color soft;
 
-  /// Hairline dividers.
+  /// Hairline dividers and glass borders.
   final Color hair;
 
   /// Healthy stock.
@@ -48,6 +54,12 @@ class LabPalette extends ThemeExtension<LabPalette> {
 
   /// Empty.
   final Color berry;
+
+  /// Aurora accents used for the hero gradient and tile tints.
+  final Color violet;
+  final Color cyan;
+  final Color pink;
+  final Color amber;
 
   /// A state colour at background strength. Used to tint a whole row, so a
   /// problem can be spotted by sweeping a thumb down the list without reading
@@ -63,38 +75,31 @@ class LabPalette extends ThemeExtension<LabPalette> {
     StockSignal.empty => berry,
   };
 
-  /// Porcelain, daylight face.
+  /// Aurora, the pair the app runs on.
   ///
-  /// The accents are deliberately deeper than they look in isolation: a flag
-  /// word is ten pixels tall, so sage and clay have to hold 4.5:1 on *both* the
-  /// near-white row and the mint-grey page behind it.
-  static const porcelainLight = LabPalette(
-    bone: Color(0xFFE8EFED),
-    card: Color(0xFFFAFCFB),
-    ink: Color(0xFF16211F),
-    soft: Color(0xFF5A6C65),
-    hair: Color(0xFFD2DDDB),
-    sage: Color(0xFF2A7460),
-    clay: Color(0xFF8E5B22),
-    berry: Color(0xFFAE3F4E),
+  /// The accents are lifted far enough above the near-black surfaces that the
+  /// ten-pixel flag words hold 4.5:1 on both the row and the page behind it.
+  static const aurora = LabPalette(
+    bone: Color(0xFF06070F),
+    card: Color(0xFF12102E),
+    ink: Color(0xFFFFFFFF),
+    soft: Color(0xFFB4B2D8),
+    hair: Color(0xFF2A2850),
+    sage: Color(0xFF34D399),
+    clay: Color(0xFFFBBF24),
+    berry: Color(0xFFFB7185),
+    violet: Color(0xFF7C3AED),
+    cyan: Color(0xFF06B6D4),
+    pink: Color(0xFFEC4899),
+    amber: Color(0xFFF59E0B),
   );
 
-  /// Porcelain after dark: the same cool cast dropped to near-black, with the
-  /// accents lifted so they glow instead of disappearing.
-  static const porcelainDark = LabPalette(
-    bone: Color(0xFF0E1615),
-    card: Color(0xFF162020),
-    ink: Color(0xFFE5EFEC),
-    soft: Color(0xFF829691),
-    hair: Color(0xFF253230),
-    sage: Color(0xFF5FB89D),
-    clay: Color(0xFFD6A25F),
-    berry: Color(0xFFDE7C88),
-  );
+  /// Aurora is night-only. The light slot is the same palette so the theme
+  /// never flashes a pale page for a frame, whatever the system reports.
+  static const auroraLight = aurora;
 
-  /// The pair the app runs on.
-  static const light = porcelainLight;
-  static const dark = porcelainDark;
+  static const light = aurora;
+  static const dark = aurora;
 
   @override
   LabPalette copyWith({
@@ -106,6 +111,10 @@ class LabPalette extends ThemeExtension<LabPalette> {
     Color? sage,
     Color? clay,
     Color? berry,
+    Color? violet,
+    Color? cyan,
+    Color? pink,
+    Color? amber,
   }) => LabPalette(
     bone: bone ?? this.bone,
     card: card ?? this.card,
@@ -115,6 +124,10 @@ class LabPalette extends ThemeExtension<LabPalette> {
     sage: sage ?? this.sage,
     clay: clay ?? this.clay,
     berry: berry ?? this.berry,
+    violet: violet ?? this.violet,
+    cyan: cyan ?? this.cyan,
+    pink: pink ?? this.pink,
+    amber: amber ?? this.amber,
   );
 
   @override
@@ -129,12 +142,15 @@ class LabPalette extends ThemeExtension<LabPalette> {
       sage: Color.lerp(sage, other.sage, t)!,
       clay: Color.lerp(clay, other.clay, t)!,
       berry: Color.lerp(berry, other.berry, t)!,
+      violet: Color.lerp(violet, other.violet, t)!,
+      cyan: Color.lerp(cyan, other.cyan, t)!,
+      pink: Color.lerp(pink, other.pink, t)!,
+      amber: Color.lerp(amber, other.amber, t)!,
     );
   }
 
   /// Value equality, so an animating palette compares by colour rather than by
-  /// identity. `lerp(t: 0)` and `lerp(t: 1)` then land exactly on the faces they
-  /// started from instead of allocating a look-alike.
+  /// identity.
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
@@ -146,17 +162,32 @@ class LabPalette extends ThemeExtension<LabPalette> {
         other.hair == hair &&
         other.sage == sage &&
         other.clay == clay &&
-        other.berry == berry;
+        other.berry == berry &&
+        other.violet == violet &&
+        other.cyan == cyan &&
+        other.pink == pink &&
+        other.amber == amber;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(bone, card, ink, soft, hair, sage, clay, berry);
+  int get hashCode => Object.hash(
+    bone,
+    card,
+    ink,
+    soft,
+    hair,
+    sage,
+    clay,
+    berry,
+    violet,
+    cyan,
+    pink,
+    amber,
+  );
 }
 
-/// The size ladder. Five steps, fixed. Anything on screen picks one of these
-/// rather than inventing a number — that is what makes a screen read as loud,
-/// quiet and in between instead of uniformly medium.
+/// The size ladder. Fixed steps, so a screen reads as loud, quiet and in
+/// between instead of uniformly medium.
 abstract final class LabType {
   /// Eyebrows, units, flag words.
   static const micro = 10.0;
@@ -181,20 +212,21 @@ enum StockSignal { fine, order, empty }
 
 extension LabThemeX on BuildContext {
   LabPalette get lab => Theme.of(this).extension<LabPalette>()!;
-  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+  bool get isDark => true;
 
-  /// Handwritten asides — dates, hints, empty states.
+  /// Quiet asides — dates, hints, empty states. Outfit light, slightly spaced.
   TextStyle get aside => TextStyle(
-    fontFamily: 'Caveat',
-    fontSize: 17,
-    height: 1.1,
+    fontFamily: 'Outfit',
+    fontSize: 15,
+    height: 1.25,
+    fontWeight: FontWeight.w300,
+    letterSpacing: .1,
     color: lab.soft,
   );
 
-  /// Item names. A clean sans: handwriting gives the app its character through
-  /// asides and titles, but forty chemical names in a scrawl is tiring, and a
-  /// name has to survive being read at arm's length across a bench.
+  /// Item names. Outfit medium-semibold: reads clean down a long shelf.
   TextStyle get itemName => TextStyle(
+    fontFamily: 'Outfit',
     fontSize: LabType.body,
     height: 1.15,
     letterSpacing: -.2,
@@ -202,17 +234,20 @@ extension LabThemeX on BuildContext {
     color: lab.ink,
   );
 
-  /// Chemical formulas and categories.
+  /// Chemical formulas and categories — monospaced, like a label on a bottle.
   TextStyle get formula => TextStyle(
-    fontSize: 12.5,
+    fontFamily: 'JetBrainsMono',
+    fontSize: 12,
     height: 1.2,
     letterSpacing: .1,
+    fontWeight: FontWeight.w500,
     color: lab.soft,
   );
 
   /// Small spaced capitals used for eyebrows, units and flag words. Ten is the
   /// floor: anything smaller is unreadable on a phone held at arm's length.
   TextStyle get label => TextStyle(
+    fontFamily: 'Outfit',
     fontSize: LabType.micro,
     height: 1.1,
     letterSpacing: 1.1,
@@ -223,6 +258,7 @@ extension LabThemeX on BuildContext {
   /// Quantities. Tabular figures so a column of numbers lines up and never
   /// reflows while animating.
   TextStyle get figure => TextStyle(
+    fontFamily: 'Outfit',
     fontSize: LabType.body,
     height: 1.05,
     letterSpacing: -.4,
@@ -233,22 +269,26 @@ extension LabThemeX on BuildContext {
 }
 
 abstract final class LabTheme {
-  static ThemeData light() => _build(Brightness.light, LabPalette.light);
+  static ThemeData light() => _build(Brightness.dark, LabPalette.light);
   static ThemeData dark() => _build(Brightness.dark, LabPalette.dark);
 
   static ThemeData _build(Brightness brightness, LabPalette lab) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: lab.sage,
-      brightness: brightness,
+      seedColor: lab.violet,
+      brightness: Brightness.dark,
     ).copyWith(
       surface: lab.bone,
-      primary: lab.ink,
-      secondary: lab.sage,
+      primary: lab.violet,
+      secondary: lab.cyan,
       error: lab.berry,
       onSurface: lab.ink,
     );
 
-    final base = ThemeData(brightness: brightness, useMaterial3: true);
+    final base = ThemeData(
+      brightness: Brightness.dark,
+      useMaterial3: true,
+      fontFamily: 'Outfit',
+    );
 
     return base.copyWith(
       colorScheme: scheme,
@@ -257,18 +297,32 @@ abstract final class LabTheme {
       extensions: [lab],
       splashFactory: InkSparkle.splashFactory,
       textTheme: base.textTheme.apply(
+        fontFamily: 'Outfit',
         bodyColor: lab.ink,
         displayColor: lab.ink,
       ),
       dividerTheme: DividerThemeData(color: lab.hair, thickness: 1, space: 1),
       iconTheme: IconThemeData(color: lab.ink, size: 21),
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        foregroundColor: lab.ink,
+        titleTextStyle: TextStyle(
+          fontFamily: 'Outfit',
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -.3,
+          color: lab.ink,
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: false,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 10),
-        hintStyle: TextStyle(color: lab.soft.withValues(alpha: .8)),
+        hintStyle: TextStyle(color: lab.soft.withValues(alpha: .75)),
         labelStyle: TextStyle(color: lab.soft, fontSize: 13),
-        floatingLabelStyle: TextStyle(color: lab.sage, fontSize: 13),
+        floatingLabelStyle: TextStyle(color: lab.cyan, fontSize: 13),
         border: UnderlineInputBorder(
           borderSide: BorderSide(color: lab.hair, width: 1.2),
         ),
@@ -276,7 +330,7 @@ abstract final class LabTheme {
           borderSide: BorderSide(color: lab.hair, width: 1.2),
         ),
         focusedBorder: UnderlineInputBorder(
-          borderSide: BorderSide(color: lab.sage, width: 1.6),
+          borderSide: BorderSide(color: lab.cyan, width: 1.6),
         ),
         errorBorder: UnderlineInputBorder(
           borderSide: BorderSide(color: lab.berry, width: 1.2),
@@ -287,13 +341,14 @@ abstract final class LabTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: lab.ink,
-          foregroundColor: lab.bone,
+          backgroundColor: lab.violet,
+          foregroundColor: Colors.white,
           elevation: 0,
           minimumSize: const Size(0, 50),
           padding: const EdgeInsets.symmetric(horizontal: 22),
           textStyle: const TextStyle(
-            fontSize: 13.5,
+            fontFamily: 'Outfit',
+            fontSize: 14,
             fontWeight: FontWeight.w600,
             letterSpacing: .2,
           ),
@@ -304,7 +359,11 @@ abstract final class LabTheme {
         style: TextButton.styleFrom(
           foregroundColor: lab.ink,
           minimumSize: const Size(0, 44),
-          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(
+            fontFamily: 'Outfit',
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -313,35 +372,44 @@ abstract final class LabTheme {
           minimumSize: const Size(0, 46),
           side: BorderSide(color: lab.hair, width: 1.2),
           shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(
+            fontFamily: 'Outfit',
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: lab.ink,
-        contentTextStyle: TextStyle(color: lab.bone, fontSize: 13),
+        backgroundColor: const Color(0xFF1E1B4B),
+        contentTextStyle: const TextStyle(
+          fontFamily: 'Outfit',
+          color: Colors.white,
+          fontSize: 13.5,
+        ),
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: lab.bone,
+        backgroundColor: lab.card,
         surfaceTintColor: Colors.transparent,
         showDragHandle: false,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: lab.card,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         titleTextStyle: TextStyle(
+          fontFamily: 'Outfit',
           color: lab.ink,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
+          fontSize: 19,
+          fontWeight: FontWeight.w600,
           letterSpacing: -.3,
         ),
-        contentTextStyle: TextStyle(color: lab.soft, fontSize: 13.5),
+        contentTextStyle: TextStyle(color: lab.soft, fontSize: 14),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {

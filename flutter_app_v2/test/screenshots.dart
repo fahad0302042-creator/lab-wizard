@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lab_wizard_v2/app/home_tabs.dart';
 import 'package:lab_wizard_v2/app/providers.dart';
 import 'package:lab_wizard_v2/core/theme/app_theme.dart';
 import 'package:lab_wizard_v2/core/widgets/glass_jar.dart';
@@ -13,6 +14,10 @@ import 'package:lab_wizard_v2/features/copilot/presentation/copilot_screen.dart'
 import 'package:lab_wizard_v2/features/reports/domain/monthly_report.dart';
 import 'package:lab_wizard_v2/features/reports/presentation/usage_bars.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/item_sheet.dart';
+import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen.dart';
+import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_screen.dart';
+import 'package:lab_wizard_v2/features/quicklog/presentation/aurora_quick_log_screen.dart';
+import 'package:lab_wizard_v2/core/widgets/aurora.dart';
 
 /// Screenshots of the real widgets, rendered on a runner and uploaded as an
 /// artifact so a phone-only review can see the UI without installing it.
@@ -115,6 +120,87 @@ void main() {
     );
   });
 
+  testWidgets('aurora home', (tester) async {
+    await _setUpView(tester);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const ValueKey<String>('shot'),
+        child: ProviderScope(
+          overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
+          child: _app(
+            dark: true,
+            child: const AuroraBackdrop(
+              animate: false,
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                body: AuroraHomeScreen(onOpenTab: _noopTab),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    await expectLater(
+      find.byKey(const ValueKey<String>('shot')),
+      matchesGoldenFile('goldens/aurora_home.png'),
+    );
+  });
+
+  testWidgets('aurora stock', (tester) async {
+    await _setUpView(tester);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const ValueKey<String>('shot'),
+        child: ProviderScope(
+          overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
+          child: _app(
+            dark: true,
+            child: const AuroraBackdrop(
+              animate: false,
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                body: AuroraStockScreen(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    await expectLater(
+      find.byKey(const ValueKey<String>('shot')),
+      matchesGoldenFile('goldens/aurora_stock.png'),
+    );
+  });
+
+  testWidgets('aurora quick log', (tester) async {
+    await _setUpView(tester);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const ValueKey<String>('shot'),
+        child: ProviderScope(
+          overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
+          child: _app(
+            dark: true,
+            child: const AuroraBackdrop(
+              animate: false,
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                body: AuroraQuickLogScreen(onOpenTab: _noopTab),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    await expectLater(
+      find.byKey(const ValueKey<String>('shot')),
+      matchesGoldenFile('goldens/aurora_quicklog.png'),
+    );
+  });
+
   for (final dark in [false, true]) {
     testWidgets('porcelain ${dark ? 'dark' : 'light'}', (tester) async {
       await _setUpView(tester);
@@ -132,15 +218,24 @@ void main() {
   }
 }
 
-/// The two OFL faces the app bundles. Without them the test font draws every
+/// The OFL faces the app bundles. Without them the test font draws every
 /// glyph as a box, which makes a screenshot worthless.
 Future<void> _loadFonts() async {
+  final outfit = FontLoader('Outfit')
+    ..addFont(rootBundle.load('assets/fonts/Outfit-Variable.ttf'));
+  final mono = FontLoader('JetBrainsMono')
+    ..addFont(rootBundle.load('assets/fonts/JetBrainsMono-Variable.ttf'));
   final caveat = FontLoader('Caveat')
     ..addFont(rootBundle.load('assets/fonts/Caveat-Variable.ttf'));
   final kalam = FontLoader('Kalam')
     ..addFont(rootBundle.load('assets/fonts/Kalam-Regular.ttf'))
     ..addFont(rootBundle.load('assets/fonts/Kalam-Bold.ttf'));
-  await Future.wait([caveat.load(), kalam.load()]);
+  await Future.wait([
+    outfit.load(),
+    mono.load(),
+    caveat.load(),
+    kalam.load(),
+  ]);
 }
 
 Future<void> _setUpView(WidgetTester tester) async {
@@ -149,21 +244,21 @@ Future<void> _setUpView(WidgetTester tester) async {
   addTearDown(tester.view.reset);
 }
 
-/// The app's theme, with Kalam standing in for the system sans so the copy is
-/// legible in a golden.
+/// The app's theme with the bundled Outfit face as the base, so the copy is
+/// legible in a golden (the test environment has no system sans).
 ///
-/// Button labels are the exception: the app leaves them on the device's own
-/// font on purpose, and a test has no device font — they would render as a row
-/// of boxes. They are swapped onto Kalam here, and nowhere else.
+/// Button labels are the exception: the app leaves them on the theme's font,
+/// and a test has no device font — they would render as a row of boxes. They
+/// are swapped onto Outfit here, and nowhere else.
 ThemeData _themeForShots(ThemeData base) {
   ButtonStyle? relabel(ButtonStyle? style) => style?.copyWith(
     textStyle: const WidgetStatePropertyAll<TextStyle?>(
-      TextStyle(fontFamily: 'Kalam', fontSize: 13, fontWeight: FontWeight.w600),
+      TextStyle(fontFamily: 'Outfit', fontSize: 13, fontWeight: FontWeight.w600),
     ),
   );
   return base.copyWith(
-    textTheme: base.textTheme.apply(fontFamily: 'Kalam'),
-    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: 'Kalam'),
+    textTheme: base.textTheme.apply(fontFamily: 'Outfit'),
+    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: 'Outfit'),
     filledButtonTheme: FilledButtonThemeData(
       style: relabel(base.filledButtonTheme.style),
     ),
@@ -184,7 +279,7 @@ Widget _app({required bool dark, required Widget child}) {
     // Buttons and other widgets that inherit rather than read the theme would
     // otherwise fall back to the test font, which draws every glyph as a box.
     builder: (context, route) => DefaultTextStyle.merge(
-      style: const TextStyle(fontFamily: 'Kalam'),
+      style: const TextStyle(fontFamily: 'Outfit'),
       child: route ?? const SizedBox.shrink(),
     ),
     home: child,
@@ -469,6 +564,8 @@ const _rows = <ItemView>[
 ];
 
 /// One shelf's worth of data, so the sheet can be rendered without a database.
+void _noopTab(HomeTab _) {}
+
 class _DemoInventory extends InventoryController {
   @override
   InventoryState build() => InventoryState(

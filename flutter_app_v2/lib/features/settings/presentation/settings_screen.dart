@@ -40,14 +40,14 @@ class SettingsScreen extends ConsumerWidget {
           Text(auth.user?.email ?? '', style: context.formula),
           const SizedBox(height: 22),
           Text('APPEARANCE', style: context.label),
-          SwitchListTile(
+          // Aurora is a night-only design: the page, glass and accents are
+          // tuned for a dark room. The palette never flashes light, whatever
+          // the system theme says.
+          const ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Desk-lamp mode'),
-            subtitle: const Text('Dark paper for the evening shift'),
-            value: preferences.themeMode == ThemeMode.dark,
-            onChanged: (value) => ref
-                .read(preferencesProvider.notifier)
-                .setTheme(value ? ThemeMode.dark : ThemeMode.light),
+            leading: Icon(Icons.dark_mode_outlined, size: 20),
+            title: Text('Aurora dark'),
+            subtitle: Text('The Aurora Bento design ships dark-only'),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
