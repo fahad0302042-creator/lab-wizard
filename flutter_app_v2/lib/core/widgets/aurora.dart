@@ -39,7 +39,9 @@ class _AuroraBackdropState extends State<AuroraBackdrop>
     with SingleTickerProviderStateMixin {
   late final AnimationController _drift = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 14),
+    // The mock-up drifts over 14 s; 9 s keeps the same slow feel while being
+    // clearly alive when you glance at the screen.
+    duration: const Duration(seconds: 9),
   );
 
   @override
@@ -81,6 +83,8 @@ class _AuroraBackdropState extends State<AuroraBackdrop>
           child: AnimatedBuilder(
             animation: _drift,
             builder: (context, _) => CustomPaint(
+              isComplex: true,
+              willChange: true,
               painter: _AuroraPainter(
                 progress: _drift.value,
                 violet: lab.violet,
@@ -115,38 +119,41 @@ class _AuroraPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final t = Curves.easeInOut.transform(progress);
+    final span = math.max(size.width, size.height);
     // The three blobs from the design: violet top-left, cyan right-middle,
-    // pink bottom-left. The CSS blurred 300 px circles; a radial gradient that
-    // fades to transparent is the cheap equivalent — no blur layer at all.
+    // pink bottom-left. The CSS blurred 300 px circles with
+    // `translate(70px,-90px) scale(1.3)`; a radial gradient fading to
+    // transparent is the cheap equivalent — no blur layer at all — and the
+    // drift is made deliberately readable so the page feels alive.
     _blob(
       canvas,
       size,
-      color: violet.withValues(alpha: .30 * intensity),
+      color: violet.withValues(alpha: .46 * intensity),
       center: Offset(
-        size.width * (-.05 + .10 * t),
-        size.height * (.16 - .08 * t),
+        size.width * (-.10 + .18 * t),
+        size.height * (.14 - .12 * t),
       ),
-      radius: math.max(size.width, size.height) * .56 * (1 + .14 * t),
+      radius: span * (.58 + .20 * t),
     );
     _blob(
       canvas,
       size,
-      color: cyan.withValues(alpha: .18 * intensity),
+      color: cyan.withValues(alpha: .32 * intensity),
       center: Offset(
-        size.width * (1.0 - .10 * (1 - t)),
-        size.height * (.60 + .06 * t),
+        size.width * (1.06 - .18 * t),
+        size.height * (.58 + .12 * t),
       ),
-      radius: math.max(size.width, size.height) * .52 * (1 + .12 * (1 - t)),
+      radius: span * (.52 + .16 * (1 - t)),
     );
     _blob(
       canvas,
       size,
-      color: pink.withValues(alpha: .14 * intensity),
+      color: pink.withValues(alpha: .24 * intensity),
       center: Offset(
-        size.width * (.10 + .08 * t),
-        size.height * (.94 - .04 * t),
+        size.width * (.12 + .14 * t),
+        size.height * (.96 - .10 * t),
       ),
-      radius: math.max(size.width, size.height) * .46 * (1 + .10 * t),
+      radius: span * (.44 + .16 * t),
     );
   }
 
@@ -160,9 +167,9 @@ class _AuroraPainter extends CustomPainter {
     final paint = Paint()
       ..shader = ui.Gradient.radial(center, radius, [
         color,
-        color.withValues(alpha: color.a * .45),
+        color.withValues(alpha: color.a * .55),
         color.withValues(alpha: 0),
-      ], const [0, .45, 1]);
+      ], const [0, .5, 1]);
     canvas.drawRect(Offset.zero & size, paint);
   }
 

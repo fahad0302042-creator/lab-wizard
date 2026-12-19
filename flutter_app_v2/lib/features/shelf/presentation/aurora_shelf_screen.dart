@@ -20,12 +20,16 @@ import 'qr_labels_screen.dart';
 
 /// Aurora Bento — Stock.
 ///
-/// One shelf for everything (chemicals and apparatus together): filter chips,
-/// expandable rows with a fill bar, −/+ stepping and the Dial sheet. Every
+/// One shelf screen used by both the **Chems** and **Gear** tabs: filter chips,
+/// expandable rows with a fill bar, −/+ stepping and the Dial sheet. Passing a
+/// [kind] narrows it to chemicals or apparatus; omitting it shows both. Every
 /// mutation goes through [InventoryProvider.applyAction], so the offline outbox,
 /// undo, correction and low-stock alerts behave exactly as before.
 class AuroraStockScreen extends ConsumerStatefulWidget {
-  const AuroraStockScreen({super.key});
+  const AuroraStockScreen({this.kind, super.key});
+
+  /// Which shelf this tab shows. Null shows everything.
+  final ItemKind? kind;
 
   @override
   ConsumerState<AuroraStockScreen> createState() => _AuroraStockScreenState();
@@ -46,11 +50,16 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
     super.dispose();
   }
 
+  bool get _isChemical => widget.kind == ItemKind.chemical;
+  bool get _isApparatus => widget.kind == ItemKind.apparatus;
+
   List<ItemView> _items(InventoryState state) {
     final query = _search.text.trim().toLowerCase();
     final all = <ItemView>[
-      ...state.chemicals.map(ItemView.fromChemical),
-      ...state.apparatus.map(ItemView.fromApparatus),
+      if (widget.kind == null || _isChemical)
+        ...state.chemicals.map(ItemView.fromChemical),
+      if (widget.kind == null || _isApparatus)
+        ...state.apparatus.map(ItemView.fromApparatus),
     ];
     final filtered = all.where((item) {
       final signal = item.metrics.signal;
@@ -210,9 +219,16 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
     final state = ref.watch(inventoryProvider);
     final items = _items(state);
     final all = <ItemView>[
-      ...state.chemicals.map(ItemView.fromChemical),
-      ...state.apparatus.map(ItemView.fromApparatus),
+      if (widget.kind == null || _isChemical)
+        ...state.chemicals.map(ItemView.fromChemical),
+      if (widget.kind == null || _isApparatus)
+        ...state.apparatus.map(ItemView.fromApparatus),
     ];
+    final title = switch (widget.kind) {
+      ItemKind.chemical => 'Chemicals',
+      ItemKind.apparatus => 'Apparatus',
+      null => 'All stock',
+    };
     return Stack(
       children: [
         RefreshIndicator(
@@ -235,10 +251,7 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                             children: [
                               Text('Inventory', style: context.auroraEyebrow),
                               const SizedBox(height: 2),
-                              Text(
-                                'Chemical stock',
-                                style: context.auroraTitle,
-                              ),
+                              Text(title, style: context.auroraTitle),
                             ],
                           ),
                         ),
@@ -338,15 +351,23 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                             _search.text.trim().isNotEmpty ||
                                     _filter != _StockFilter.all
                                 ? 'Nothing matches that filter'
+                                : _isApparatus
+                                ? 'No apparatus on the shelf yet'
+                                : _isChemical
+                                ? 'No chemicals on the shelf yet'
                                 : 'The shelf is empty',
                             style: context.aside.copyWith(fontSize: 17),
                           ),
                           const SizedBox(height: 12),
                           OutlinedButton.icon(
-                            onPressed: () =>
-                                showAuroraAddItemSheet(context, ItemKind.chemical),
+                            onPressed: () => showAuroraAddItemSheet(
+                              context,
+                              widget.kind ?? ItemKind.chemical,
+                            ),
                             icon: const Icon(Icons.add_rounded, size: 18),
-                            label: const Text('Add a reagent'),
+                            label: Text(
+                              _isApparatus ? 'Add apparatus' : 'Add a reagent',
+                            ),
                           ),
                         ],
                       ),

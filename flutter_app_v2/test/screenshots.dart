@@ -160,7 +160,7 @@ void main() {
               animate: false,
               child: Scaffold(
                 backgroundColor: Colors.transparent,
-                body: AuroraStockScreen(),
+                body: AuroraStockScreen(kind: ItemKind.chemical),
               ),
             ),
           ),

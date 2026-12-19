@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lab_wizard_v2/app/app.dart';
+import 'package:lab_wizard_v2/app/home_tabs.dart';
 import 'package:lab_wizard_v2/app/providers.dart';
 import 'package:lab_wizard_v2/core/theme/app_theme.dart';
 import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen.dart';
@@ -75,11 +77,11 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      _host(const AuroraStockScreen()),
+      _host(const AuroraStockScreen(kind: ItemKind.chemical)),
     );
     await tester.pump(const Duration(seconds: 2));
 
-    expect(find.text('Chemical stock'), findsOneWidget);
+    expect(find.text('Chemicals'), findsOneWidget);
     expect(find.text('Hydrochloric acid'), findsOneWidget);
 
     await tester.tap(find.text('Hydrochloric acid'));
@@ -105,10 +107,37 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
 
     expect(find.text('Swipe to update'), findsOneWidget);
+    // The gesture is spelled out on the screen, not only in the docs.
+    expect(find.text('Right = Use'), findsOneWidget);
+    expect(find.text('Left = Restock'), findsOneWidget);
     expect(find.text('Use'), findsOneWidget);
     expect(find.text('Restock'), findsOneWidget);
-    // The empty item sorts to the top of the deck.
+    // The empty item sorts to the top of the deck and is the only one shown.
     expect(find.text('Sodium hydroxide'), findsOneWidget);
+    expect(find.text('Hydrochloric acid'), findsNothing);
+  });
+
+  testWidgets('all six tabs are back in the navigation pill', (tester) async {
+    expect(HomeTab.values.length, 6);
+    var picked = HomeTab.home;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: LabTheme.dark(),
+        home: Scaffold(
+          body: Center(
+            child: AuroraNavPill(
+              current: HomeTab.home,
+              onSelected: (tab) => picked = tab,
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final label in ['HOME', 'CHEMS', 'GEAR', 'LOG', 'SCAN', 'REPORTS']) {
+      expect(find.text(label), findsOneWidget, reason: '$label tab is missing');
+    }
+    await tester.tap(find.text('GEAR'));
+    expect(picked, HomeTab.apparatus);
   });
 
   testWidgets('the dial amount is a fraction of the available range', (

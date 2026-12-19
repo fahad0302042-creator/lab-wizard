@@ -1,21 +1,23 @@
 # Lab Wizard 2 — Aurora Bento design spec
 
-Direction **Aurora Bento** — the dark, glassy, three-tab design.
+Direction **Aurora Bento** — the dark, glassy, six-tab design.
 This file is the contract the code builds against. No database changes are required.
 
 ## 1. Shape of the app
 
-| Tab | Idea | What it does |
-|---|---|---|
-| **Home** | Bento dashboard | Stock-health ring, running low / out of stock counters, weekly usage bars, apparatus total, most used, live activity. Tapping a tile expands it into a full-screen detail. |
-| **Stock** | Accordion + Soft Dial | Filter chips (All / Healthy / Low / Empty), expandable rows with a fill bar, − / + stepping, and the **Dial** sheet: a 270° rotary knob + tank preview that doses before you commit. |
-| **Quick log** | Card stack | A swipe deck (swipe **right = Use**, **left = Restock**, same directions as the shelf has always used), with USE / RESTOCK stamps and two round buttons. |
+All five original tabs are back, with the Aurora card-stack added as **Log**:
 
-The old five-tab shell (dashboard, chemicals, apparatus, scanner, reports) was
-replaced by these three. Apparatus, scanner, reports, order plan, Copilot, QR
-labels, sessions and settings are all still reachable: apparatus and low/empty
-items from the Home tiles, the add/session/order/QR actions from the stock menu
-(the count button in the Stock header), settings from the Home avatar.
+| Tab | Pill label | Idea | What it does |
+|---|---|---|---|
+| **Home** | `HOME` | Bento dashboard | Stock-health ring, running low / out of stock counters, weekly usage bars, apparatus total, most used, live activity. Tapping a tile expands it into a full-screen detail. |
+| **Chemicals** | `CHEMS` | Accordion + Soft Dial | Filter chips (All / Healthy / Low / Empty), expandable rows with a fill bar, − / + stepping, and the **Dial** sheet: a 270° rotary knob + tank preview that doses before you commit. |
+| **Apparatus** | `GEAR` | Same shelf, apparatus only | The same accordion and Dial sheet, filtered to `ItemKind.apparatus`; stepping logs breakage/restock per piece. |
+| **Quick log** | `LOG` | Card stack | A swipe deck (swipe **right = Use**, **left = Restock**, same directions as the shelf has always used), with USE / RESTOCK stamps and two round buttons. |
+| **Scanner** | `SCAN` | QR scanner | The existing `ScannerScreen`, kept alive and paused (`active:`) when the tab is not visible. |
+| **Reports** | `REPORTS` | Reports & order plan | The existing `ReportsScreen`: monthly use, PDF/share, order plan. |
+
+Order plan, Copilot, QR labels, sessions and settings remain reachable from the
+Home tiles, the stock overflow menu and the Home avatar.
 
 ## 2. Palette — Aurora (dark-only)
 
@@ -49,9 +51,10 @@ The HTML mock-up's `backdrop-filter: blur(22px)` on every card is replaced by
 shadow, one draw call. Real `BackdropFilter` is reserved for `GlassCard(frosted:
 true)` (the floating nav pill uses the plain glass look too — it sits over a
 static page gradient). The three aurora blobs are painted by
-`AuroraBackdrop` as radial gradients on a `RepaintBoundary`, drifting on a slow
-14 s loop (CSS `blobs` / `blob` keyframes), stopped under reduced motion or when
-the tab is not visible (`TickerMode`).
+`AuroraBackdrop` as radial gradients on a `RepaintBoundary`, drifting on a 9 s
+ease-in-out loop at readable opacity (violet .46, cyan .32, pink .24), so the
+background is plainly alive at a glance. Drift stops only under reduced motion
+(Settings → Reduce motion, or Android's "Remove animations").
 
 Curves are lifted from the mock-up into `core/aurora_motion.dart`:
 
@@ -63,7 +66,7 @@ Curves are lifted from the mock-up into `core/aurora_motion.dart`:
 | Tab panel slide | `cubic-bezier(.2,.9,.2,1)` | 700 ms / 450 ms fade |
 | Dial knob / tank | `cubic-bezier(.3,1.3,.4,1)` | 450–520 ms |
 | Consume/Restock toggle | `cubic-bezier(.34,1.6,.5,1)` | 400–650 ms |
-| Card fly-out | `cubic-bezier(.5,0,.8,.4)` | 550 ms |
+| Card fly-out | `cubic-bezier(.5,0,.8,.4)` | 480 ms |
 | Count-up | quartic ease-out `1-(1-p)^4` | 500–1300 ms |
 
 Reduced motion (`preferences.reduceMotion` or Android's "remove animations")
@@ -87,3 +90,22 @@ dashboard's "needs attention" count never includes items with no limit.
   works and the jar reads full instead of clamping.
 - Quick-log deck is prioritised (empty → low → the rest, alphabetical) and
   capped at 10 cards, so a 200-chemical shelf is not 200 swipes.
+
+## 5. Quick log, in plain words
+
+The **LOG** tab is a little deck of cards, one item per card.
+
+1. **Read the top card.** It shows the item, its status, how much is left and
+   a ring with the percentage full.
+2. **Swipe it right** (or tap **Use**) to log that you used some — one step is
+   10% of the bottle's original size for a chemical, or 1 piece of apparatus.
+3. **Swipe it left** (or tap **Restock**) to log a restock — 20% of the
+   original size, or 1 piece.
+4. While you drag, a **USE** or **RESTOCK** stamp fades in on the card so you
+   can see which way it will go; let go early and the card springs back.
+5. The card flies off, the next one rises to the top, and a small toast under
+   the deck says what was logged — tap **Undo** to take it back.
+
+The card in front is the only one that ever shows its contents; the cards
+behind it are solid dark plates that peek out beneath its bottom edge, so the
+stack reads as a stack rather than a jumble of overlapping text.

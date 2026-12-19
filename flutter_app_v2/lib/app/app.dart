@@ -10,7 +10,10 @@ import '../core/theme/app_theme.dart';
 import '../core/widgets/aurora.dart';
 import '../features/auth/presentation/auth_screen.dart';
 import '../features/dashboard/presentation/aurora_home_screen.dart';
+import '../features/inventory/domain/models.dart';
 import '../features/quicklog/presentation/aurora_quick_log_screen.dart';
+import '../features/reports/presentation/reports_screen.dart';
+import '../features/scanner/presentation/scanner_screen.dart';
 import '../features/shelf/presentation/aurora_shelf_screen.dart';
 import 'home_tabs.dart';
 import 'providers.dart';
@@ -114,8 +117,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
   Widget build(BuildContext context) {
     final pages = <Widget>[
       AuroraHomeScreen(onOpenTab: _open),
-      const AuroraStockScreen(),
+      const AuroraStockScreen(kind: ItemKind.chemical),
+      const AuroraStockScreen(kind: ItemKind.apparatus),
       AuroraQuickLogScreen(onOpenTab: _open),
+      ScannerScreen(active: _tab == HomeTab.scanner),
+      const ReportsScreen(),
     ];
     final index = _tab.index;
 
@@ -144,9 +150,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
                     ),
                   ),
                   Positioned(
-                    left: 22,
-                    right: 22,
-                    bottom: 24,
+                    left: 14,
+                    right: 14,
+                    bottom: 20,
                     child: AuroraNavPill(
                       current: _tab,
                       onSelected: _open,
@@ -162,9 +168,13 @@ class _HomeShellState extends ConsumerState<HomeShell>
   }
 }
 
-/// The floating spring-pill navigation from the design: a glass capsule with a
-/// violet→cyan indicator that slides between the three tabs with the overshoot
-/// curve.
+/// The floating spring-pill navigation: a glass capsule with a violet→cyan
+/// indicator that slides between the tabs with the overshoot curve.
+///
+/// All six destinations are back as equal segments: the original five (Home,
+/// Chems, Gear, Scan, Reports) plus the Aurora card-stack as **Log**. Short
+/// uppercase words at 9.5 sp are the only labels that fit six across a phone
+/// without truncating; the icons carry the recognition.
 class AuroraNavPill extends StatelessWidget {
   const AuroraNavPill({
     required this.current,
@@ -176,9 +186,12 @@ class AuroraNavPill extends StatelessWidget {
   final ValueChanged<HomeTab> onSelected;
 
   static const _labels = {
-    HomeTab.home: ('Home', Icons.home_rounded),
-    HomeTab.stock: ('Stock', Icons.layers_rounded),
-    HomeTab.quickLog: ('Quick log', Icons.bolt_rounded),
+    HomeTab.home: ('HOME', Icons.home_rounded),
+    HomeTab.chemicals: ('CHEMS', Icons.science_outlined),
+    HomeTab.apparatus: ('GEAR', Icons.back_hand_rounded),
+    HomeTab.quickLog: ('LOG', Icons.bolt_rounded),
+    HomeTab.scanner: ('SCAN', Icons.qr_code_scanner_rounded),
+    HomeTab.reports: ('REPORTS', Icons.insights_rounded),
   };
 
   @override
@@ -250,21 +263,28 @@ class AuroraNavPill extends StatelessWidget {
                                 children: [
                                   Icon(
                                     _labels[tab]!.$2,
-                                    size: 21,
+                                    size: 20,
                                     color: tab == current
                                         ? Colors.white
                                         : Colors.white.withValues(alpha: .72),
                                   ),
                                   const SizedBox(height: 2),
-                                  Text(
-                                    _labels[tab]!.$1,
-                                    style: TextStyle(
-                                      fontFamily: 'Outfit',
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: tab == current
-                                          ? Colors.white
-                                          : Colors.white.withValues(alpha: .72),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      _labels[tab]!.$1,
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontFamily: 'Outfit',
+                                        fontSize: 9.5,
+                                        letterSpacing: .4,
+                                        fontWeight: FontWeight.w600,
+                                        color: tab == current
+                                            ? Colors.white
+                                            : Colors.white.withValues(
+                                                alpha: .72,
+                                              ),
+                                      ),
                                     ),
                                   ),
                                 ],

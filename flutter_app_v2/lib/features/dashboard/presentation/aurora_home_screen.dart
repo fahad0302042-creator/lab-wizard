@@ -423,10 +423,10 @@ class _TileDetail extends ConsumerWidget {
             child: OutlinedButton.icon(
               onPressed: () {
                 Navigator.of(context).pop();
-                onOpenTab(HomeTab.stock);
+                onOpenTab(HomeTab.chemicals);
               },
               icon: const Icon(Icons.layers_rounded, size: 17),
-              label: const Text('Open stock'),
+              label: const Text('Open chemicals'),
             ),
           ),
         ];
