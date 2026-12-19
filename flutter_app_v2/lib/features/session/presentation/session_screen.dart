@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/error_text.dart';
+import '../../../core/sound/sound_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
@@ -179,6 +180,9 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
       _saving = false;
     });
     final messenger = ScaffoldMessenger.of(context);
+    ref.read(soundServiceProvider).play(
+      failures.isEmpty ? LabSound.saved : LabSound.error,
+    );
     if (failures.isEmpty) {
       HapticFeedback.mediumImpact();
       Navigator.of(context).pop();

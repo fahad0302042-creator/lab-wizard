@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/aurora_motion.dart';
 import '../core/motion.dart';
 import '../core/notifications/notification_service.dart';
+import '../core/sound/sound_service.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/aurora.dart';
 import '../features/auth/presentation/auth_screen.dart';
@@ -108,6 +109,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     Future.microtask(() async {
       await ref.read(inventoryProvider.notifier).bootstrap(widget.user.id);
       await notifications.init();
+      await ref.read(soundServiceProvider).init();
       if (mounted) {
         await ref.read(preferencesProvider.notifier).refreshDailyReminder();
       }
@@ -131,6 +133,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   void _open(HomeTab tab) {
     if (_tab == tab) return;
     HapticFeedback.selectionClick();
+    ref.read(soundServiceProvider).play(LabSound.tick);
     setState(() => _tab = tab);
   }
 

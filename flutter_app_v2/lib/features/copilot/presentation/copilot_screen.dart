@@ -6,6 +6,7 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../../app/providers.dart';
 import '../../../core/motion.dart';
+import '../../../core/sound/sound_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/glass_jar.dart';
 import '../../../core/widgets/jar_metrics.dart';
@@ -217,7 +218,13 @@ class _CopilotScreenState extends ConsumerState<CopilotScreen> {
           note: 'Said: "$said"',
           date: DateTime.now(),
         );
+        ref.read(soundServiceProvider).play(
+          intent.action == InventoryAction.restock
+              ? LabSound.backIn
+              : LabSound.broke,
+        );
       } catch (error) {
+        ref.read(soundServiceProvider).play(LabSound.error);
         shown = CopilotAnswer(
           kind: CopilotKind.unsaid,
           command: command,
@@ -285,7 +292,13 @@ class _CopilotScreenState extends ConsumerState<CopilotScreen> {
   Future<void> _undo(_Turn turn) async {
     final log = turn.log;
     if (log == null) return;
-    await ref.read(inventoryProvider.notifier).undoAction(log);
+    try {
+      await ref.read(inventoryProvider.notifier).undoAction(log);
+      ref.read(soundServiceProvider).play(LabSound.undo);
+    } catch (_) {
+      ref.read(soundServiceProvider).play(LabSound.error);
+      rethrow;
+    }
     if (!mounted) return;
     setState(() => turn.undone = true);
   }

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../core/aurora_motion.dart';
 import '../../../core/error_text.dart';
+import '../../../core/sound/sound_service.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/jar_metrics.dart';
@@ -147,10 +148,14 @@ class _DialSheetState extends ConsumerState<_DialSheet> {
             date: DateTime.now(),
           );
       HapticFeedback.mediumImpact();
+      ref.read(soundServiceProvider).play(
+        _restock ? LabSound.backIn : LabSound.broke,
+      );
       if (!mounted) return;
       Navigator.of(context).pop(log);
     } catch (error) {
       if (!mounted) return;
+      ref.read(soundServiceProvider).play(LabSound.error);
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(friendlyError(error))),

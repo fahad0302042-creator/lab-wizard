@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/error_text.dart';
+import '../../../core/sound/sound_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/glass_jar.dart';
 import '../../../core/widgets/jar_metrics.dart';
@@ -134,10 +135,16 @@ class _ActionSheetState extends ConsumerState<_ActionSheet> {
             date: _date,
           );
       HapticFeedback.mediumImpact();
+      ref.read(soundServiceProvider).play(
+        widget.action == InventoryAction.restock
+            ? LabSound.backIn
+            : LabSound.broke,
+      );
       if (!mounted) return;
       Navigator.of(context).pop(log);
     } catch (error) {
       if (!mounted) return;
+      ref.read(soundServiceProvider).play(LabSound.error);
       setState(() => _saving = false);
       final messenger = ScaffoldMessenger.of(context);
       messenger.showSnackBar(SnackBar(content: Text(friendlyError(error))));

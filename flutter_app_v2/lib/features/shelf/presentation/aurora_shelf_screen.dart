@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../core/aurora_motion.dart';
 import '../../../core/error_text.dart';
+import '../../../core/sound/sound_service.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/aurora_theme.dart';
@@ -111,9 +112,13 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
             note: '',
             date: DateTime.now(),
           );
+      ref.read(soundServiceProvider).play(
+        direction < 0 ? LabSound.broke : LabSound.backIn,
+      );
       if (mounted) setState(() => _undo = log);
     } catch (error) {
       if (!mounted) return;
+      ref.read(soundServiceProvider).play(LabSound.error);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(friendlyError(error))),
       );
@@ -136,8 +141,10 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
     HapticFeedback.mediumImpact();
     try {
       await ref.read(inventoryProvider.notifier).undoAction(log);
+      ref.read(soundServiceProvider).play(LabSound.undo);
     } catch (error) {
       if (!mounted) return;
+      ref.read(soundServiceProvider).play(LabSound.error);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(friendlyError(error))),
       );

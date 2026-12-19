@@ -141,7 +141,37 @@ are solid dark plates that peek out beneath it. Hold-to-pick blurs the page
 (and the aurora blobs behind it) under a 12 px `ImageFiltered` while the
 sheet is open; that blur is skipped when Reduce motion is on.
 
-## 6. Small paths that save a detour
+## 6. Sounds and touch
+
+Every action already has a haptic (selection click for a step, medium impact for
+a write, heavy for a refusal). **Action sounds** sit beside them — short, dry,
+tactile taps, not chimes:
+
+| Moment | Sound |
+| --- | --- |
+| Tab change, swipe-up to the next card, hold-to-pick, unstaging a line, toggling the switch on | `lw_tick` — a 30 ms click |
+| A breakage (Quick log swipe, Dial, shelf −, apparatus break) | `lw_broke` — a low glass thud |
+| A restock (Back in, +, Dial in restock mode) | `lw_backin` — a soft rising tick |
+| A round or session saved, an entry corrected | `lw_saved` — a two-note confirm |
+| Undo, Discard, removing an entry | `lw_undo` — a falling note |
+| A refused or failed action ("already out", "already full", a write error) | `lw_error` — two dull low pulses |
+
+- **On by default**, and switched off in **Settings → APPEARANCE → Action
+  sounds** (`preferencesProvider.soundEffects`, stored as `sound_effects`).
+- **The phone's own silent mode wins.** The native side checks
+  `AudioManager.ringerMode` and the notification volume on every play, so a
+  phone on silent or Do Not Disturb stays quiet whatever the app thinks.
+- **No package, no network.** The WAVs are in
+  `android/app/src/main/res/raw/` (30–200 ms each, synthesised for this app)
+  and are played by one `SoundPool` (max 4 streams) through the
+  `lab_wizard/sound` `MethodChannel` in `MainActivity` — preloaded at
+  `init()` so a sound starts with the gesture, not after a media player wakes.
+- **Never in the way.** `SoundService.play` is fire-and-forget, catches every
+  platform error, and is rate-limited to one sound per 60 ms so a fast run of
+  swipes cannot turn into a buzz. A missing channel (tests, preview) is
+  silent, not an error.
+
+## 7. Small paths that save a detour
 
 - **Most used tile** → each row has a dial button that opens the Soft Dial
   for that item (the shortest path from "most used" to logging it), with an

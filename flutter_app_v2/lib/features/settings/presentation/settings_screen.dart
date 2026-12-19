@@ -138,6 +138,17 @@ class SettingsScreen extends ConsumerWidget {
             ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
+            title: const Text('Action sounds'),
+            subtitle: const Text(
+              'A soft click when something is logged, saved, undone or '
+              'refused. Silent while the phone is on silent.',
+            ),
+            value: preferences.soundEffects,
+            onChanged: (value) =>
+                ref.read(preferencesProvider.notifier).setSoundEffects(value),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
             title: const Text('Compact rows'),
             subtitle: const Text('Fit about twice as many items per screen'),
             value: preferences.compactRows,

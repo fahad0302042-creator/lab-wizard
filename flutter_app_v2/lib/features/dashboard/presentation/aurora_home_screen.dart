@@ -7,6 +7,7 @@ import '../../../app/home_tabs.dart';
 import '../../../app/providers.dart';
 import '../../../core/aurora_motion.dart';
 import '../../../core/error_text.dart';
+import '../../../core/sound/sound_service.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/aurora_theme.dart';
@@ -716,10 +717,12 @@ class _DialChipState extends ConsumerState<_DialChip> {
               try {
                 await ref.read(inventoryProvider.notifier).undoAction(log);
                 if (!mounted) return;
+                ref.read(soundServiceProvider).play(LabSound.undo);
                 messenger.showSnackBar(
                   const SnackBar(content: Text('Undone')),
                 );
               } catch (error) {
+                ref.read(soundServiceProvider).play(LabSound.error);
                 messenger.showSnackBar(
                   SnackBar(content: Text(friendlyError(error))),
                 );
@@ -788,9 +791,11 @@ class _RestockActionState extends ConsumerState<_RestockAction> {
             date: DateTime.now(),
           );
       HapticFeedback.selectionClick();
+      ref.read(soundServiceProvider).play(LabSound.backIn);
       if (mounted) widget.onDone();
     } catch (error) {
       if (!mounted) return;
+      ref.read(soundServiceProvider).play(LabSound.error);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(friendlyError(error))),
       );
@@ -850,9 +855,13 @@ class _ApparatusActionState extends ConsumerState<_ApparatusAction> {
             date: DateTime.now(),
           );
       HapticFeedback.selectionClick();
+      ref.read(soundServiceProvider).play(
+        action == InventoryAction.restock ? LabSound.backIn : LabSound.broke,
+      );
       if (mounted) widget.onDone();
     } catch (error) {
       if (!mounted) return;
+      ref.read(soundServiceProvider).play(LabSound.error);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(friendlyError(error))),
       );

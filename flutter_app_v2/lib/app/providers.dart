@@ -11,6 +11,7 @@ import '../core/config/app_config.dart';
 import '../core/database/local_database.dart';
 import '../core/error_text.dart';
 import '../core/notifications/notification_service.dart';
+import '../core/sound/sound_service.dart';
 import '../core/theme/app_theme.dart';
 import '../features/inventory/data/inventory_repository.dart';
 import '../features/inventory/domain/item_view.dart';
@@ -18,6 +19,11 @@ import '../features/inventory/domain/models.dart';
 
 final supabaseClientProvider = Provider<SupabaseClient?>((ref) {
   return AppConfig.hasSupabase ? Supabase.instance.client : null;
+});
+
+final soundServiceProvider = Provider<SoundService>((ref) {
+  final service = SoundService();
+  return service;
 });
 
 final localDatabaseProvider = Provider<LocalDatabase>((ref) {
@@ -161,6 +167,7 @@ class AppPreferences {
     this.dailyCheckHour = 9,
     this.quickLogIds = const [],
     this.quickLogPieces = 1,
+    this.soundEffects = true,
   });
 
   final ThemeMode themeMode;
@@ -176,6 +183,10 @@ class AppPreferences {
   /// of one test tube is the common case; a whole rack at once is a
   /// deliberate choice made in Settings.
   final int quickLogPieces;
+
+  /// Short feedback sounds on actions (swipes, saves, refusals). On by
+  /// default; the phone's own silent mode is honoured on top of this.
+  final bool soundEffects;
 
   /// Drops subtitles and jar ticks so a long shelf fits more per screen.
   final bool compactRows;
@@ -199,6 +210,7 @@ class AppPreferences {
     int? dailyCheckHour,
     List<String>? quickLogIds,
     int? quickLogPieces,
+    bool? soundEffects,
   }) => AppPreferences(
     themeMode: themeMode ?? this.themeMode,
     reduceMotion: reduceMotion ?? this.reduceMotion,
@@ -208,6 +220,7 @@ class AppPreferences {
     dailyCheckHour: dailyCheckHour ?? this.dailyCheckHour,
     quickLogIds: quickLogIds ?? this.quickLogIds,
     quickLogPieces: quickLogPieces ?? this.quickLogPieces,
+    soundEffects: soundEffects ?? this.soundEffects,
   );
 }
 
@@ -247,7 +260,11 @@ class PreferencesController extends Notifier<AppPreferences> {
       dailyCheckHour: preferences.getInt('daily_check_hour') ?? 9,
       quickLogIds: preferences.getStringList('quick_log_ids') ?? const [],
       quickLogPieces: (preferences.getInt('quick_log_pieces') ?? 1).clamp(1, 9),
+      soundEffects: preferences.getBool('sound_effects') ?? true,
     );
+    // Keep the sound service in step with the stored switch, so the first
+    // action after launch already obeys it.
+    ref.read(soundServiceProvider).setEnabled(state.soundEffects);
   }
 
   /// Refresh the zone and schedule when the app opens or returns to foreground.
@@ -265,6 +282,22 @@ class PreferencesController extends Notifier<AppPreferences> {
     state = state.copyWith(themeMode: value);
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString('theme', value.name);
+  }
+
+  Future<void> setSoundEffects(bool value) async {
+    state = state.copyWith(soundEffects: value);
+    final service = ref.read(soundServiceProvider);
+    service.setEnabled(value);
+    if (value) {
+      unawaited(service.init());
+      service.play(LabSound.tick);
+    }
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool('sound_effects', value);
+    } catch (_) {
+      // The in-memory switch still applies for this session.
+    }
   }
 
   Future<void> setReduceMotion(bool value) async {

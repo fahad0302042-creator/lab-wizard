@@ -10,6 +10,7 @@ import '../../../app/providers.dart';
 import '../../../core/aurora_motion.dart';
 import '../../../core/error_text.dart';
 import '../../../core/motion.dart';
+import '../../../core/sound/sound_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/aurora_theme.dart';
 import '../../../core/widgets/aurora.dart';
@@ -219,11 +220,11 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
 
     final remaining = _remaining(item);
     if (!restock && remaining <= 0) {
-      _toast('${item.name} is already out');
+      _refuse('${item.name} is already out');
       return;
     }
     if (restock && remaining >= _fullReference(item)) {
-      _toast('${item.name} is already full');
+      _refuse('${item.name} is already full');
       return;
     }
 
@@ -248,6 +249,9 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
     });
 
     HapticFeedback.mediumImpact();
+    ref.read(soundServiceProvider).play(
+      restock ? LabSound.backIn : LabSound.broke,
+    );
     _toast(
       '${restock ? 'Back in' : 'Broke'} ${formatQuantity(amount)} '
       '${item.unit} · ${item.name} — tap Log round to save',
@@ -274,6 +278,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
     _dragging = false;
     _drag = Offset.zero;
     HapticFeedback.selectionClick();
+    ref.read(soundServiceProvider).play(LabSound.tick);
     if (LabMotion.reduced(context)) {
       _rotateTop();
       return;
@@ -306,6 +311,9 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
           .applyRound(entries);
       if (!mounted) return;
       HapticFeedback.mediumImpact();
+      ref.read(soundServiceProvider).play(
+        result.failures.isEmpty ? LabSound.saved : LabSound.error,
+      );
       setState(() {
         _staged.clear();
         _undo = result.logs;
@@ -327,6 +335,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
     } catch (error) {
       if (!mounted) return;
       HapticFeedback.heavyImpact();
+      ref.read(soundServiceProvider).play(LabSound.error);
       setState(() => _flying = false);
       _toast(friendlyError(error));
     }
@@ -342,10 +351,12 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
         await ref.read(inventoryProvider.notifier).undoAction(log);
       }
       if (mounted) {
+        ref.read(soundServiceProvider).play(LabSound.undo);
         _toast('Round undone — nothing saved', accent: const Color(0xFFB4B2D8));
       }
     } catch (error) {
       if (!mounted) return;
+      ref.read(soundServiceProvider).play(LabSound.error);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(friendlyError(error))),
       );
@@ -355,12 +366,14 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
   void _unstage(int index) {
     if (index < 0 || index >= _staged.length) return;
     HapticFeedback.selectionClick();
+    ref.read(soundServiceProvider).play(LabSound.tick);
     setState(() => _staged.removeAt(index));
   }
 
   void _discardRound() {
     if (_staged.isEmpty) return;
     HapticFeedback.selectionClick();
+    ref.read(soundServiceProvider).play(LabSound.undo);
     setState(_staged.clear);
     _toast('Round cleared — nothing was saved', accent: const Color(0xFFB4B2D8));
   }
@@ -368,6 +381,14 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
   void _rotateTop() {
     if (_order.isEmpty) return;
     _order.add(_order.removeAt(0));
+  }
+
+  /// A refused action: the same buzz as an error, and the reason on screen.
+  /// Sound-wise this is the one moment the user needs to hear "no".
+  void _refuse(String message) {
+    HapticFeedback.heavyImpact();
+    ref.read(soundServiceProvider).play(LabSound.error);
+    _toast(message, accent: const Color(0xFFFB7185));
   }
 
   void _toast(String message, {Color accent = const Color(0xFFA78BFA)}) {
@@ -397,6 +418,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
   Future<void> _openPicker(List<ItemView> bench) async {
     if (_isBusy) return;
     HapticFeedback.mediumImpact();
+    ref.read(soundServiceProvider).play(LabSound.tick);
     if (!LabMotion.reduced(context)) {
       await _blur.forward(from: 0);
     }
@@ -1482,7 +1504,7 @@ class _Stamp extends StatelessWidget {
 /// The hold-to-pick sheet: appears over the blurred bench. Toggling pieces
 /// here is the same setting as Settings → Quick log; Done returns the list to
 /// the screen, which saves it.
-class _BenchPicker extends StatefulWidget {
+class _BenchPicker extends ConsumerStatefulWidget {
   const _BenchPicker({
     required this.all,
     required this.selected,
@@ -1496,14 +1518,15 @@ class _BenchPicker extends StatefulWidget {
   final Color Function(String id) accentFor;
 
   @override
-  State<_BenchPicker> createState() => _BenchPickerState();
+  ConsumerState<_BenchPicker> createState() => _BenchPickerState();
 }
 
-class _BenchPickerState extends State<_BenchPicker> {
+class _BenchPickerState extends ConsumerState<_BenchPicker> {
   late final List<String> _selected = [...widget.selected];
 
   void _toggle(String id) {
     HapticFeedback.selectionClick();
+    ref.read(soundServiceProvider).play(LabSound.tick);
     setState(() {
       if (_selected.remove(id)) return;
       if (_selected.length >= widget.limit) {

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/error_text.dart';
+import '../../../core/sound/sound_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../inventory/domain/models.dart';
 
@@ -138,6 +139,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
             loggedAt: _date,
           );
       HapticFeedback.mediumImpact();
+      ref.read(soundServiceProvider).play(LabSound.saved);
       if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(
@@ -145,6 +147,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
       ).showSnackBar(const SnackBar(content: Text('Entry corrected')));
     } catch (error) {
       if (!mounted) return;
+      ref.read(soundServiceProvider).play(LabSound.error);
       setState(() => _busy = false);
       ScaffoldMessenger.of(
         context,
@@ -180,6 +183,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
     setState(() => _busy = true);
     try {
       await ref.read(inventoryProvider.notifier).undoAction(widget.log);
+      ref.read(soundServiceProvider).play(LabSound.undo);
       if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(
@@ -187,6 +191,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
       ).showSnackBar(const SnackBar(content: Text('Entry removed')));
     } catch (error) {
       if (!mounted) return;
+      ref.read(soundServiceProvider).play(LabSound.error);
       setState(() => _busy = false);
       ScaffoldMessenger.of(
         context,
