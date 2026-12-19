@@ -277,11 +277,24 @@ abstract final class LabTheme {
       seedColor: lab.violet,
       brightness: Brightness.dark,
     ).copyWith(
+      // The stock M3 surfaces are a greenish charcoal from the seed; pin the
+      // container tones to the Aurora card colours so the date/time pickers,
+      // dropdown menus and dialogs read as the same night-blue app, not a
+      // Material demo dropped into it.
       surface: lab.bone,
+      surfaceContainerLowest: const Color(0xFF0B0A22),
+      surfaceContainerLow: const Color(0xFF15133A),
+      surfaceContainer: const Color(0xFF1B1946),
+      surfaceContainerHigh: const Color(0xFF211F52),
+      surfaceContainerHighest: const Color(0xFF26245C),
       primary: lab.violet,
       secondary: lab.cyan,
+      tertiary: lab.pink,
       error: lab.berry,
       onSurface: lab.ink,
+      onSurfaceVariant: lab.soft,
+      outline: lab.hair,
+      outlineVariant: lab.hair,
     );
 
     final base = ThemeData(
