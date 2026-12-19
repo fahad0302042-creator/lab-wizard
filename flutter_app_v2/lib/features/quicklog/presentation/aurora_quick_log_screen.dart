@@ -15,6 +15,7 @@ import '../../../core/sound/sound_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/aurora_theme.dart';
 import '../../../core/widgets/aurora.dart';
+import '../../../core/widgets/aurora_sheet.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
 import '../../settings/presentation/settings_screen.dart';
@@ -456,14 +457,10 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
       await _blur.forward(from: 0);
     }
     if (!mounted) return;
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showAuroraSheet<String>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       // The sheet is not dragged shut: every drag on it is a turn of the globe.
       enableDrag: false,
-      backgroundColor: Colors.transparent,
-      barrierColor: const Color(0x8C06070F),
       builder: (_) => _BenchGlobe(
         items: bench,
         accentFor: AuroraShelfRow.accentFor,
@@ -1746,15 +1743,7 @@ class _BenchGlobeState extends State<_BenchGlobe>
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF211F52), Color(0xFF15133A)],
-        ),
-        border: Border(top: BorderSide(color: Color(0x2EFFFFFF))),
-      ),
+      decoration: auroraSheetDecoration,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
       child: SafeArea(
         top: false,

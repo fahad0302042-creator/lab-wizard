@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../core/error_text.dart';
 import '../../../core/theme/aurora_theme.dart';
+import '../../../core/widgets/aurora_sheet.dart';
 import '../../inventory/domain/models.dart';
 
 /// Add a chemical or an apparatus piece from the Aurora shelf.
@@ -11,11 +12,8 @@ import '../../inventory/domain/models.dart';
 /// Same fields and validation as the previous add sheet, restyled for the dark
 /// glass sheet so the menu's "Add" action keeps working.
 Future<void> showAuroraAddItemSheet(BuildContext context, ItemKind kind) {
-  return showModalBottomSheet<void>(
+  return showAuroraSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: const Color(0xFF15133A),
     builder: (_) => _AuroraAddItemSheet(kind: kind),
   );
 }
@@ -100,111 +98,113 @@ class _AuroraAddItemSheetState extends ConsumerState<_AuroraAddItemSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Form(
-        key: _form,
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(22, 22, 22, 26),
-          children: [
-            Text(
-              _isChemical ? 'New reagent' : 'New apparatus',
-              style: context.auroraTitle.copyWith(fontSize: 26),
-            ),
-            const SizedBox(height: 18),
-            TextFormField(
-              controller: _name,
-              autofocus: true,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Name'),
-              validator: (value) =>
-                  (value ?? '').trim().isEmpty ? 'Give it a name' : null,
-            ),
-            if (_isChemical)
-              TextFormField(
-                controller: _detail,
-                decoration: const InputDecoration(labelText: 'Formula'),
-              )
-            else
-              DropdownButtonFormField<String>(
-                initialValue: _category,
-                decoration: const InputDecoration(labelText: 'Category'),
-                items: _categories
-                    .map(
-                      (value) =>
-                          DropdownMenuItem(value: value, child: Text(value)),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value != null) setState(() => _category = value);
-                },
-              ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: AuroraSheet(
+        eyebrow: _isChemical ? 'REAGENT' : 'APPARATUS',
+        title: _isChemical ? 'New reagent' : 'New apparatus',
+        padding: const EdgeInsets.fromLTRB(22, 10, 22, 26),
+        child: Form(
+          key: _form,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  flex: 2,
-                  child: TextFormField(
-                    controller: _quantity,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'How much do you have',
-                    ),
-                    validator: (value) {
-                      final parsed = double.tryParse((value ?? '').trim());
-                      return parsed == null || parsed <= 0
-                          ? 'Enter an amount'
-                          : null;
+                TextFormField(
+                  controller: _name,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  validator: (value) =>
+                      (value ?? '').trim().isEmpty ? 'Give it a name' : null,
+                ),
+                if (_isChemical)
+                  TextFormField(
+                    controller: _detail,
+                    decoration: const InputDecoration(labelText: 'Formula'),
+                  )
+                else
+                  DropdownButtonFormField<String>(
+                    initialValue: _category,
+                    decoration: const InputDecoration(labelText: 'Category'),
+                    items: _categories
+                        .map(
+                          (value) =>
+                              DropdownMenuItem(value: value, child: Text(value)),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) setState(() => _category = value);
                     },
                   ),
-                ),
-                if (_isChemical) ...[
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _unit,
-                      decoration: const InputDecoration(labelText: 'Unit'),
-                      items: _units
-                          .map(
-                            (unit) => DropdownMenuItem(
-                              value: unit,
-                              child: Text(unit),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) setState(() => _unit = value);
-                      },
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextFormField(
+                        controller: _quantity,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'How much do you have',
+                        ),
+                        validator: (value) {
+                          final parsed = double.tryParse((value ?? '').trim());
+                          return parsed == null || parsed <= 0
+                              ? 'Enter an amount'
+                              : null;
+                        },
+                      ),
                     ),
+                    if (_isChemical) ...[
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _unit,
+                          decoration: const InputDecoration(labelText: 'Unit'),
+                          items: _units
+                              .map(
+                                (unit) => DropdownMenuItem(
+                                  value: unit,
+                                  child: Text(unit),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (value) {
+                            if (value != null) setState(() => _unit = value);
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                TextFormField(
+                  controller: _limit,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
                   ),
-                ],
+                  decoration: InputDecoration(
+                    labelText: 'Order level (optional)',
+                    helperText: 'Leave empty and it stays fine until empty',
+                    suffixText: _isChemical ? _unit : 'pcs',
+                  ),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: _saving
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Add to shelf'),
+                ),
               ],
             ),
-            TextFormField(
-              controller: _limit,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Order level (optional)',
-                helperText: 'Leave empty and it stays fine until empty',
-                suffixText: _isChemical ? _unit : 'pcs',
-              ),
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: _saving
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Add to shelf'),
-            ),
-          ],
+          ),
         ),
       ),
     );

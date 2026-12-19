@@ -7,6 +7,7 @@ import '../../../app/providers.dart';
 import '../../../core/error_text.dart';
 import '../../../core/sound/sound_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/aurora_sheet.dart';
 import '../../../core/widgets/glass_jar.dart';
 import '../../../core/widgets/jar_metrics.dart';
 import '../../inventory/domain/item_view.dart';
@@ -182,10 +183,9 @@ class _ActionSheetState extends ConsumerState<_ActionSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Container(
-        decoration: BoxDecoration(
-          color: lab.bone,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        ),
+        // The shared Aurora glass panel, so these sheets match the Dial, the
+        // Add sheet and the stock menu instead of looking like flat Material.
+        decoration: auroraSheetDecoration,
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,

@@ -10,6 +10,7 @@ import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/aurora_theme.dart';
 import '../../../core/widgets/aurora.dart';
+import '../../../core/widgets/aurora_sheet.dart';
 import '../../copilot/presentation/copilot_screen.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
@@ -235,82 +236,94 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
 
   Future<void> _openMenu() async {
     final state = ref.read(inventoryProvider);
-    await showModalBottomSheet<void>(
+    await showAuroraSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF15133A),
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            ListTile(
-              leading: const Icon(Icons.add_rounded),
-              title: const Text('Add a reagent'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                showAuroraAddItemSheet(context, ItemKind.chemical);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.science_outlined),
-              title: const Text('Add apparatus'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                showAuroraAddItemSheet(context, ItemKind.apparatus);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.playlist_add_rounded),
-              title: const Text('Log a whole session'),
-              subtitle: const Text('Several items, one screen'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                openSession(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.mic_none_rounded),
-              title: const Text('Say what you used'),
-              subtitle: const Text('Speak or type a sentence — it logs it'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.of(context).push(CopilotScreen.route());
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.shopping_cart_outlined),
-              title: const Text('Order plan'),
-              subtitle: Text(
-                state.needsOrdering.isEmpty
+      builder: (sheetContext) => AuroraSheet(
+        eyebrow: switch (widget.kind) {
+          ItemKind.chemical => 'CHEMICALS',
+          ItemKind.apparatus => 'APPARATUS',
+          null => 'STOCK',
+        },
+        title: 'Stock actions',
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AuroraMenuTile(
+                icon: Icons.add_rounded,
+                title: 'Add a reagent',
+                subtitle: 'A new chemical on the shelf',
+                accent: const Color(0xFF22D3EE),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  showAuroraAddItemSheet(context, ItemKind.chemical);
+                },
+              ),
+              AuroraMenuTile(
+                icon: Icons.science_outlined,
+                title: 'Add apparatus',
+                subtitle: 'Glassware, heating, balances',
+                accent: const Color(0xFF4ADE80),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  showAuroraAddItemSheet(context, ItemKind.apparatus);
+                },
+              ),
+              AuroraMenuTile(
+                icon: Icons.playlist_add_rounded,
+                title: 'Log a whole session',
+                subtitle: 'Several items, one screen',
+                accent: const Color(0xFFA78BFA),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  openSession(context);
+                },
+              ),
+              AuroraMenuTile(
+                icon: Icons.mic_none_rounded,
+                title: 'Say what you used',
+                subtitle: 'Speak or type a sentence — it logs it',
+                accent: const Color(0xFFFB7185),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  Navigator.of(context).push(CopilotScreen.route());
+                },
+              ),
+              AuroraMenuTile(
+                icon: Icons.shopping_cart_outlined,
+                title: 'Order plan',
+                subtitle: state.needsOrdering.isEmpty
                     ? 'Nothing needs ordering'
                     : '${state.needsOrdering.length} to order',
+                accent: const Color(0xFFFBBF24),
+                onTap: state.needsOrdering.isEmpty
+                    ? null
+                    : () {
+                        Navigator.pop(sheetContext);
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                OrderPlanScreen(items: state.needsOrdering),
+                          ),
+                        );
+                      },
               ),
-              enabled: state.needsOrdering.isNotEmpty,
-              onTap: state.needsOrdering.isEmpty
-                  ? null
-                  : () {
-                      Navigator.pop(sheetContext);
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              OrderPlanScreen(items: state.needsOrdering),
-                        ),
-                      );
-                    },
-            ),
-            ListTile(
-              leading: const Icon(Icons.qr_code_2_rounded),
-              title: const Text('Print QR labels'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const QrLabelScreen()),
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
+              AuroraMenuTile(
+                icon: Icons.qr_code_2_rounded,
+                title: 'Print QR labels',
+                subtitle: 'A4 sheets for the bottles',
+                accent: const Color(0xFFF0ABFC),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const QrLabelScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

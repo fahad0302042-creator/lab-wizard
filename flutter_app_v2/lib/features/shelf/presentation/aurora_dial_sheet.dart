@@ -10,6 +10,7 @@ import '../../../core/error_text.dart';
 import '../../../core/sound/sound_service.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/aurora_sheet.dart';
 import '../../../core/widgets/jar_metrics.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
@@ -205,17 +206,8 @@ class _DialSheetState extends ConsumerState<_DialSheet> {
         ),
         child: Container(
           padding: const EdgeInsets.fromLTRB(22, 10, 22, 24),
-          decoration: const BoxDecoration(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF211F52), Color(0xFF15133A)],
-            ),
-            border: Border(
-              top: BorderSide(color: Color(0x2EFFFFFF)),
-            ),
-          ),
+          // One shared Aurora sheet surface across every pop-up.
+          decoration: auroraSheetDecoration,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

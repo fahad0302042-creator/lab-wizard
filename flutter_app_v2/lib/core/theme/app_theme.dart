@@ -404,9 +404,15 @@ abstract final class LabTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
+        // The Aurora panel colour, with a hairline rim so a dialog reads as
+        // the same glass as a sheet rather than a stock Material card.
         backgroundColor: lab.card,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        barrierColor: const Color(0x8C06070F),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: Colors.white.withValues(alpha: .14)),
+        ),
         titleTextStyle: TextStyle(
           fontFamily: 'Outfit',
           color: lab.ink,
@@ -415,6 +421,22 @@ abstract final class LabTheme {
           letterSpacing: -.3,
         ),
         contentTextStyle: TextStyle(color: lab.soft, fontSize: 14),
+      ),
+      // The overflow menus (Reports' logo menu and any future one) get the
+      // same dark indigo surface and Outfit text as the sheets.
+      popupMenuTheme: PopupMenuThemeData(
+        color: const Color(0xFF1B1946),
+        surfaceTintColor: Colors.transparent,
+        elevation: 12,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: Colors.white.withValues(alpha: .12)),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: 'Outfit',
+          fontSize: 14,
+          color: Colors.white,
+        ),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {

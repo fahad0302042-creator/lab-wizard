@@ -9,6 +9,7 @@ import '../../../app/providers.dart';
 import '../../../core/error_text.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/aurora_sheet.dart';
 import '../../../core/widgets/glass_jar.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
@@ -187,11 +188,12 @@ class _ItemSheetState extends ConsumerState<_ItemSheet>
         initialChildSize: .74,
         minChildSize: .44,
         maxChildSize: .95,
-        builder: (context, controller) => Material(
-          color: lab.bone,
-          elevation: 8,
+        builder: (context, controller) => Container(
+          // The same indigo glass as the Dial and the menu sheets, clipped to
+          // the sheet's rounded top so the item page doesn't look like a
+          // different app next to the rest of Aurora.
           clipBehavior: Clip.antiAlias,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          decoration: auroraSheetDecoration,
           child: ListView(
             controller: controller,
             padding: EdgeInsets.fromLTRB(20, 10, 20, 26 + bottomInset),

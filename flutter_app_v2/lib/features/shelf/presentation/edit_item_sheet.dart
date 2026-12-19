@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../core/error_text.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/aurora_sheet.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
 
@@ -89,10 +90,9 @@ class _OrderLevelSheetState extends ConsumerState<_OrderLevelSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Container(
-        decoration: BoxDecoration(
-          color: lab.bone,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        ),
+        // The shared Aurora glass panel, so these sheets match the Dial, the
+        // Add sheet and the stock menu instead of looking like flat Material.
+        decoration: auroraSheetDecoration,
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -271,10 +271,9 @@ class _EditItemSheetState extends ConsumerState<_EditItemSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Container(
-        decoration: BoxDecoration(
-          color: lab.bone,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        ),
+        // The shared Aurora glass panel, so these sheets match the Dial, the
+        // Add sheet and the stock menu instead of looking like flat Material.
+        decoration: auroraSheetDecoration,
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
         child: SingleChildScrollView(
           child: Column(
