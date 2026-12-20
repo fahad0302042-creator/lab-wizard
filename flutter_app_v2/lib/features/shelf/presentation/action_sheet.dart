@@ -5,7 +5,9 @@ import 'package:intl/intl.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/error_text.dart';
+import '../../../core/sound/sound_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/aurora_sheet.dart';
 import '../../../core/widgets/glass_jar.dart';
 import '../../../core/widgets/jar_metrics.dart';
 import '../../inventory/domain/item_view.dart';
@@ -134,10 +136,16 @@ class _ActionSheetState extends ConsumerState<_ActionSheet> {
             date: _date,
           );
       HapticFeedback.mediumImpact();
+      ref.read(soundServiceProvider).play(
+        widget.action == InventoryAction.restock
+            ? LabSound.backIn
+            : LabSound.broke,
+      );
       if (!mounted) return;
       Navigator.of(context).pop(log);
     } catch (error) {
       if (!mounted) return;
+      ref.read(soundServiceProvider).play(LabSound.error);
       setState(() => _saving = false);
       final messenger = ScaffoldMessenger.of(context);
       messenger.showSnackBar(SnackBar(content: Text(friendlyError(error))));
@@ -175,10 +183,9 @@ class _ActionSheetState extends ConsumerState<_ActionSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Container(
-        decoration: BoxDecoration(
-          color: lab.bone,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        ),
+        // The shared Aurora glass panel, so these sheets match the Dial, the
+        // Add sheet and the stock menu instead of looking like flat Material.
+        decoration: auroraSheetDecoration,
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -207,7 +214,7 @@ class _ActionSheetState extends ConsumerState<_ActionSheet> {
                             ? (item.isChemical ? 'Log use' : 'Log breakage')
                             : 'Restock',
                         style: TextStyle(
-                          fontFamily: 'Caveat',
+                          fontFamily: 'Outfit',
                           fontSize: 30,
                           height: 1,
                           fontWeight: FontWeight.w700,
@@ -291,7 +298,7 @@ class _ActionSheetState extends ConsumerState<_ActionSheet> {
                   icon: const Icon(Icons.event_outlined, size: 17),
                   label: Text(
                     DateFormat('d MMM').format(_date),
-                    style: const TextStyle(fontFamily: 'Caveat', fontSize: 18),
+                    style: const TextStyle(fontFamily: 'Outfit', fontSize: 18),
                   ),
                 ),
                 const Spacer(),

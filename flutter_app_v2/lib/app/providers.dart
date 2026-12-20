@@ -9,7 +9,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/app_config.dart';
 import '../core/database/local_database.dart';
+import '../core/error_text.dart';
 import '../core/notifications/notification_service.dart';
+import '../core/sound/sound_service.dart';
 import '../core/theme/app_theme.dart';
 import '../features/inventory/data/inventory_repository.dart';
 import '../features/inventory/domain/item_view.dart';
@@ -17,6 +19,11 @@ import '../features/inventory/domain/models.dart';
 
 final supabaseClientProvider = Provider<SupabaseClient?>((ref) {
   return AppConfig.hasSupabase ? Supabase.instance.client : null;
+});
+
+final soundServiceProvider = Provider<SoundService>((ref) {
+  final service = SoundService();
+  return service;
 });
 
 final localDatabaseProvider = Provider<LocalDatabase>((ref) {
@@ -158,10 +165,28 @@ class AppPreferences {
     this.compactRows = false,
     this.dailyCheck = false,
     this.dailyCheckHour = 9,
+    this.quickLogIds = const [],
+    this.quickLogPieces = 1,
+    this.soundEffects = true,
   });
 
   final ThemeMode themeMode;
   final bool reduceMotion;
+
+  /// Which apparatus pieces sit on the Quick log bench, in card order. Empty
+  /// means "not chosen yet" and the bench falls back to the first six pieces
+  /// of apparatus (lowest stock first). Stored in SharedPreferences, changed
+  /// from Settings or by holding a card on the Quick log screen.
+  final List<String> quickLogIds;
+
+  /// How many pieces one Quick log swipe records (1 by default). A breakage
+  /// of one test tube is the common case; a whole rack at once is a
+  /// deliberate choice made in Settings.
+  final int quickLogPieces;
+
+  /// Short feedback sounds on actions (swipes, saves, refusals). On by
+  /// default; the phone's own silent mode is honoured on top of this.
+  final bool soundEffects;
 
   /// Drops subtitles and jar ticks so a long shelf fits more per screen.
   final bool compactRows;
@@ -183,6 +208,9 @@ class AppPreferences {
     bool? compactRows,
     bool? dailyCheck,
     int? dailyCheckHour,
+    List<String>? quickLogIds,
+    int? quickLogPieces,
+    bool? soundEffects,
   }) => AppPreferences(
     themeMode: themeMode ?? this.themeMode,
     reduceMotion: reduceMotion ?? this.reduceMotion,
@@ -190,6 +218,9 @@ class AppPreferences {
     compactRows: compactRows ?? this.compactRows,
     dailyCheck: dailyCheck ?? this.dailyCheck,
     dailyCheckHour: dailyCheckHour ?? this.dailyCheckHour,
+    quickLogIds: quickLogIds ?? this.quickLogIds,
+    quickLogPieces: quickLogPieces ?? this.quickLogPieces,
+    soundEffects: soundEffects ?? this.soundEffects,
   );
 }
 
@@ -206,7 +237,15 @@ class PreferencesController extends Notifier<AppPreferences> {
   }
 
   Future<void> _restore() async {
-    final preferences = await SharedPreferences.getInstance();
+    // Preferences are a convenience: if the platform store is unavailable
+    // (a unit test, or a broken plugin registration) the app keeps its
+    // defaults rather than crashing on the first frame.
+    final SharedPreferences preferences;
+    try {
+      preferences = await SharedPreferences.getInstance();
+    } catch (_) {
+      return;
+    }
     final savedTheme = preferences.getString('theme');
     state = AppPreferences(
       themeMode: switch (savedTheme) {
@@ -219,7 +258,13 @@ class PreferencesController extends Notifier<AppPreferences> {
       compactRows: preferences.getBool('compact_rows') ?? false,
       dailyCheck: preferences.getBool('daily_check') ?? false,
       dailyCheckHour: preferences.getInt('daily_check_hour') ?? 9,
+      quickLogIds: preferences.getStringList('quick_log_ids') ?? const [],
+      quickLogPieces: (preferences.getInt('quick_log_pieces') ?? 1).clamp(1, 9),
+      soundEffects: preferences.getBool('sound_effects') ?? true,
     );
+    // Keep the sound service in step with the stored switch, so the first
+    // action after launch already obeys it.
+    ref.read(soundServiceProvider).setEnabled(state.soundEffects);
   }
 
   /// Refresh the zone and schedule when the app opens or returns to foreground.
@@ -237,6 +282,22 @@ class PreferencesController extends Notifier<AppPreferences> {
     state = state.copyWith(themeMode: value);
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString('theme', value.name);
+  }
+
+  Future<void> setSoundEffects(bool value) async {
+    state = state.copyWith(soundEffects: value);
+    final service = ref.read(soundServiceProvider);
+    service.setEnabled(value);
+    if (value) {
+      unawaited(service.init());
+      service.play(LabSound.tick);
+    }
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool('sound_effects', value);
+    } catch (_) {
+      // The in-memory switch still applies for this session.
+    }
   }
 
   Future<void> setReduceMotion(bool value) async {
@@ -288,6 +349,30 @@ class PreferencesController extends Notifier<AppPreferences> {
     state = state.copyWith(compactRows: value);
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool('compact_rows', value);
+  }
+
+  /// Replaces the Quick log bench with [ids] (at most six, in card order).
+  Future<void> setQuickLogIds(List<String> ids) async {
+    final next = ids.take(6).toList();
+    state = state.copyWith(quickLogIds: next);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setStringList('quick_log_ids', next);
+    } catch (_) {
+      // The in-memory bench still applies for this session.
+    }
+  }
+
+  /// How many pieces one Quick log swipe records.
+  Future<void> setQuickLogPieces(int pieces) async {
+    final next = pieces.clamp(1, 9);
+    state = state.copyWith(quickLogPieces: next);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setInt('quick_log_pieces', next);
+    } catch (_) {
+      // The in-memory setting still applies for this session.
+    }
   }
 
   /// Turning alerts on asks the phone for permission first. If the user says no
@@ -583,6 +668,44 @@ class InventoryController extends Notifier<InventoryState> {
     );
     await _warnIfNowLow(view, after: nextQuantity);
     return log;
+  }
+
+  /// Applies a whole Quick-log round in one go, in the order staged.
+  ///
+  /// Each entry still goes through the same repository write as [applyAction],
+  /// so the offline outbox is identical. One entry failing (a stale quantity,
+  /// say) does not abandon the rest: it is reported back in `failures` and the
+  /// logs that did write are returned, so the caller can offer a single undo
+  /// for exactly what landed.
+  Future<({List<ConsumptionLog> logs, List<String> failures})> applyRound(
+    List<({
+      String itemId,
+      ItemKind itemType,
+      InventoryAction action,
+      double amount,
+      String note,
+      DateTime date,
+    })> entries,
+  ) async {
+    final logs = <ConsumptionLog>[];
+    final failures = <String>[];
+    for (final entry in entries) {
+      try {
+        logs.add(
+          await applyAction(
+            itemId: entry.itemId,
+            itemType: entry.itemType,
+            action: entry.action,
+            amount: entry.amount,
+            note: entry.note,
+            date: entry.date,
+          ),
+        );
+      } catch (error) {
+        failures.add(friendlyError(error));
+      }
+    }
+    return (logs: logs, failures: failures);
   }
 
   /// Sends a notification only when this action *crossed* the line.

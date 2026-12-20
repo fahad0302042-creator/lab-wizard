@@ -1,6 +1,6 @@
 # Lab Wizard
 
-Lab Wizard is a chemistry-lab inventory system with a notebook-inspired interface.
+Lab Wizard is a chemistry-lab inventory system with a dark, glassy ("Aurora") interface.
 
 This repository now contains two clients that use the same Supabase data:
 

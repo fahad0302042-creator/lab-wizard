@@ -72,7 +72,6 @@ class _UsageBarsState extends State<UsageBars>
 
   @override
   Widget build(BuildContext context) {
-    final lab = context.lab;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -97,8 +96,10 @@ class _UsageBarsState extends State<UsageBars>
             ],
           ),
         ),
-        const SizedBox(height: 2),
-        Divider(color: lab.hair, height: 18, thickness: 1),
+        // No trailing rule here: the card already closes below its content,
+        // and a divider under the last bar drew an orphan hairline at the
+        // bottom edge of the "MOST USED" card.
+        const SizedBox(height: 4),
       ],
     );
   }
@@ -134,8 +135,10 @@ class _Bar extends StatelessWidget {
               '${formatQuantity(bar.amount)} ${bar.unit}',
               style: context.figure.copyWith(fontSize: 13),
             ),
-            SizedBox(
-              width: 38,
+            // minWidth keeps the column aligned at 1x, but lets the
+            // percentage grow instead of clipping when the user scales text.
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 38),
               child: Text(
                 '${(bar.share * 100).round()}%',
                 textAlign: TextAlign.right,

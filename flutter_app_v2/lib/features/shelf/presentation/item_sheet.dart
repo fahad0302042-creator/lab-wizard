@@ -9,6 +9,7 @@ import '../../../app/providers.dart';
 import '../../../core/error_text.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/aurora_sheet.dart';
 import '../../../core/widgets/glass_jar.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
@@ -16,36 +17,24 @@ import 'action_sheet.dart';
 import 'edit_item_sheet.dart';
 import 'log_sheet.dart';
 
-/// The item page, opened from a row, a scan, or a search result.
-///
-/// [heroTag] makes the jar fly from wherever it was tapped into the sheet's
-/// header. The caller must pass the *same* tag here and to the [Hero] around
-/// the jar that was tapped, and every tag must be unique: two visible jars
-/// sharing one is an assertion error, not a merge.
+/// The item page, opened from a scan or a search result.
 Future<void> showItemSheet(
   BuildContext context, {
   required String itemId,
   required ItemKind kind,
-  Object? heroTag,
 }) {
   return Navigator.of(context).push<void>(
-    _ItemSheetRoute(itemId: itemId, kind: kind, heroTag: heroTag),
+    _ItemSheetRoute(itemId: itemId, kind: kind),
   );
 }
 
-/// A sheet that is a real page route.
-///
-/// `showModalBottomSheet` cannot fly a hero — Flutter only animates heroes
-/// between page routes — and the jar leaving the row is the whole point of
-/// opening the sheet. The trade is that the material fades in instead of
-/// sliding up: the jar supplies the movement, and a sliding sheet underneath
-/// it would be two animations arguing over the same third of a second.
+/// A sheet that is a real page route, so the shelf underneath keeps its
+/// state and scroll position while the item page is open.
 class _ItemSheetRoute extends PageRoute<void> {
-  _ItemSheetRoute({required this.itemId, required this.kind, this.heroTag});
+  _ItemSheetRoute({required this.itemId, required this.kind});
 
   final String itemId;
   final ItemKind kind;
-  final Object? heroTag;
 
   @override
   bool get opaque => false;
@@ -75,7 +64,7 @@ class _ItemSheetRoute extends PageRoute<void> {
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
-  ) => _ItemSheet(itemId: itemId, kind: kind, heroTag: heroTag);
+  ) => _ItemSheet(itemId: itemId, kind: kind);
 
   @override
   Widget buildTransitions(
@@ -96,11 +85,10 @@ class _ItemSheetRoute extends PageRoute<void> {
 }
 
 class _ItemSheet extends ConsumerStatefulWidget {
-  const _ItemSheet({required this.itemId, required this.kind, this.heroTag});
+  const _ItemSheet({required this.itemId, required this.kind});
 
   final String itemId;
   final ItemKind kind;
-  final Object? heroTag;
 
   @override
   ConsumerState<_ItemSheet> createState() => _ItemSheetState();
@@ -187,12 +175,16 @@ class _ItemSheetState extends ConsumerState<_ItemSheet>
         initialChildSize: .74,
         minChildSize: .44,
         maxChildSize: .95,
-        builder: (context, controller) => Material(
-          color: lab.bone,
-          elevation: 8,
+        builder: (context, controller) => Container(
+          // The same indigo glass as the Dial and the menu sheets, clipped to
+          // the sheet's rounded top so the item page doesn't look like a
+          // different app next to the rest of Aurora. The Material sits
+          // *inside* the gradient so the list's ink splashes stay visible.
           clipBehavior: Clip.antiAlias,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-          child: ListView(
+          decoration: auroraSheetDecoration,
+          child: Material(
+            type: MaterialType.transparency,
+            child: ListView(
             controller: controller,
             padding: EdgeInsets.fromLTRB(20, 10, 20, 26 + bottomInset),
             children: [
@@ -270,13 +262,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet>
                       ),
                       icon: const Icon(Icons.qr_code_2),
                     ),
-                  if (widget.heroTag == null)
-                GlassJar(metrics: metrics, width: 46, height: 58)
-              else
-                Hero(
-                  tag: widget.heroTag!,
-                  child: GlassJar(metrics: metrics, width: 46, height: 58),
-                ),
+                  GlassJar(metrics: metrics, width: 46, height: 58),
                 ],
               ),
               const SizedBox(height: 18),
@@ -431,8 +417,11 @@ class _ItemSheetState extends ConsumerState<_ItemSheet>
                           style: context.aside.copyWith(fontSize: 15),
                         ),
                         const SizedBox(width: 12),
-                        SizedBox(
-                          width: 44,
+                        // Quantities run to "250 mL" / "1.5 L": a fixed 44 dp
+                        // box clipped the unit at larger text scales, so use
+                        // a minimum that can grow.
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minWidth: 44),
                           child: Text(
                             formatQuantity(log.amount),
                             textAlign: TextAlign.right,
@@ -478,6 +467,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet>
               ),
             ],
           ),
+        ),
         ),
       ),
     );

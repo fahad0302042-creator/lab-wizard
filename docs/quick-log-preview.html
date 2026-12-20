@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lab Wizard — Quick log (preview v3: apparatus bench)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #06070f; color: #fff; font-family: 'Outfit', system-ui, sans-serif;
+    display: grid; place-items: center; min-height: 100dvh; overflow: hidden;
+  }
+  .phone {
+    width: 390px; height: 800px; max-width: 100vw; max-height: 100dvh;
+    border-radius: 52px; padding: 10px;
+    background: linear-gradient(145deg, #33364a, #0b0c11);
+    box-shadow: 0 0 0 2px #444759, 0 50px 120px -20px rgba(0,0,0,.85), 0 0 90px -10px rgba(124,58,237,.45);
+  }
+  .screen {
+    position: relative; width: 100%; height: 100%;
+    border-radius: 44px; overflow: hidden; isolation: isolate; background: #090a1c;
+  }
+  @media (max-width: 520px) {
+    body { display: block; }
+    .phone { width: 100vw; height: 100dvh; border-radius: 0; padding: 0; box-shadow: none; }
+    .screen { border-radius: 0; }
+  }
+
+  /* ---------- aurora backdrop ---------- */
+  .blobs { position: absolute; inset: 0; z-index: 0; overflow: hidden; transition: filter .45s cubic-bezier(.2,.9,.2,1); }
+  .blobs i { position: absolute; border-radius: 50%; filter: blur(52px); opacity: .85; animation: blob 9s ease-in-out infinite alternate; }
+  .blobs i:nth-child(1) { width: 300px; height: 300px; background: #7c3aed; left: -90px; top: 10px; }
+  .blobs i:nth-child(2) { width: 270px; height: 270px; background: #06b6d4; right: -100px; top: 310px; animation-delay: -3s; }
+  .blobs i:nth-child(3) { width: 250px; height: 250px; background: #ec4899; left: 10px; bottom: -80px; animation-delay: -6s; }
+  @keyframes blob { to { transform: translate(96px, -110px) scale(1.32); } }
+
+  .gl {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.17);
+    backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5);
+    box-shadow: 0 12px 40px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.26);
+  }
+
+  /* ---------- header ---------- */
+  .panel { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; padding-top: 18px; transition: filter .45s cubic-bezier(.2,.9,.2,1), transform .45s cubic-bezier(.2,.9,.2,1); }
+  .panel.blurred { filter: blur(14px) saturate(1.2); transform: scale(1.03); pointer-events: none; }
+  header { padding: 6px 18px 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #b4b2d8; margin: 0; }
+  h1 { margin: 2px 0 0; font-size: 29px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+  .counter { border-radius: 20px; padding: 6px 14px; text-align: center; min-width: 74px; }
+  .counter b { display: block; font-size: 22px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .counter span { font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: #b4b2d8; }
+  .counter.hit b { animation: pop .5s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+
+  .legend { display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 18px 0; }
+  .hint {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 500;
+    border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent);
+  }
+  .hint.use { color: #fb7185; }
+  .hint.up { color: #a78bfa; }
+  .hint svg { width: 15px; height: 15px; }
+
+  /* ---------- round ledger ---------- */
+  .ledger { margin: 8px 16px 0; border-radius: 20px; padding: 8px 12px; max-height: 92px; overflow-y: auto; display: none; }
+  .ledger.show { display: block; animation: drop .45s cubic-bezier(.2,1.3,.4,1); }
+  @keyframes drop { from { opacity: 0; transform: translateY(-10px) scale(.96); } }
+  .ledger h2 { margin: 0 0 4px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: #b4b2d8; font-family: 'JetBrains Mono', monospace; font-weight: 700; display: flex; justify-content: space-between; }
+  .ledger h2 span:last-child { color: #a78bfa; }
+  .lrow { display: flex; align-items: center; gap: 8px; padding: 5px 2px; font-size: 13px; border-top: 1px solid rgba(255,255,255,.08); animation: rowIn .35s cubic-bezier(.2,1.2,.4,1); }
+  @keyframes rowIn { from { opacity: 0; transform: translateX(-8px); } }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .lrow .who { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lrow .qty { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .lrow button { background: none; border: 0; color: #b4b2d8; cursor: pointer; font-size: 12px; padding: 2px 4px; border-radius: 8px; }
+
+  /* ---------- deck ---------- */
+  .deck-wrap { position: relative; flex: 1; min-height: 0; margin-top: 6px; }
+  .deck { position: absolute; inset: 0; touch-action: none; }
+  .card {
+    position: absolute; left: 50%; top: 8px; width: 330px; max-width: calc(100% - 36px);
+    height: min(398px, 100%); margin-left: -165px;
+    border-radius: 34px; overflow: hidden; transform-origin: 50% 95%;
+    transition: transform .55s cubic-bezier(.3,1.35,.5,1), opacity .35s;
+    will-change: transform; box-shadow: 0 26px 54px -18px rgba(0,0,0,.7);
+    border: 1px solid rgba(255,255,255,.16);
+    background: linear-gradient(180deg, #171540 0%, #0e0c26 100%);
+  }
+  @media (max-width: 520px) { .card { width: calc(100% - 40px); margin-left: 0; left: 20px; } }
+  .card.behind { background: linear-gradient(160deg, #1c1a45, #12102e); border-color: rgba(255,255,255,.1); }
+  .card.behind .inner { display: none; }
+  .card.picked { animation: picked .5s cubic-bezier(.2,1.3,.4,1); }
+  @keyframes picked { from { transform: translateY(-30px) scale(.9); opacity: 0; } }
+
+  .band { height: 100px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; position: relative; overflow: hidden; }
+  .band::after { content: ""; position: absolute; right: -30px; top: -36px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.14); }
+  .band .sym { font-size: 50px; font-weight: 600; line-height: 1; text-shadow: 0 4px 18px rgba(0,0,0,.25); }
+  .chip { font-family: 'JetBrains Mono', monospace; z-index: 1; font-size: 10.5px; font-weight: 700; padding: 5px 11px; border-radius: 99px; background: rgba(0,0,0,.35); letter-spacing: .06em; }
+
+  .inner { padding: 12px 20px 14px; display: flex; flex-direction: column; height: calc(100% - 100px); }
+  .inner h3 { margin: 0; font-size: 21px; font-weight: 600; }
+  .sub { margin: 1px 0 0; font-size: 12.5px; color: #b4b2d8; font-family: 'JetBrains Mono', monospace; }
+  .lastuse { margin-top: 5px; font-size: 12px; color: #b4b2d8; display: flex; align-items: center; gap: 5px; }
+  .gauge { flex: 1; display: grid; place-items: center; }
+  .ring { position: relative; width: 118px; height: 118px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .t { fill: none; stroke: rgba(255,255,255,.14); stroke-width: 11; }
+  .ring .r { fill: none; stroke-width: 11; stroke-linecap: round; transition: stroke-dashoffset .9s cubic-bezier(.3,1.2,.4,1); }
+  .ring .mid { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .ring b { font-size: 32px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ring small { font-size: 11.5px; color: #b4b2d8; }
+  .foot { font-size: 12px; color: rgba(255,255,255,.78); text-align: center; }
+  .foothint { margin-top: 6px; font-size: 10.5px; color: #b4b2d8; text-align: center; font-family: 'JetBrains Mono', monospace; letter-spacing: .04em; }
+
+  .stamp {
+    position: absolute; top: 136px; font-size: 27px; font-weight: 700; letter-spacing: .06em;
+    border: 4px solid; padding: 2px 12px; border-radius: 12px; pointer-events: none;
+    background: rgba(14,12,38,.72); opacity: 0;
+  }
+  .stamp.broke { right: 16px; color: #fb7185; transform: rotate(12deg); }
+  .stamp.back { left: 16px; color: #4ade80; transform: rotate(-12deg); }
+
+  /* ---------- actions ---------- */
+  .actions { padding: 10px 20px 0; }
+  .acts { display: flex; justify-content: center; gap: 30px; }
+  .acts button {
+    width: 80px; height: 80px; border-radius: 50%; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+    font-size: 11px; font-weight: 600; border: 1px solid rgba(255,255,255,.17);
+    background: rgba(255,255,255,.08); transition: .35s cubic-bezier(.3,1.7,.5,1);
+    box-shadow: 0 10px 24px rgba(0,0,0,.35);
+  }
+  .acts button b { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; }
+  .acts button svg { width: 25px; height: 25px; }
+  .acts button:active { transform: scale(.86); }
+  .acts .broke { color: #fda4af; }
+  .acts .back { color: #86efac; }
+  .acts button:disabled { opacity: .35; cursor: default; }
+
+  .commit { display: flex; gap: 10px; padding: 10px 20px 0; }
+  .commit button {
+    flex: 1; height: 50px; border-radius: 25px; cursor: pointer; font-size: 14.5px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .commit .save {
+    background: linear-gradient(135deg, rgba(124,58,237,.95), rgba(6,182,212,.85));
+    color: #fff; border: 0; box-shadow: 0 8px 26px rgba(124,58,237,.45);
+  }
+  .commit .save:disabled { opacity: .35; box-shadow: none; cursor: default; }
+  .commit .clear { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); color: #b4b2d8; }
+  .commit .clear:disabled { opacity: .3; cursor: default; }
+  .tail { height: 104px; flex: none; }
+
+  /* ---------- toast ---------- */
+  .toast {
+    position: absolute; left: 50%; top: 18px; z-index: 50; translate: -50% 0;
+    max-width: 330px; padding: 10px 16px; border-radius: 99px; font-size: 13px; font-weight: 500;
+    background: rgba(15,14,40,.94); border: 1px solid rgba(255,255,255,.15);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    opacity: 0; transform: translateY(-22px) scale(.88); pointer-events: none;
+    transition: opacity .28s, transform .5s cubic-bezier(.3,1.6,.5,1);
+    white-space: nowrap; display: flex; align-items: center; gap: 8px;
+  }
+  .toast.show { opacity: 1; transform: none; }
+  .toast i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+  /* ---------- hold-to-pick sheet ---------- */
+  .pick-veil {
+    position: absolute; inset: 0; z-index: 60; display: none;
+    background: rgba(6,7,15,.45); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+  }
+  .pick-veil.show { display: block; animation: fadeIn .35s; }
+  @keyframes fadeIn { from { opacity: 0; } }
+  .pick-sheet {
+    position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 61;
+    border-radius: 32px; padding: 14px 14px 18px;
+    background: linear-gradient(180deg, #211f52 0%, #15133a 100%);
+    border: 1px solid rgba(255,255,255,.18);
+    box-shadow: 0 -18px 60px rgba(0,0,0,.6);
+    transform: translateY(115%); transition: transform .55s cubic-bezier(.3,1.2,.5,1);
+  }
+  .pick-sheet.show { transform: none; }
+  .grab { width: 44px; height: 5px; border-radius: 5px; background: rgba(255,255,255,.3); margin: 0 auto 14px; }
+  .pick-sheet h2 { margin: 0 0 2px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+  .pick-sheet p { margin: 0 0 12px; font-size: 12.5px; color: #b4b2d8; }
+  .pick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+  .pick-item {
+    border-radius: 18px; padding: 10px 8px 9px; text-align: center; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06);
+    transition: .3s cubic-bezier(.3,1.6,.5,1); position: relative;
+  }
+  .pick-item:active { transform: scale(.94); }
+  .pick-item.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); }
+  .pick-item .pi-sym {
+    width: 42px; height: 42px; margin: 0 auto 6px; border-radius: 14px; display: grid; place-content: center;
+    font-weight: 700; font-size: 15px; color: #fff;
+    background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 45%, #1b1946));
+  }
+  .pick-item .pi-name { font-size: 11.5px; font-weight: 500; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .pick-item .pi-qty { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #b4b2d8; margin-top: 3px; }
+  .pick-item .pi-tick {
+    position: absolute; top: 6px; right: 6px; width: 18px; height: 18px; border-radius: 50%;
+    background: #a78bfa; color: #08071c; display: none; place-content: center; font-size: 11px; font-weight: 800;
+  }
+  .pick-item.on .pi-tick { display: grid; }
+  .pick-close {
+    margin: 14px auto 0; display: flex; align-items: center; gap: 6px;
+    height: 44px; padding: 0 22px; border-radius: 22px; cursor: pointer;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16);
+    font-weight: 500; font-size: 14px; color: #fff;
+  }
+
+  /* ---------- nav pill ---------- */
+  .nav {
+    position: absolute; left: 14px; right: 14px; bottom: 18px; height: 64px; z-index: 20;
+    border-radius: 32px; padding: 6px; display: grid; grid-template-columns: repeat(6, 1fr);
+    background: rgba(20,18,50,.62); border: 1px solid rgba(255,255,255,.17);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  }
+  .nav .ind {
+    position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc((100% - 12px) / 6);
+    border-radius: 26px; background: linear-gradient(135deg, rgba(124,58,237,.95), rgba(6,182,212,.85));
+    box-shadow: 0 6px 24px rgba(124,58,237,.55); transform: translateX(300%);
+  }
+  .nav span { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 9.5px; font-weight: 600; letter-spacing: .4px; opacity: .6; }
+  .nav span.on { opacity: 1; }
+  .nav svg { width: 19px; height: 19px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="screen">
+    <div class="blobs" id="blobs"><i></i><i></i><i></i></div>
+
+    <div class="panel" id="panel">
+      <header>
+        <div>
+          <p class="eyebrow">Quick log · apparatus</p>
+          <h1>Your bench round</h1>
+        </div>
+        <div class="counter gl" id="counter"><b id="count">0</b><span>in round</span></div>
+      </header>
+
+      <div class="legend">
+        <span class="hint use">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+          Swipe right = Broke one
+        </span>
+        <span class="hint up">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>
+          Swipe up = Next card
+        </span>
+      </div>
+
+      <section class="ledger gl" id="ledger">
+        <h2><span>This round — not saved yet</span><span id="ledgerCount">0</span></h2>
+        <div id="ledgerRows"></div>
+      </section>
+
+      <div class="deck-wrap">
+        <div class="deck" id="deck"></div>
+      </div>
+
+      <div class="actions">
+        <div class="acts">
+          <button class="broke" id="btnBroke">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg>
+            Broke <b>− 1</b>
+          </button>
+          <button class="back" id="btnBack">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Back in <b>+ 1</b>
+          </button>
+        </div>
+      </div>
+
+      <div class="commit">
+        <button class="clear" id="btnClear" disabled>Discard</button>
+        <button class="save" id="btnSave" disabled>Log round</button>
+      </div>
+      <div class="tail"></div>
+    </div>
+
+    <!-- hold-to-pick sheet: appears over the blurred bench -->
+    <div class="pick-veil" id="pickVeil"></div>
+    <div class="pick-sheet" id="pickSheet">
+      <div class="grab"></div>
+      <h2>Which cards on the bench?</h2>
+      <p>Pick up to 6 pieces of apparatus. Change or reorder them any time from Settings.</p>
+      <div class="pick-grid" id="pickGrid"></div>
+      <button class="pick-close" id="pickClose">Done</button>
+    </div>
+
+    <div class="toast" id="toast"><span></span></div>
+
+    <div class="nav">
+      <div class="ind"></div>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9h14v-9"/></svg>HOME</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 002 2h10a2 2 0 002-2l-5-9V3"/></svg>CHEMS</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 21c1-4 3.5-6 7-6s6 2 7 6"/></svg>GEAR</span>
+      <span class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>LOG</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3h-3zM20 20h.01"/></svg>SCAN</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 3 5-6"/></svg>REPORTS</span>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Quick log preview v3 — apparatus bench (the user's design)
+
+   • The deck is APPARTUS only, up to 6 cards you choose.
+   • Right swipe (or "Broke −1") stages a breakage; left swipe (or
+     "Back in +1") stages a restock. Each is one piece, exact.
+   • Swipe UP = next card. The handled card cycles to the back.
+   • HOLD a card = the bench blurs and the "which cards" sheet
+     appears: toggle any piece of apparatus onto the deck.
+   • Steps/quantities are NOT on the screen: "Broke" and "Back in"
+     are always one piece. (Changing the deck lives in Settings;
+     the hold-sheet is the shortcut to the same list.)
+   ============================================================ */
+const PALETTE = ['#38bdf8','#fb7185','#a78bfa','#22d3ee','#f0abfc','#d946ef','#fbbf24','#facc15','#4ade80'];
+const MAX_CARDS = 6;
+
+const ITEMS = [
+  { id:'beaker',    name:'Beaker, 250 mL',   f:'Glassware', unit:'pcs', q:14, max:16, low:3, last:{ ago: 0.3, amt: 1 } },
+  { id:'flask',     name:'Conical flask 250 mL', f:'Glassware', unit:'pcs', q:8, max:10, low:2, last:{ ago: 1, amt: 1 } },
+  { id:'tube',      name:'Test tube 18×150', f:'Glassware', unit:'pcs', q:22, max:30, low:6, last:{ ago: 2, amt: 1 } },
+  { id:'pipette',   name:'Pipette 10 mL',    f:'Glassware', unit:'pcs', q:6, max:8, low:2, last:{ ago: 5, amt: 1 } },
+  { id:'cylinder',  name:'Measuring cylinder', f:'Glassware', unit:'pcs', q:4, max:5, low:1, last:{ ago: 0.1, amt: 1 } },
+  { id:'burette',   name:'Burette 50 mL',    f:'Glassware', unit:'pcs', q:3, max:4, low:1, last:null },
+  { id:'thermo',    name:'Thermometer',      f:'Instrument', unit:'pcs', q:5, max:6, low:1, last:{ ago: 12, amt: 1 } },
+  { id:'tripod',    name:'Tripod stand',     f:'Hardware', unit:'pcs', q:7, max:8, low:2, last:{ ago: 20, amt: 1 } },
+];
+
+// What is on the bench (the 5–6 cards). In the app this lives in Settings.
+const bench = ['beaker', 'flask', 'tube', 'pipette', 'cylinder', 'burette'];
+
+const state = {
+  items: ITEMS.map(it => ({ ...it })),
+  order: [],            // ids currently on the deck, first = top
+  staged: [],           // [{ id, action:'break'|'restock', amount }]
+  busy: false,
+};
+
+const itemOf = id => state.items.find(it => it.id === id);
+const accentOf = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) & 0x7fffffff; return PALETTE[h % PALETTE.length]; };
+const signalOf = it => it.q <= 0 ? 'empty' : (it.low > 0 && it.q <= it.low ? 'low' : 'ok');
+const agoText = d => d < 1/24 ? 'just now' : (d < 1 ? `${Math.round(d*24)} h ago` : `${Math.round(d)} d ago`);
+
+function syncOrder() {
+  // keep relative order, drop cards removed from the bench, append new ones
+  state.order = state.order.filter(id => bench.includes(id));
+  for (const id of bench) if (!state.order.includes(id)) state.order.push(id);
+}
+
+function remaining(it) {
+  let q = it.q;
+  for (const s of state.staged) if (s.id === it.id) q += s.action === 'restock' ? s.amount : -s.amount;
+  return Math.max(0, q);
+}
+
+/* ---------- painting ---------- */
+const deck = document.getElementById('deck');
+const ledger = document.getElementById('ledger');
+const ledgerRows = document.getElementById('ledgerRows');
+
+function cardHtml(it) {
+  const accent = accentOf(it.id);
+  const sig = signalOf(it);
+  const sigTxt = sig === 'empty' ? 'OUT' : sig === 'low' ? 'LOW' : 'ON BENCH';
+  const sigCol = sig === 'empty' ? '#fb7185' : sig === 'low' ? '#fbbf24' : '#34d399';
+  const last = it.last
+    ? `Last broken <b>${agoText(it.last.ago)}</b>`
+    : '<b>Never broken</b>';
+  const sym = it.f.replace(/[^A-Za-z]/g, '').slice(0, 2);
+  return `
+    <div class="band" style="background:linear-gradient(135deg,${accent},color-mix(in srgb,${accent} 45%,#1b1946))">
+      <span class="sym">${sym}</span>
+      <span class="chip" style="color:${sigCol}">${sigTxt}</span>
+    </div>
+    <div class="inner">
+      <h3>${it.name}</h3>
+      <p class="sub">${it.f || 'apparatus'}</p>
+      <div class="lastuse">${last}</div>
+      <div class="gauge">
+        <div class="ring">
+          <svg viewBox="0 0 100 100">
+            <circle class="t" cx="50" cy="50" r="46"/>
+            <circle class="r" cx="50" cy="50" r="46" style="stroke:${accent}"/>
+          </svg>
+          <div class="mid"><b class="q">0</b><small>pcs</small></div>
+        </div>
+      </div>
+      <div class="foot"></div>
+      <div class="foothint">hold to change cards</div>
+    </div>
+    <div class="stamp broke">BROKE</div>
+    <div class="stamp back">BACK IN</div>`;
+}
+
+function paintCard(el) {
+  const it = itemOf(el.dataset.id);
+  if (!it) return;
+  const accent = accentOf(it.id);
+  const after = remaining(it);
+  const frac = it.max > 0 ? Math.max(0, Math.min(1, after / it.max)) : 0;
+  el.style.borderColor = `${accent}55`;
+  const r = el.querySelector('.r');
+  if (r) { r.style.strokeDashoffset = 289 * (1 - frac); r.style.stroke = accent; }
+  const q = el.querySelector('.q');
+  if (q) q.textContent = after;
+  const sig = signalOf({ ...it, q: after });
+  const chip = el.querySelector('.chip');
+  if (chip) {
+    chip.textContent = sig === 'empty' ? 'OUT' : sig === 'low' ? 'LOW' : 'ON BENCH';
+    chip.style.color = sig === 'empty' ? '#fb7185' : sig === 'low' ? '#fbbf24' : '#34d399';
+  }
+  const foot = el.querySelector('.foot');
+  if (foot) foot.textContent = `${after} of ${it.max} on the bench${it.low > 0 ? ` · low below ${it.low}` : ''}`;
+}
+
+function render() {
+  syncOrder();
+  const ids = state.order.slice();
+  const existing = new Map([...deck.children].map(el => [el.dataset.id, el]));
+  for (const [id, el] of existing) if (!ids.includes(id)) el.remove();
+  for (const id of ids) {
+    if (existing.has(id)) continue;
+    const it = itemOf(id);
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.dataset.id = id;
+    el.innerHTML = cardHtml(it);
+    deck.appendChild(el);
+  }
+  ids.forEach((id, q) => {
+    const el = deck.querySelector(`.card[data-id="${id}"]`);
+    if (!el) return;
+    el.classList.toggle('behind', q > 0);
+    el.style.zIndex = 100 - q;
+    el.style.opacity = q > 3 ? 0 : 1;
+    el.style.transform = `translateY(${q * 14}px) scale(${1 - q * .055})`;
+    el.style.filter = q ? `brightness(${1 - q * .08})` : '';
+    el.style.pointerEvents = q ? 'none' : 'auto';
+    el.style.transition = '';
+    if (q === 0) el.querySelectorAll('.stamp').forEach(s => s.style.opacity = 0);
+    paintCard(el);
+  });
+  paintHeader();
+  paintLedger();
+}
+
+function topCard() { return deck.querySelector('.card[data-id="' + state.order[0] + '"]'); }
+function nextCard() { return deck.querySelector('.card[data-id="' + state.order[1] + '"]'); }
+function cardById(id) { return deck.querySelector(`.card[data-id="${id}"]`); }
+
+let lastStagedCount = -1;
+function paintHeader() {
+  const c = document.getElementById('counter');
+  document.getElementById('count').textContent = state.staged.length;
+  if (state.staged.length !== lastStagedCount) {
+    lastStagedCount = state.staged.length;
+    c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit');
+  }
+  const top = itemOf(state.order[0]);
+  const broke = !top || remaining(top) <= 0;           // nothing left to break
+  const full = !top || remaining(top) >= top.max;      // nothing to add back
+  document.getElementById('btnBroke').disabled = state.busy || broke;
+  document.getElementById('btnBack').disabled = state.busy || full;
+  document.getElementById('btnSave').disabled = state.busy || state.staged.length === 0;
+  document.getElementById('btnClear').disabled = state.busy || state.staged.length === 0;
+  document.getElementById('btnSave').textContent = state.staged.length
+    ? `Log round (${state.staged.length})` : 'Log round';
+}
+
+function paintLedger() {
+  const show = state.staged.length > 0;
+  ledger.classList.toggle('show', show);
+  document.getElementById('ledgerCount').textContent = `${state.staged.length} item${state.staged.length === 1 ? '' : 's'}`;
+  ledgerRows.innerHTML = state.staged.map((s, i) => {
+    const it = itemOf(s.id);
+    const restock = s.action === 'restock';
+    const col = restock ? '#4ade80' : '#fb7185';
+    return `<div class="lrow" data-i="${i}">
+      <span class="dot" style="background:${col}"></span>
+      <span class="who">${restock ? 'Back in' : 'Broke'} ${it.name}</span>
+      <span class="qty" style="color:${col}">${restock ? '+' : '−'} ${s.amount} pcs</span>
+      <button title="Remove from round">×</button>
+    </div>`;
+  }).join('');
+  ledgerRows.querySelectorAll('.lrow button').forEach((b, i) => {
+    b.addEventListener('click', () => { state.staged.splice(i, 1); render(); });
+  });
+}
+
+/* ---------- gestures: drag = swipe, hold = open picker ---------- */
+function attachDrag() {
+  const host = deck;
+  let active = null, id = null, pointerId = null;
+  let sx = 0, sy = 0, dx = 0, dy = 0;
+  let holdTimer = null, holding = false, moved = false;
+
+  const cancelHold = () => { clearTimeout(holdTimer); holdTimer = null; };
+
+  host.addEventListener('pointerdown', e => {
+    if (state.busy) return;
+    const el = topCard(); if (!el) return;
+    active = el; id = el.dataset.id; pointerId = e.pointerId;
+    sx = e.clientX; sy = e.clientY; dx = 0; dy = 0; moved = false; holding = false;
+    el.style.transition = 'none';
+    try { el.setPointerCapture(pointerId); } catch (_) {}
+    // Press-and-hold (500 ms without moving) opens the card picker.
+    holdTimer = setTimeout(() => {
+      if (!active || moved) return;
+      holding = true;
+      active.style.transition = 'transform .35s cubic-bezier(.3,1.4,.5,1)';
+      active.style.transform = '';
+      active.querySelectorAll('.stamp').forEach(s => s.style.opacity = 0);
+      if (navigator.vibrate) navigator.vibrate(12);
+      openPicker();
+    }, 500);
+  });
+
+  host.addEventListener('pointermove', e => {
+    if (!active || e.pointerId !== pointerId || holding) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) { moved = true; cancelHold(); }
+    const k = Math.min(1, Math.abs(dx) / 110);
+    active.style.transform = `translate(${dx}px, ${dy * .4}px) rotate(${dx / 16}deg)`;
+    active.querySelector('.stamp.broke').style.opacity = Math.max(0, Math.min(1, dx / 86));
+    active.querySelector('.stamp.back').style.opacity = Math.max(0, Math.min(1, -dx / 86));
+    const n = nextCard();
+    if (n && dy < 40) {
+      n.style.transition = 'none';
+      n.style.transform = `translateY(${14 - 14 * k}px) scale(${.945 + .055 * k})`;
+    }
+  });
+
+  const end = e => {
+    cancelHold();
+    if (!active) return;
+    if (holding) { active = null; pointerId = null; return; }
+    const el = active, ddx = dx, ddy = dy;
+    active = null;
+    if (e && e.pointerId !== pointerId) return;
+    try { host.releasePointerCapture(pointerId); } catch (_) {}
+    pointerId = null;
+
+    if (ddy < -70 && Math.abs(ddx) < 70) {          // swipe up → next card
+      flyUp(el);
+    } else if (Math.abs(ddx) > 96) {                 // horizontal → break / back
+      action(ddx > 0 ? 'break' : 'restock', el);
+    } else {
+      el.style.transition = 'transform .35s cubic-bezier(.3,1.4,.5,1)';
+      el.style.transform = '';
+      el.querySelectorAll('.stamp').forEach(s => s.style.opacity = 0);
+      const n = nextCard();
+      if (n) { n.style.transition = 'transform .35s cubic-bezier(.3,1.4,.5,1)'; n.style.transform = ''; }
+      setTimeout(() => { if (!active) layoutOnly(); }, 360);
+    }
+  };
+  host.addEventListener('pointerup', end);
+  host.addEventListener('pointercancel', end);
+}
+
+function layoutOnly() {
+  state.order.forEach((id, q) => {
+    const el = cardById(id);
+    if (!el) return;
+    el.style.transition = '';
+    el.style.transform = `translateY(${q * 14}px) scale(${1 - q * .055})`;
+  });
+}
+
+/* swipe up: fly the top card out, cycle it to the back — nothing logged */
+function flyUp(el) {
+  if (state.busy) return;
+  const id = el.dataset.id;
+  state.busy = true;
+  el.querySelectorAll('.stamp').forEach(s => s.style.opacity = 0);
+  el.style.transition = 'transform .42s cubic-bezier(.4,0,.7,.5), opacity .38s';
+  el.style.transform = 'translateY(-520px) scale(.94)';
+  el.style.opacity = 0;
+  setTimeout(() => {
+    state.order = state.order.filter(x => x !== id);
+    state.order.push(id);
+    el.style.transition = 'none';
+    state.busy = false;
+    render();
+  }, 420);
+}
+
+/* horizontal: stage a breakage or a restock, then cycle the card */
+function action(kind, el) {
+  if (state.busy) return;
+  const it = itemOf(el.dataset.id);
+  const restock = kind === 'restock';
+  const avail = remaining(it);
+
+  if (!restock && avail <= 0) {
+    toast(`${it.name} is already out`, '#fb7185');
+    el.style.transition = 'transform .4s';
+    el.animate(
+      [{ transform: 'translate(0)' }, { transform: 'translate(-14px)' }, { transform: 'translate(12px)' },
+       { transform: 'translate(-8px)' }, { transform: 'translate(0)' }],
+      { duration: 420 }
+    );
+    return;
+  }
+  if (restock && avail >= it.max) {
+    toast(`${it.name} is already full`, '#4ade80');
+    el.style.transition = 'transform .4s';
+    el.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-12px)' }, { transform: 'translateY(0)' }], { duration: 380 });
+    return;
+  }
+
+  state.busy = true;
+  const existing = state.staged.findIndex(s => s.id === it.id);
+  const row = { id: it.id, action: restock ? 'restock' : 'break', amount: 1 };
+  if (existing >= 0) state.staged[existing] = row; else state.staged.push(row);
+
+  const dir = restock ? -1 : 1;
+  el.style.transition = 'transform .5s cubic-bezier(.5,0,.8,.4), opacity .4s';
+  el.style.transform = `translate(${dir * 520}px, -56px) rotate(${dir * 26}deg)`;
+  el.style.opacity = 0;
+
+  toast(`${restock ? 'Back in' : 'Broke'} 1 pc · ${it.name} — tap Log round to save`, restock ? '#4ade80' : '#fb7185');
+
+  setTimeout(() => {
+    state.order = state.order.filter(x => x !== it.id);
+    state.order.push(it.id);
+    el.style.transition = 'none';
+    state.busy = false;
+    render();
+  }, 500);
+}
+
+/* ---------- hold-to-pick sheet ---------- */
+const pickVeil = document.getElementById('pickVeil');
+const pickSheet = document.getElementById('pickSheet');
+const pickGrid = document.getElementById('pickGrid');
+const panel = document.getElementById('panel');
+const blobs = document.getElementById('blobs');
+
+function paintPicker() {
+  pickGrid.innerHTML = state.items.map(it => {
+    const on = bench.includes(it.id);
+    const c = accentOf(it.id);
+    const sym = it.f.replace(/[^A-Za-z]/g, '').slice(0, 2);
+    return `<div class="pick-item ${on ? 'on' : ''}" data-id="${it.id}" style="--c:${c}">
+      <span class="pi-tick">✓</span>
+      <div class="pi-sym">${sym}</div>
+      <div class="pi-name">${it.name}</div>
+      <div class="pi-qty">${remaining(it)} pcs</div>
+    </div>`;
+  }).join('');
+  pickGrid.querySelectorAll('.pick-item').forEach(el => {
+    el.addEventListener('click', () => {
+      const id = el.dataset.id;
+      const i = bench.indexOf(id);
+      if (i >= 0) {
+        bench.splice(i, 1);
+      } else {
+        if (bench.length >= MAX_CARDS) {
+          toast(`The bench holds ${MAX_CARDS} cards — take one off first`, '#fbbf24');
+          return;
+        }
+        bench.push(id);
+      }
+      if (navigator.vibrate) navigator.vibrate(8);
+      paintPicker();
+      render();
+    });
+  });
+}
+
+let pickerOpen = false;
+function openPicker() {
+  if (pickerOpen) return;
+  pickerOpen = true;
+  paintPicker();
+  panel.classList.add('blurred');
+  blobs.style.filter = 'blur(10px)';
+  pickVeil.classList.add('show');
+  pickSheet.classList.add('show');
+}
+
+function closePicker() {
+  if (!pickerOpen) return;
+  pickerOpen = false;
+  panel.classList.remove('blurred');
+  blobs.style.filter = '';
+  pickVeil.classList.remove('show');
+  pickSheet.classList.remove('show');
+}
+
+pickVeil.addEventListener('click', closePicker);
+document.getElementById('pickClose').addEventListener('click', closePicker);
+addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
+
+/* ---------- toast ---------- */
+function toast(msg, color) {
+  const t = document.getElementById('toast');
+  t.innerHTML = `<i style="background:${color || '#a78bfa'}"></i><span>${msg}</span>`;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ---------- commit ---------- */
+document.getElementById('btnSave').addEventListener('click', () => {
+  if (state.staged.length === 0 || state.busy) return;
+  state.busy = true;
+  const count = state.staged.length;
+  for (const s of state.staged) {
+    const it = itemOf(s.id);
+    if (!it) continue;
+    it.q = Math.max(0, it.q + (s.action === 'restock' ? s.amount : -s.amount));
+    if (s.action !== 'restock') it.last = { ago: 0.001, amt: 1 };
+  }
+  state.staged = [];
+  state.busy = false;
+  render();
+  toast(`Logged ${count} item${count === 1 ? '' : 's'} — saved`, '#34d399');
+});
+
+document.getElementById('btnClear').addEventListener('click', () => {
+  state.staged = [];
+  render();
+  toast('Round cleared — nothing was saved', '#b4b2d8');
+});
+
+document.getElementById('btnBroke').addEventListener('click', () => {
+  const el = topCard(); if (el) action('break', el);
+});
+document.getElementById('btnBack').addEventListener('click', () => {
+  const el = topCard(); if (el) action('restock', el);
+});
+
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') document.getElementById('btnBroke').click();
+  if (e.key === 'ArrowLeft') document.getElementById('btnBack').click();
+  if (e.key === 'ArrowUp') { const el = topCard(); if (el) flyUp(el); }
+});
+
+/* ---------- boot ---------- */
+syncOrder();
+render();
+attachDrag();
+</script>
+</body>
+</html>
