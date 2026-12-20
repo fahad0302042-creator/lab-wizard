@@ -436,8 +436,11 @@ class _ItemSheetState extends ConsumerState<_ItemSheet>
                           style: context.aside.copyWith(fontSize: 15),
                         ),
                         const SizedBox(width: 12),
-                        SizedBox(
-                          width: 44,
+                        // Quantities run to "250 mL" / "1.5 L": a fixed 44 dp
+                        // box clipped the unit at larger text scales, so use
+                        // a minimum that can grow.
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minWidth: 44),
                           child: Text(
                             formatQuantity(log.amount),
                             textAlign: TextAlign.right,

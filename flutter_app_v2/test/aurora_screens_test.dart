@@ -407,11 +407,19 @@ void main() {
         ),
       ),
     );
+    final semantics = tester.ensureSemantics();
     for (final label in ['HOME', 'CHEMS', 'GEAR', 'LOG', 'SCAN', 'REPORTS']) {
       expect(find.text(label), findsOneWidget, reason: '$label tab is missing');
     }
     await tester.tap(find.text('GEAR'));
     expect(picked, HomeTab.apparatus);
+    // The rail abbreviates to fit 360 dp; a screen reader still hears the
+    // full tab name rather than "GEAR".
+    expect(find.bySemanticsLabel('Apparatus'), findsOneWidget);
+    expect(find.bySemanticsLabel('Chemicals'), findsOneWidget);
+    expect(find.bySemanticsLabel('Quick log'), findsOneWidget);
+    expect(find.bySemanticsLabel('GEAR'), findsNothing);
+    semantics.dispose();
   });
 
   testWidgets('the dial amount is a fraction of the available range', (

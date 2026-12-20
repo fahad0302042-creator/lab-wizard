@@ -269,10 +269,15 @@ extension LabThemeX on BuildContext {
 }
 
 abstract final class LabTheme {
-  static ThemeData light() => _build(Brightness.dark, LabPalette.light);
-  static ThemeData dark() => _build(Brightness.dark, LabPalette.dark);
+  /// Aurora is night-only: both slots build the same dark theme with the same
+  /// palette, so the app never flashes a pale page for a frame whatever the
+  /// system reports. `MaterialApp` still wants a `theme` and a `darkTheme`, and
+  /// tests reference both names, so keep the pair — just don't read `light()`
+  /// as a light theme.
+  static ThemeData light() => _build(LabPalette.light);
+  static ThemeData dark() => _build(LabPalette.dark);
 
-  static ThemeData _build(Brightness brightness, LabPalette lab) {
+  static ThemeData _build(LabPalette lab) {
     final scheme = ColorScheme.fromSeed(
       seedColor: lab.violet,
       brightness: Brightness.dark,

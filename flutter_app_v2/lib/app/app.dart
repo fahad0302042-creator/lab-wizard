@@ -29,7 +29,9 @@ class LabWizardApp extends ConsumerWidget {
     return MaterialApp(
       title: 'Lab Wizard',
       debugShowCheckedModeBanner: false,
-      theme: LabTheme.light(),
+      // Aurora is night-only; both theme slots are the same dark theme so
+      // the OS light/dark switch can never flash a pale page.
+      theme: LabTheme.dark(),
       darkTheme: LabTheme.dark(),
       themeMode: ThemeMode.dark,
       builder: (context, child) {
@@ -218,6 +220,17 @@ class AuroraNavPill extends StatelessWidget {
     HomeTab.reports: ('REPORTS', Icons.insights_rounded),
   };
 
+  /// Spoken labels for TalkBack/VoiceOver: the visible tabs are abbreviated to
+  /// fit a 360 dp rail, but a screen reader should hear the full word.
+  static const _spoken = {
+    HomeTab.home: 'Home',
+    HomeTab.chemicals: 'Chemicals',
+    HomeTab.apparatus: 'Apparatus',
+    HomeTab.quickLog: 'Quick log',
+    HomeTab.scanner: 'Scan',
+    HomeTab.reports: 'Reports',
+  };
+
   @override
   Widget build(BuildContext context) {
     final entries = HomeTab.values;
@@ -278,7 +291,13 @@ class AuroraNavPill extends StatelessWidget {
                           child: Semantics(
                             button: true,
                             selected: tab == current,
-                            label: _labels[tab]!.$1,
+                            label: _spoken[tab]!,
+                            // Replace the children's semantics: otherwise the
+                            // reader announces "Apparatus, GEAR" (icon label +
+                            // abbreviated caption). The tap action lives here
+                            // so the tab stays activatable by a screen reader.
+                            excludeSemantics: true,
+                            onTap: () => onSelected(tab),
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onTap: () => onSelected(tab),
@@ -300,7 +319,7 @@ class AuroraNavPill extends StatelessWidget {
                                       maxLines: 1,
                                       style: TextStyle(
                                         fontFamily: 'Outfit',
-                                        fontSize: 9.5,
+                                        fontSize: 10,
                                         letterSpacing: .4,
                                         fontWeight: FontWeight.w600,
                                         color: tab == current

@@ -221,12 +221,17 @@ class AuroraShelfRow extends StatelessWidget {
                               borderRadius: BorderRadius.circular(9),
                               child: SizedBox(
                                 height: 8,
+                                // Fill carries the stock state, not a fixed
+                                // violet: a LOW/EMPTY row should not read the
+                                // same as a healthy one, and violet on the
+                                // white .12 track measured 1.76:1.
                                 child: LinearProgressIndicator(
                                   value: bar / 100,
-                                  backgroundColor:
-                                      Colors.white.withValues(alpha: .12),
-                                  valueColor: const AlwaysStoppedAnimation(
-                                    Color(0xFF8B5CF6),
+                                  backgroundColor: signalColor.withValues(
+                                    alpha: .18,
+                                  ),
+                                  valueColor: AlwaysStoppedAnimation(
+                                    signalColor,
                                   ),
                                 ),
                               ),
@@ -306,7 +311,7 @@ class _StateChip extends StatelessWidget {
         label,
         style: TextStyle(
           fontFamily: 'JetBrainsMono',
-          fontSize: 9.5,
+          fontSize: 10,
           fontWeight: FontWeight.w700,
           letterSpacing: .8,
           color: color,

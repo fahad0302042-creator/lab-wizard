@@ -593,7 +593,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
                     ),
                     Text(
                       'in round',
-                      style: context.label.copyWith(fontSize: 9.5),
+                      style: context.label.copyWith(fontSize: LabType.micro),
                     ),
                   ],
                 ),
@@ -1263,6 +1263,15 @@ class _CardFace extends StatelessWidget {
         : 0.0;
     final fill = full > 0 ? (remaining / full).clamp(0.0, 1.0) : (remaining > 0 ? 1.0 : 0.0);
 
+    // The top band is the card's identity: the symbol and the state chip are
+    // white text on the accent. The raw palette accents are too light for
+    // white (amber/yellow/cyan sit near 1.5–2.1:1), so the band blends the
+    // accent ~45% into the ink base: every accent clears 4.9:1 for white text
+    // while the card still reads as that colour.
+    const bandInk = Color(0xFF08071C);
+    final bandStart = Color.lerp(accent, bandInk, .45)!;
+    final bandEnd = Color.lerp(bandStart, const Color(0xFF1B1946), .55)!;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         // The deck scales the whole card to fit, so the face always has its
@@ -1308,10 +1317,7 @@ class _CardFace extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [
-                      accent,
-                      Color.lerp(accent, const Color(0xFF1B1946), .55)!,
-                    ],
+                    colors: [bandStart, bandEnd],
                   ),
                 ),
                 child: Row(
@@ -1343,16 +1349,22 @@ class _CardFace extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(99),
-                                color: Colors.black.withValues(alpha: .35),
+                                // .5, not .35: the berry OUT word measured
+                                // 3.3:1 on the amber band at .35; darkening
+                                // the chip to .5 clears 4.3:1 on every accent.
+                                color: Colors.black.withValues(alpha: .5),
                               ),
+                              // Violet on the dark chip measured as low as
+                              // 3.3:1 over the amber/green bands; white clears
+                              // 8.9:1 on every accent.
                               child: const Text(
                                 'IN ROUND',
                                 style: TextStyle(
                                   fontFamily: 'JetBrainsMono',
-                                  fontSize: 9.5,
+                                  fontSize: LabType.micro,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: .6,
-                                  color: Color(0xFFA78BFA),
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
@@ -1367,7 +1379,9 @@ class _CardFace extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(99),
-                        color: Colors.black.withValues(alpha: .35),
+                        // Same .5 as the IN ROUND chip: the state word
+                        // ("LOW"/"OUT") must clear 4.5:1 over every accent.
+                        color: Colors.black.withValues(alpha: .5),
                       ),
                       child: Text(
                         switch (signal) {
