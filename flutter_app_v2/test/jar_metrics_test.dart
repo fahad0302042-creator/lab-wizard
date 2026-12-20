@@ -31,17 +31,6 @@ void main() {
       expect(metrics.ticks, 0);
     });
 
-    test('the caption nudges without warning', () {
-      final metrics = jarMetrics(
-        quantity: 400,
-        initialQuantity: 500,
-        threshold: 0,
-      );
-
-      expect(stockCaption(metrics, piecewiseUnit: false), 'set limit');
-      // Apparatus has no threshold habit, so it never nags.
-      expect(stockCaption(metrics, piecewiseUnit: true), '');
-    });
   });
 
   group('order level set', () {
@@ -69,7 +58,6 @@ void main() {
       // A jar can be over half full and still need ordering. That is the point.
       expect(metrics.fill, closeTo(.5, .001));
       expect(metrics.signal, StockSignal.order);
-      expect(stockCaption(metrics, piecewiseUnit: false), 'order');
     });
 
     test('a level above the jar pins the notch to the top', () {

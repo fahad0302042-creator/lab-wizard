@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 /// cyan / pink glow behind frosted glass cards, and one accent that only turns
 /// amber or rose when a row actually needs attention.
 ///
-/// The names [bone], [card] and [ink] are kept from the previous Porcelain
+/// The names [bone], [card] and [ink] date back to the earlier Porcelain
 /// theme so every existing screen re-skins from this one file: `bone` is the
 /// page, `card` is the opaque surface colour used behind glass (and the colour
 /// contrast is measured against), `ink` is primary text, `soft` is secondary.
@@ -96,8 +96,6 @@ class LabPalette extends ThemeExtension<LabPalette> {
 
   /// Aurora is night-only. The light slot is the same palette so the theme
   /// never flashes a pale page for a frame, whatever the system reports.
-  static const auroraLight = aurora;
-
   static const light = aurora;
   static const dark = aurora;
 

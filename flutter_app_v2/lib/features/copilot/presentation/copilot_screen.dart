@@ -555,8 +555,8 @@ class _TurnView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Your words, as handwriting: it reads as a note you made, not a
-        // message you sent to a machine.
+        // Your words, in their own bubble: it reads as a note you made, not
+        // a message you sent to a machine.
         Align(
           alignment: Alignment.centerRight,
           child: Container(

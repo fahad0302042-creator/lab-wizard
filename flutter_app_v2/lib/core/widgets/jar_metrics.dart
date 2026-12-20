@@ -111,14 +111,3 @@ JarMetrics jarMetrics({
     hasLimit: hasLimit,
   );
 }
-
-/// The caption under the jar. Kept next to the metrics so the wording and the
-/// colour can't drift apart.
-String stockCaption(JarMetrics metrics, {required bool piecewiseUnit}) {
-  return switch (metrics.signal) {
-    StockSignal.empty => 'empty',
-    StockSignal.order => 'order',
-    StockSignal.fine when !metrics.hasLimit && !piecewiseUnit => 'set limit',
-    StockSignal.fine => '',
-  };
-}

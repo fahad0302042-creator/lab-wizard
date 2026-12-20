@@ -5,10 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lab_wizard_v2/app/home_tabs.dart';
 import 'package:lab_wizard_v2/app/providers.dart';
 import 'package:lab_wizard_v2/core/theme/app_theme.dart';
-import 'package:lab_wizard_v2/core/widgets/glass_jar.dart';
-import 'package:lab_wizard_v2/core/widgets/jar_metrics.dart';
-import 'package:lab_wizard_v2/core/widgets/shelf_row.dart';
-import 'package:lab_wizard_v2/features/inventory/domain/item_view.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
 import 'package:lab_wizard_v2/features/copilot/presentation/copilot_screen.dart';
 import 'package:lab_wizard_v2/features/reports/domain/monthly_report.dart';
@@ -36,7 +32,7 @@ void main() {
         key: const ValueKey<String>('shot'),
         child: ProviderScope(
           overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
-          child: _app(dark: false, child: const _SheetDemo()),
+          child: _app(const _SheetDemo()),
         ),
       ),
     );
@@ -54,7 +50,7 @@ void main() {
   testWidgets('the usage bars', (tester) async {
     await _setUpView(tester);
     await tester.pumpWidget(
-      _app(dark: false, child: const _BarsScreen()),
+      _app(const _BarsScreen()),
     );
     await tester.pumpAndSettle();
     await expectLater(
@@ -69,8 +65,7 @@ void main() {
       ProviderScope(
         overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
         child: _app(
-          dark: false,
-          child: const RepaintBoundary(
+          const RepaintBoundary(
             key: ValueKey<String>('shot'),
             child: CopilotScreen(),
           ),
@@ -99,8 +94,7 @@ void main() {
       ProviderScope(
         overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
         child: _app(
-          dark: false,
-          child: const RepaintBoundary(
+          const RepaintBoundary(
             key: ValueKey<String>('shot'),
             child: CopilotScreen(),
           ),
@@ -128,8 +122,7 @@ void main() {
         child: ProviderScope(
           overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
           child: _app(
-            dark: true,
-            child: const AuroraBackdrop(
+            const AuroraBackdrop(
               animate: false,
               child: Scaffold(
                 backgroundColor: Colors.transparent,
@@ -155,8 +148,7 @@ void main() {
         child: ProviderScope(
           overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
           child: _app(
-            dark: true,
-            child: const AuroraBackdrop(
+            const AuroraBackdrop(
               animate: false,
               child: Scaffold(
                 backgroundColor: Colors.transparent,
@@ -182,8 +174,7 @@ void main() {
         child: ProviderScope(
           overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
           child: _app(
-            dark: true,
-            child: const AuroraBackdrop(
+            const AuroraBackdrop(
               animate: false,
               child: Scaffold(
                 backgroundColor: Colors.transparent,
@@ -201,21 +192,6 @@ void main() {
     );
   });
 
-  for (final dark in [false, true]) {
-    testWidgets('porcelain ${dark ? 'dark' : 'light'}', (tester) async {
-      await _setUpView(tester);
-      await tester.pumpWidget(
-        _app(dark: dark, child: _PaletteScreen(dark: dark)),
-      );
-      await tester.pumpAndSettle();
-      await expectLater(
-        find.byKey(const ValueKey<String>('shot')),
-        matchesGoldenFile(
-          dark ? 'goldens/porcelain_dark.png' : 'goldens/porcelain_light.png',
-        ),
-      );
-    });
-  }
 }
 
 /// The OFL faces the app bundles. Without them the test font draws every
@@ -266,11 +242,11 @@ ThemeData _themeForShots(ThemeData base) {
   );
 }
 
-Widget _app({required bool dark, required Widget child}) {
-  final base = dark ? LabTheme.dark() : LabTheme.light();
+Widget _app(Widget child) {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: _themeForShots(base),
+    // Aurora is night-only; there is one theme.
+    theme: _themeForShots(LabTheme.dark()),
     // Buttons and other widgets that inherit rather than read the theme would
     // otherwise fall back to the test font, which draws every glyph as a box.
     builder: (context, route) => DefaultTextStyle.merge(
@@ -281,284 +257,6 @@ Widget _app({required bool dark, required Widget child}) {
   );
 }
 
-String _hex(Color color) {
-  String part(double channel) =>
-      (channel * 255).round().toRadixString(16).padLeft(2, '0').toUpperCase();
-  return '#${part(color.r)}${part(color.g)}${part(color.b)}';
-}
-
-class _PaletteScreen extends StatelessWidget {
-  const _PaletteScreen({required this.dark});
-
-  final bool dark;
-
-  @override
-  Widget build(BuildContext context) {
-    final lab = context.lab;
-    final tokens = <(String, Color)>[
-      ('bone', lab.bone),
-      ('card', lab.card),
-      ('ink', lab.ink),
-      ('soft', lab.soft),
-      ('hair', lab.hair),
-      ('sage', lab.sage),
-      ('clay', lab.clay),
-      ('berry', lab.berry),
-    ];
-
-    return Scaffold(
-      backgroundColor: lab.bone,
-      body: RepaintBoundary(
-        key: const ValueKey<String>('shot'),
-        // The background belongs inside the boundary: everything outside it is
-        // transparent, and a transparent golden is saved with black behind it.
-        child: Container(
-          width: 390,
-          height: 844,
-          color: lab.bone,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  dark ? 'after dark' : 'daylight',
-                  style: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 18,
-                    color: lab.soft,
-                  ),
-                ),
-                Text(
-                  'Porcelain',
-                  style: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 34,
-                    height: .95,
-                    letterSpacing: -.4,
-                    fontWeight: FontWeight.w600,
-                    color: lab.ink,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                for (var row = 0; row < 2; row++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Row(
-                      children: [
-                        for (final token in tokens.skip(row * 4).take(4))
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: _Swatch(
-                                name: token.$1,
-                                color: token.$2,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 8),
-                Text(
-                  'JARS',
-                  style: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 10,
-                    letterSpacing: 1.3,
-                    fontWeight: FontWeight.w700,
-                    color: lab.soft,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(child: _JarCase(
-                      label: 'full',
-                      metrics: jarMetrics(
-                        quantity: 500,
-                        initialQuantity: 500,
-                        threshold: 100,
-                      ),
-                    )),
-                    Expanded(child: _JarCase(
-                      label: '90%',
-                      metrics: jarMetrics(
-                        quantity: 450,
-                        initialQuantity: 500,
-                        threshold: 100,
-                      ),
-                    )),
-                    Expanded(child: _JarCase(
-                      label: 'order',
-                      metrics: jarMetrics(
-                        quantity: 80,
-                        initialQuantity: 500,
-                        threshold: 100,
-                      ),
-                    )),
-                    Expanded(child: _JarCase(
-                      label: 'empty',
-                      metrics: jarMetrics(
-                        quantity: 0,
-                        initialQuantity: 500,
-                        threshold: 100,
-                      ),
-                    )),
-                    Expanded(child: _JarCase(
-                      label: 'no limit',
-                      metrics: jarMetrics(
-                        quantity: 300,
-                        initialQuantity: 500,
-                        threshold: 0,
-                      ),
-                    )),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'THE SHELF',
-                  style: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 10,
-                    letterSpacing: 1.3,
-                    fontWeight: FontWeight.w700,
-                    color: lab.soft,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                for (final item in _rows) ...[
-                  ShelfRow(item: item, onTap: () {}, onSwipe: (_) {}),
-                  const SizedBox(height: 8),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Swatch extends StatelessWidget {
-  const _Swatch({required this.name, required this.color});
-
-  final String name;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final lab = context.lab;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          height: 44,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: lab.hair),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          name,
-          style: TextStyle(
-            fontFamily: 'Outfit',
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: lab.ink,
-          ),
-        ),
-        Text(
-          _hex(color),
-          style: TextStyle(
-            fontFamily: 'Outfit',
-            fontSize: 9,
-            color: lab.soft,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _JarCase extends StatelessWidget {
-  const _JarCase({required this.label, required this.metrics});
-
-  final String label;
-  final JarMetrics metrics;
-
-  @override
-  Widget build(BuildContext context) {
-    final lab = context.lab;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GlassJar(metrics: metrics, width: 34, height: 44),
-        const SizedBox(height: 6),
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: 'Outfit',
-            fontSize: 10,
-            color: lab.soft,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-const _rows = <ItemView>[
-  ItemView(
-    id: 'hcl',
-    kind: ItemKind.chemical,
-    name: 'Hydrochloric acid',
-    subtitle: 'HCl',
-    notes: '',
-    unit: 'mL',
-    quantity: 450,
-    initialQuantity: 500,
-    threshold: 100,
-  ),
-  ItemView(
-    id: 'naoh',
-    kind: ItemKind.chemical,
-    name: 'Sodium hydroxide',
-    subtitle: 'NaOH',
-    notes: '',
-    unit: 'g',
-    quantity: 80,
-    initialQuantity: 500,
-    threshold: 100,
-  ),
-  ItemView(
-    id: 'cuso4',
-    kind: ItemKind.chemical,
-    name: 'Copper sulfate',
-    subtitle: 'CuSO₄·5H₂O',
-    notes: '',
-    unit: 'g',
-    quantity: 0,
-    initialQuantity: 250,
-    threshold: 50,
-  ),
-  ItemView(
-    id: 'beaker',
-    kind: ItemKind.apparatus,
-    name: 'Beaker, 250 mL',
-    subtitle: 'Glassware',
-    notes: '',
-    unit: 'pcs',
-    quantity: 3,
-    initialQuantity: 5,
-    threshold: 2,
-  ),
-];
-
-/// One shelf's worth of data, so the sheet can be rendered without a database.
 void _noopTab(HomeTab _) {}
 
 class _DemoInventory extends InventoryController {

@@ -1,13 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
-import '../presentation/order_plan_screen.dart';
 
 class OrderPlanEntry {
   const OrderPlanEntry({this.amount, this.note = ''});
@@ -114,11 +112,4 @@ Future<Uint8List> orderListPdf(
     ),
   );
   return document.save();
-}
-
-/// Open an editable plan before sharing; nothing changes on the shelf.
-Future<void> shareOrderList(BuildContext context, List<ItemView> items) async {
-  await Navigator.of(context).push(MaterialPageRoute<void>(
-    builder: (_) => OrderPlanScreen(items: items),
-  ));
 }

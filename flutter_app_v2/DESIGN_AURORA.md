@@ -39,7 +39,7 @@ avatar.
 | `amber` | `#F59E0B` | tile tint |
 
 Every text pair clears WCAG AA (4.5:1) against both `card` and `bone`;
-`test/porcelain_palette_test.dart` holds the hexes and the contrast maths.
+`test/aurora_palette_test.dart` holds the hexes and the contrast maths.
 The design is night-only: there is no light face, and the theme never flashes one.
 
 **Fonts:** Outfit (UI, weights 300–700) and JetBrains Mono (formulas, chips,
@@ -81,10 +81,55 @@ collapses every duration to zero and stops the aurora drift.
 
 ## 4. Data rules (unchanged)
 
-The jar rules from `DESIGN.md` still decide every state:
-`capacity = max(initial_quantity, quantity)`, `fill = quantity / capacity`,
-empty wins over "no limit", a set limit flags `order` at or below it, and the
-dashboard's "needs attention" count never includes items with no limit.
+### The jar
+
+The jar answers "how much of this do I have left, relative to how much it
+holds?". It is a fraction, so it is unit-agnostic — 500 mL and 32 drops behave
+the same way. Two separate things are shown:
+
+| What | Decided by | Shown as |
+|---|---|---|
+| **Level** (how full the jar looks) | amount ÷ capacity | liquid height + ticks |
+| **State** (does it need attention) | the order level | colour + flag word |
+
+```
+capacity = max(initial_quantity, quantity)
+fill     = quantity ÷ capacity        (clamped to 0–100%)
+```
+
+Taking the **max** with the current quantity means the jar self-heals: restock
+to 800 on an item that started at 500 and the jar reads full rather than
+overflowing past the lid. The capacity is display-only; `initial_quantity` is
+never rewritten.
+
+Fallbacks for old rows with `initial_quantity = 0`: `capacity > 0` → normal;
+`capacity == 0` and `quantity > 0` → jar renders full (no reference for "full");
+`capacity == 0` and `quantity == 0` → empty outline, 0 ticks.
+
+### State — including items with no limit set
+
+An item with no order level shows as fine until one is set.
+
+| Condition | State | Colour | Flag word |
+|---|---|---|---|
+| `quantity <= 0` | **empty** | berry | `empty` |
+| limit set (`> 0`) and `quantity <= limit` | **low** | clay | `order` |
+| limit not set (`0`) | **fine** | sage | — |
+| otherwise | **fine** | sage | — |
+
+One exception to "no limit means fine": **quantity 0 is always empty**, even
+with no limit set.
+
+**Threshold notch.** When a limit is set, a hairline is drawn across the jar at
+`limit ÷ capacity`. If `limit >= capacity` the notch pins to the top edge.
+
+**Ticks.** Five segments, 20% each, rounded **down** — 90% reads as 4 ticks,
+never as "full"; any liquid at all earns at least 1 tick. For apparatus counted
+in whole pieces, ticks become individual units when capacity ≤ 6.
+
+**Dashboard counts.** "Need a look" counts only items that are empty, or low
+**against a set limit**; items with no limit are never counted as needing
+attention.
 
 - Home metrics are computed once in `features/home/domain/home_metrics.dart`
   from live state (no demo arrays).
@@ -97,8 +142,7 @@ dashboard's "needs attention" count never includes items with no limit.
   works and the jar reads full instead of clamping.
 - Quick-log bench is apparatus only: the user's chosen pieces (up to 6), or
   the first six pieces of apparatus (empty → low → alphabetical) before a
-  choice exists. The Settings checklist and the hold-a-card picker edit the
-  same list.
+  choice exists. The Settings checklist is the only place the bench membership is edited.
 - Weekly-usage bars count **log entries** per day (consumes and breakages,
   restocks excluded), never a sum of amounts — so mL and g are never added
   into one meaningless number.
@@ -150,9 +194,9 @@ Dial), so nothing is lost by taking them off this screen.
    out"* / *"X is already full"*.
 6. **Dots show where you are.** A dot per card sits under the deck; the
    active one is the card in front (`Card n of N` for screen readers). When
-   the chosen cards have all left the shelf, the empty bench offers a
-   **Choose cards** button that opens the same picker — no card is needed to
-   get the bench back.
+   the chosen cards have all left the shelf, the empty bench points to
+   **Settings → Quick log** (or to the Apparatus tab if the shelf has no
+   apparatus at all) — nothing about membership is edited on the log tab.
 
 Swipe direction matches the shelf rows: **right = use / broke, left = restock /
 back in**. On the shelf the swipe only *opens* the Dial in that mode — nothing
@@ -194,7 +238,56 @@ tactile taps, not chimes:
   swipes cannot turn into a buzz. A missing channel (tests, preview) is
   silent, not an error.
 
-## 7. Small paths that save a detour
+## 7. Undo, data safety, reports and corrections
+
+**Undo.** Every action that changes stock shows the undo bar: one tap restores
+the previous quantity *and* removes the log entry (queued when offline).
+
+**Data safety.** Signing out with unsynced changes warns and offers to wait — it
+never silently discards them; a refresh never overwrites something that hasn't
+uploaded yet; batch actions are all-or-nothing; deleting an item runs item-first
+so a failure can't leave a ghost row; sign-out keeps the outbox.
+
+**Low-stock notifications.** `flutter_local_notifications`, one channel, off
+until the user turns it on. A notification is sent only when an action *crosses*
+the order level (an already-low shelf does not re-notify) or when something runs
+out. Items with no order level never notify. Permission is requested once, and a
+refusal leaves the switch off.
+
+**The report sheet.** Masthead, three KPI boxes, a table of only the items that
+moved this month, an A4 page per shelf, and a footer with the section name and
+page numbers. **Added / now we have** columns appear **only when something was
+restocked** that month; otherwise the sheet prints `we have − used = left`.
+`left` is today's quantity, so `now we have = left + used` and
+`we have = now we have − added`. Chemicals and apparatus are separate sections,
+each sorted A–Z. The arithmetic lives in
+`features/reports/domain/monthly_report.dart` and is covered by
+`test/monthly_report_test.dart`.
+
+**Correcting an entry.** Any entry in an item's history can be tapped and
+corrected — amount, date, note, or whether it was use, restock or breakage — or
+removed. The shelf is wound back to what it was before the old entry, then
+forward by the corrected one (`quantityAfterCorrection` in
+`domain/models.dart`, covered by `test/correction_math_test.dart`). The log keeps
+its id so the report shows the corrected numbers. Offline, the correction is
+queued as `correct_action` and replayed later.
+
+**Closing a month.** A month can be closed, which freezes the numbers that were
+filed; later corrections cannot change a printed report. Stored on the device.
+
+**Which build am I running?** CI passes
+`--dart-define=BUILD_LABEL=2.0.<run number>`, and the app prints that stamp at
+the bottom of the sign-in screen, at the bottom of the dashboard, and in
+Settings. The workflow sets `--latest` on the rebuilt app's release and
+`--latest=false` on the old app's, and the old app's releases are titled
+"Lab Wizard (old app)".
+
+**Log a session / share the order list / daily check.** Session counts several
+items on one screen and saves once. The order list can be shared as a message or
+an A4 PDF. A daily reminder at an hour you choose is off by default and fires
+only if alerts are enabled and Android allows it.
+
+## 8. Small paths that save a detour
 
 - **Most used tile** → each row has a dial button that opens the Soft Dial
   for that item (the shortest path from "most used" to logging it), with an
