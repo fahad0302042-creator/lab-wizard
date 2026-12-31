@@ -11,6 +11,7 @@ import 'package:lab_wizard_v2/core/widgets/chalk/chalk_frame.dart';
 import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
 import 'package:lab_wizard_v2/features/history/presentation/history_screen.dart';
+import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_row.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_screen.dart';
 
 import 'font_fixture.dart';
@@ -276,6 +277,15 @@ void main() {
     await _open(tester, const AuroraStockScreen());
     // Three chemicals: all three names have to be on the board, and a shelf that
     // shows none of them is the blank render this file was written to catch.
+    // TEMPORARY, one line so it survives the CI log cap: which branch did the
+    // shelf render, and how much text came with it?
+    final diag = <String>[
+      'rows=${find.byType(AuroraShelfRow).evaluate().length}',
+      'fields=${find.byType(TextField).evaluate().length}',
+      'texts=${find.byType(Text).evaluate().length}',
+      'first=${find.byType(Text).evaluate().isNotEmpty ? tester.widget<Text>(find.byType(Text).first).data : '-'}',
+    ];
+    fail('shelf board | ${diag.join(' | ')}');
     expect(find.textContaining('Hydrochloric acid'), findsOneWidget);
     expect(find.textContaining('Sodium hydroxide'), findsOneWidget);
     expect(find.textContaining('Ethanol'), findsOneWidget);

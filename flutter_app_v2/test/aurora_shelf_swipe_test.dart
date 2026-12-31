@@ -73,7 +73,7 @@ void main() {
     var toggled = 0;
     await tester.pumpWidget(
       MaterialApp(
-        theme: LabTheme.dark(),
+        theme: ChalkTheme.dark(),
         home: Scaffold(
           body: AuroraShelfRow(
             index: 0,
