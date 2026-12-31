@@ -409,11 +409,19 @@ class _BoardDemo extends StatelessWidget {
             child: label,
           )
         : label;
+    // A mark draws over the box it is given, and inside `Expanded` that box is
+    // the whole column — so the yellow rule ran two inches past the name into
+    // empty board, which is the opposite of what the design is for. The stroke
+    // has to hug the words, so the label shrinks to itself and is aligned left.
+    // Every converted screen will need this; the golden is where it showed up.
+    final hugging = low || gone
+        ? Align(alignment: Alignment.centerLeft, child: IntrinsicWidth(child: marked))
+        : marked;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: <Widget>[
-          Expanded(child: marked),
+          Expanded(child: hugging),
           if (low || gone)
             Padding(
               padding: const EdgeInsets.only(right: 10),

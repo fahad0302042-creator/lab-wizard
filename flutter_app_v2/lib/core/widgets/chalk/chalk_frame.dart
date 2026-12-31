@@ -254,8 +254,13 @@ class ChalkWord extends StatelessWidget {
                 ),
               ),
               Positioned(
-                left: 2,
-                right: 2,
+                // Inset, not edge to edge. ChalkWord is laid out in equal cells
+                // by ChalkNav, so a line spanning the cell would underline the
+                // empty air on either side of the word and run into its
+                // neighbours — in the render, 'chemicals' and 'apparatus' shared
+                // one unbroken stroke, which reads as one word wrongly split.
+                left: 11,
+                right: 11,
                 bottom: 7,
                 child: SizedBox(
                   height: 7,
