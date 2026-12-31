@@ -382,10 +382,15 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                     ),
                   if (_notice != null) ...[
                     const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: IntrinsicWidth(
-                        child: ChalkNote(_notice!, color: chalk.pink, size: 15),
+                    // IntrinsicHeight for the same reason as the rows above: this
+                    // is a Column child inside a scroll view, so its height is
+                    // unbounded, and Align sizes itself to constraints.biggest.
+                    IntrinsicHeight(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: IntrinsicWidth(
+                          child: ChalkNote(_notice!, color: chalk.pink, size: 15),
+                        ),
                       ),
                     ),
                   ],
