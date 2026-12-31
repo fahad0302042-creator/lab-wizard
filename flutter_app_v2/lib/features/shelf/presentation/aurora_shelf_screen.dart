@@ -18,7 +18,7 @@ import '../../inventory/domain/last_use.dart';
 import '../../reports/presentation/order_plan_screen.dart';
 import '../../session/presentation/session_screen.dart';
 import 'aurora_add_item_sheet.dart';
-import 'aurora_dial_sheet.dart';
+import 'log_amount_sheet.dart';
 import 'aurora_shelf_row.dart';
 import 'qr_labels_screen.dart';
 
@@ -163,12 +163,10 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
     }
   }
 
-  Future<void> _dial(ItemView item, {bool startRestock = false}) async {
-    final log = await showAuroraDialSheet(
-      context,
-      item,
-      startRestock: startRestock,
-    );
+  /// Opens the amount panel. [mode] comes from wherever the person entered: the
+  /// row's `write` button defaults to a use, and a swipe says which way it went.
+  Future<void> _log(ItemView item, {LogMode mode = LogMode.consume}) async {
+    final log = await showLogAmountSheet(context, item, mode: mode);
     if (log != null && mounted) setState(() => _undo = log);
   }
 
@@ -510,12 +508,16 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                           _expandedId = _expandedId == item.id ? null : item.id;
                         }),
                         onStep: (direction) => _step(item, direction),
-                        onDial: () => _dial(item),
-                        // Swipe right = use, swipe left = restock. The swipe
-                        // opens the Dial in that mode; nothing is written
-                        // until Apply, so a swipe can never log a surprise.
-                        onSwipe: (direction) =>
-                            _dial(item, startRestock: direction < 0),
+                        onLog: () => _log(item),
+                        // Drag right-to-left takes (use), left-to-right puts
+                        // (add). The swipe opens the panel in that mode and
+                        // writes nothing itself, so a swipe can never log a
+                        // surprise — which is the whole reason it is allowed
+                        // to be the fast path.
+                        onSwipe: (direction) => _log(
+                          item,
+                          mode: direction < 0 ? LogMode.consume : LogMode.restock,
+                        ),
                         lastUse: LastUse.forItem(state.logs, item.id),
                       );
                     },

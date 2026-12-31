@@ -22,7 +22,7 @@ abstract final class Aurora {
   /// `cubic-bezier(.34,1.5,.5,1)` — the floating nav pill sliding across.
   static const navPill = Cubic(.34, 1.5, .5, 1);
 
-  /// `cubic-bezier(.3,1.3,.4,1)` — the dial knob and the tank preview.
+  /// `cubic-bezier(.3,1.3,.4,1)` — the shelf row's overshoot on entry.
   static const dial = Cubic(.3, 1.3, .4, 1);
 
   /// `cubic-bezier(.34,1.6,.5,1)` — the consume/restock segmented toggle.

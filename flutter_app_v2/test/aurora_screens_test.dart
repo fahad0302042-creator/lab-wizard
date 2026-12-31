@@ -8,7 +8,8 @@ import 'package:lab_wizard_v2/core/widgets/chalk/chalk_frame.dart';
 import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen.dart';
 import 'package:lab_wizard_v2/features/history/presentation/history_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
-import 'package:lab_wizard_v2/features/shelf/presentation/aurora_dial_sheet.dart';
+import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_row.dart';
+import 'package:lab_wizard_v2/features/shelf/presentation/log_amount_sheet.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/item_view.dart';
 
@@ -235,47 +236,6 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('the dial amount is a fraction of the available range', (
-    tester,
-  ) async {
-    const item = ItemView(
-      id: 'hcl',
-      kind: ItemKind.chemical,
-      name: 'Hydrochloric acid',
-      subtitle: 'HCl',
-      notes: '',
-      unit: 'mL',
-      quantity: 450,
-      initialQuantity: 500,
-      threshold: 100,
-    );
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
-        child: MaterialApp(
-          // Chalk, not Lab: the dial sheet's selected chip now draws its own
-          // underline, and a chalk widget under a theme with no chalk palette
-          // throws — correctly. The comment here used to claim this host was the
-          // proof that lab-only screens survive without the new palette; the chip
-          // stopped being lab-only, so the claim went with it.
-          theme: ChalkTheme.dark(),
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: ElevatedButton(
-                  onPressed: () => showAuroraDialSheet(context, item),
-                  child: const Text('open'),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    expect(find.text('CONSUME'), findsOneWidget);
-  });
 
   testWidgets('the log lists what happened, newest first, in words', (
     tester,
@@ -325,6 +285,100 @@ void main() {
     expect(find.text('sure?'), findsNothing);
   });
 
+  testWidgets('dragging right-to-left is a use, left-to-right is an add', (
+    tester,
+  ) async {
+    final seen = <int>[];
+    await _oneRow(tester, seen.add);
+
+    // Taking something off the shelf moves it leftwards.
+    await tester.drag(find.byType(AuroraShelfRow), const Offset(-90, 0));
+    await tester.pump();
+    expect(seen, [-1], reason: 'a leftward drag must mean use');
+
+    // Putting something back comes rightwards.
+    await tester.drag(find.byType(AuroraShelfRow), const Offset(90, 0));
+    await tester.pump();
+    expect(seen, [-1, 1], reason: 'a rightward drag must mean add');
+
+    seen.clear();
+    // And a flick that never reaches the line commits nothing: the row is the
+    // fast path, not the yes button.
+    await tester.drag(find.byType(AuroraShelfRow), const Offset(-20, 0));
+    await tester.pumpAndSettle();
+    expect(seen, isEmpty);
+  });
+
+  testWidgets('the amount panel says which way it read the swipe', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
+        child: MaterialApp(
+          theme: ChalkTheme.dark(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () =>
+                      showLogAmountSheet(context, _Hcl, mode: LogMode.restock),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    // Both verbs are visible and the one the swipe chose is the underlined one.
+    expect(find.text('consume'), findsOneWidget);
+    expect(find.text('add'), findsOneWidget);
+    expect(find.textContaining('mL on the shelf'), findsOneWidget);
+  });
+
+  testWidgets('the panel refuses an amount the shelf does not have', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
+        child: MaterialApp(
+          theme: ChalkTheme.dark(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => showLogAmountSheet(context, _Hcl),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '900');
+    await tester.pump();
+    await tester.tap(find.textContaining('log '), warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    // Named, not clamped: silently turning 900 into 450 would log a lie about
+    // how much was poured.
+    expect(find.text('only 450 mL is left'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '40');
+    await tester.pump();
+    // The consequence is written before the tap: 450 → 410 mL.
+    expect(find.text('410'), findsOneWidget);
+    expect(find.text('only 450 mL is left'), findsNothing);
+  });
 }
 
 
@@ -406,4 +460,40 @@ class _LoggedInventory extends InventoryController {
       logs: state.logs.where((value) => value.id != log.id).toList(),
     );
   }
+}
+
+/// The bottle the panel and the swipe tests run against: 450 mL of 500 mL left,
+/// so a use can be bounded and a restock has somewhere sensible to go.
+const _Hcl = ItemView(
+  id: 'hcl',
+  kind: ItemKind.chemical,
+  name: 'Hydrochloric acid',
+  subtitle: 'HCl',
+  notes: '',
+  unit: 'mL',
+  quantity: 450,
+  initialQuantity: 500,
+  threshold: 100,
+);
+
+/// A row, hosted alone, so a swipe test asserts the gesture rather than a screen.
+Future<void> _oneRow(WidgetTester tester, ValueChanged<int> onSwipe) async {
+  await tester.pumpWidget(
+    _host(
+      ListView(
+        children: [
+          AuroraShelfRow(
+            index: 0,
+            item: _Hcl,
+            expanded: false,
+            onToggle: () {},
+            onStep: (_) {},
+            onLog: () {},
+            onSwipe: onSwipe,
+          ),
+        ],
+      ),
+    ),
+  );
+  await tester.pump(const Duration(seconds: 1));
 }

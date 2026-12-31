@@ -56,7 +56,7 @@ class LabWizardApp extends ConsumerWidget {
             textScaler: media.textScaler.clamp(maxScaleFactor: 1.6),
           ),
           // One board behind the whole navigator. Every pushed screen (Settings,
-          // the dial, Reports) is a transparent Scaffold, so they share
+          // the amount panel, Reports) is a transparent Scaffold, so they share
           // the same surface, the same dust and the same scuffs — which is what
           // makes the app read as one room rather than six views.
           child: ChalkBackdrop(child: child!),

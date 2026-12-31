@@ -17,7 +17,7 @@ import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../../shelf/presentation/aurora_add_item_sheet.dart';
-import '../../shelf/presentation/aurora_dial_sheet.dart';
+import '../../shelf/presentation/log_amount_sheet.dart';
 import '../../shelf/presentation/log_sheet.dart';
 
 /// Aurora Bento — Home.
@@ -782,7 +782,7 @@ class _DialChip extends ConsumerStatefulWidget {
 class _DialChipState extends ConsumerState<_DialChip> {
   Future<void> _open() async {
     HapticFeedback.selectionClick();
-    final log = await showAuroraDialSheet(context, widget.item);
+    final log = await showLogAmountSheet(context, widget.item);
     if (log == null || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger
