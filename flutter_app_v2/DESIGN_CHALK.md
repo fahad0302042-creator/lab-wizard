@@ -336,6 +336,15 @@ decisions below.
   which passes. Night flatters every colour, so "we checked contrast on all three
   boards" is not the same as "we checked the board the user has". The test
   measures the worst board, and requires 50% to fail it.
+- **A mark hugs its label, never its row.** `ChalkDoubleUnderline` and
+  `ChalkStrike` paint over the box they are handed. Inside an `Expanded` that box
+  is the whole column, so the yellow rule ran two inches past the name into empty
+  board and the first render looked broken while all 67 chalk tests passed.
+  Callers wrap the marked text in `IntrinsicWidth` + `Align(centerLeft)`. Unit
+  tests cannot see this; the goldens exist because of it.
+- **A selected nav word's underline belongs to the word.** It is inset 11px per
+  side, not flush to the cell, because `ChalkNav` lays the words out in equal
+  cells and a full-width stroke joins two neighbours into one word.
 - **Semantics tests scope to the widget under test.** `find.byType(Semantics)`
   also matches the nodes `Scaffold` and `Material` insert, so `tester.widget`
   throws "Too many elements" — and even when it resolves, it can prove the
