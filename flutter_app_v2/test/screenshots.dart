@@ -16,7 +16,6 @@ import 'package:lab_wizard_v2/features/shelf/presentation/item_sheet.dart';
 import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_screen.dart';
 import 'package:lab_wizard_v2/features/quicklog/presentation/aurora_quick_log_screen.dart';
-import 'package:lab_wizard_v2/core/widgets/aurora.dart';
 import 'font_fixture.dart';
 
 /// Screenshots of the real widgets, rendered on a runner and uploaded as an
@@ -126,18 +125,19 @@ void main() {
         child: ProviderScope(
           overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
           child: _app(
-            const AuroraBackdrop(
-              animate: false,
-              child: Scaffold(
-                backgroundColor: Colors.transparent,
-                body: AuroraHomeScreen(onOpenTab: _noopTab),
-              ),
-            ),
+            Scaffold(
+              backgroundColor: Colors.transparent,
+              body: AuroraHomeScreen(onOpenTab: _noopTab),
+            )
           ),
         ),
       ),
     );
     await tester.pump(const Duration(seconds: 3));
+    // `pump(3s)` advances the clock but paints one frame; the tiles start their
+    // entrance from a post-frame callback plus a stagger timer, so the shot has to
+    // wait for those frames or it captures the list mid-fade.
+    await tester.pumpAndSettle();
     await expectLater(
       find.byKey(const ValueKey<String>('shot')),
       matchesGoldenFile('goldens/aurora_home.png'),
@@ -152,18 +152,19 @@ void main() {
         child: ProviderScope(
           overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
           child: _app(
-            const AuroraBackdrop(
-              animate: false,
-              child: Scaffold(
-                backgroundColor: Colors.transparent,
-                body: AuroraStockScreen(kind: ItemKind.chemical),
-              ),
-            ),
+            Scaffold(
+              backgroundColor: Colors.transparent,
+              body: AuroraStockScreen(kind: ItemKind.chemical),
+            )
           ),
         ),
       ),
     );
     await tester.pump(const Duration(seconds: 3));
+    // `pump(3s)` advances the clock but paints one frame; the tiles start their
+    // entrance from a post-frame callback plus a stagger timer, so the shot has to
+    // wait for those frames or it captures the list mid-fade.
+    await tester.pumpAndSettle();
     await expectLater(
       find.byKey(const ValueKey<String>('shot')),
       matchesGoldenFile('goldens/aurora_stock.png'),
@@ -178,18 +179,19 @@ void main() {
         child: ProviderScope(
           overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
           child: _app(
-            const AuroraBackdrop(
-              animate: false,
-              child: Scaffold(
-                backgroundColor: Colors.transparent,
-                body: AuroraQuickLogScreen(onOpenTab: _noopTab),
-              ),
-            ),
+            Scaffold(
+              backgroundColor: Colors.transparent,
+              body: AuroraQuickLogScreen(onOpenTab: _noopTab),
+            )
           ),
         ),
       ),
     );
     await tester.pump(const Duration(seconds: 3));
+    // `pump(3s)` advances the clock but paints one frame; the tiles start their
+    // entrance from a post-frame callback plus a stagger timer, so the shot has to
+    // wait for those frames or it captures the list mid-fade.
+    await tester.pumpAndSettle();
     await expectLater(
       find.byKey(const ValueKey<String>('shot')),
       matchesGoldenFile('goldens/aurora_quicklog.png'),
@@ -265,9 +267,18 @@ Widget _app(Widget child, {ChalkBoard skin = ChalkBoard.green, bool marker = fal
     theme: _chalkForShots(skin, marker: marker),
     // Buttons and other widgets that inherit rather than read the theme would
     // otherwise fall back to the test font, which draws every glyph as a box.
-    builder: (context, route) => DefaultTextStyle.merge(
-      style: const TextStyle(fontFamily: 'Outfit'),
-      child: route ?? const SizedBox.shrink(),
+    // The board goes in the builder, which is where the app puts it: one surface
+    // behind the whole navigator, so a pushed route writes on the same board and
+    // the shot shows what a phone shows. It used to be left out here and each
+    // screen wrapped itself in the *old* AuroraBackdrop instead — which paints its
+    // neon on top of its child, so the three aurora_* renders came out as a violet
+    // field with a few widgets poking through. The app was never blank; the harness
+    // was holding a sheet of tracing paper over it.
+    builder: (context, route) => ChalkBackdrop(
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(fontFamily: 'Outfit'),
+        child: route ?? const SizedBox.shrink(),
+      ),
     ),
     home: child,
   );
