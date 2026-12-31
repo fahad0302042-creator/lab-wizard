@@ -475,11 +475,6 @@ class _SwipeToLogState extends State<_SwipeToLog> {
       onHorizontalDragEnd: (_) => _end(),
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(end: _dx),
-        // The row's own content, handed to the builder as its third argument.
-        // Without this the builder's `child` is null, Transform.translate renders
-        // nothing, and the shelf is silently blank — no exception, no text, just
-        // an empty board. A widget that builds nothing throws nothing.
-        child: widget.child,
         duration: const Duration(milliseconds: 170),
         curve: Curves.easeOut,
         builder: (context, dx, child) => Stack(
@@ -488,6 +483,11 @@ class _SwipeToLogState extends State<_SwipeToLog> {
             Transform.translate(offset: Offset(dx * .16, 0), child: child),
           ],
         ),
+        // The row's own content, handed to the builder as its third argument.
+        // Without this the builder's `child` is null, Transform.translate renders
+        // nothing, and the shelf is silently blank — no exception, no text, just
+        // an empty board. A widget that builds nothing throws nothing.
+        child: widget.child,
       ),
     );
   }
