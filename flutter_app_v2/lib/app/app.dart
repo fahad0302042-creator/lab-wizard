@@ -101,24 +101,6 @@ class _HomeShellState extends ConsumerState<HomeShell>
     with WidgetsBindingObserver {
   HomeTab _tab = HomeTab.home;
 
-  /// The words written along the bottom of the board, in [HomeTab] order.
-  ///
-  /// Lowercase, because Caveat is a joined script face and its capitals are
-  /// formal variants of the same letters — a board does not have ALL CAPS, and
-  /// the previous rail needed them because it was abbreviating to fit.
-  ///
-  /// `today` rather than `home`: the first tab is the shelf's own state, not a
-  /// landing page, and the word that makes people tap it is the one that says
-  /// what is on it.
-  static const _navWords = <String>[
-    'today',
-    'chemicals',
-    'apparatus',
-    'log',
-    'scan',
-    'reports',
-  ];
-
   /// Tapping a low-stock notification opens the order plan with everything
   /// that is at or below its order level — one tap from the alert to the
   /// order, instead of landing on Home and hunting for the items.
@@ -213,7 +195,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
                   right: 10,
                   bottom: 8,
                   child: ChalkNav(
-                    labels: _navWords,
+                    labels: homeTabWords,
                     index: index,
                     onChanged: (value) => _open(HomeTab.values[value]),
                   ),

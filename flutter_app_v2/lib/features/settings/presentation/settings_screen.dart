@@ -10,6 +10,8 @@ import '../../../app/providers.dart';
 import '../../../core/build_info.dart';
 import '../../../core/error_text.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/chalk_theme.dart';
+import '../../../core/widgets/chalk/chalk_frame.dart';
 import '../../inventory/domain/models.dart';
 
 class SettingsScreen extends ConsumerWidget {

@@ -5,6 +5,8 @@ import 'package:lab_wizard_v2/app/app.dart';
 import 'package:lab_wizard_v2/app/home_tabs.dart';
 import 'package:lab_wizard_v2/app/providers.dart';
 import 'package:lab_wizard_v2/core/theme/app_theme.dart';
+import 'package:lab_wizard_v2/core/theme/chalk_theme.dart';
+import 'package:lab_wizard_v2/core/widgets/chalk/chalk_frame.dart';
 import 'package:lab_wizard_v2/features/copilot/presentation/copilot_screen.dart';
 import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
@@ -391,34 +393,47 @@ void main() {
     expect(find.text('Hydrochloric acid'), findsNothing);
   });
 
-  testWidgets('all six tabs are back in the navigation pill', (tester) async {
+  testWidgets('all six tabs are written along the bottom of the board', (
+    tester,
+  ) async {
     expect(HomeTab.values.length, 6);
+    expect(homeTabWords.length, HomeTab.values.length);
     var picked = HomeTab.home;
     await tester.pumpWidget(
       MaterialApp(
-        theme: LabTheme.dark(),
+        theme: ChalkTheme.dark(),
         home: Scaffold(
           body: Center(
-            child: AuroraNavPill(
-              current: HomeTab.home,
-              onSelected: (tab) => picked = tab,
+            child: ChalkNav(
+              labels: homeTabWords,
+              index: HomeTab.home.index,
+              onChanged: (value) => picked = HomeTab.values[value],
             ),
           ),
         ),
       ),
     );
     final semantics = tester.ensureSemantics();
-    for (final label in ['HOME', 'CHEMS', 'GEAR', 'LOG', 'SCAN', 'REPORTS']) {
-      expect(find.text(label), findsOneWidget, reason: '$label tab is missing');
+    for (final word in homeTabWords) {
+      expect(find.text(word), findsOneWidget, reason: '$word tab is missing');
     }
-    await tester.tap(find.text('GEAR'));
+    await tester.tap(find.text('apparatus'));
     expect(picked, HomeTab.apparatus);
-    // The rail abbreviates to fit 360 dp; a screen reader still hears the
-    // full tab name rather than "GEAR".
-    expect(find.bySemanticsLabel('Apparatus'), findsOneWidget);
-    expect(find.bySemanticsLabel('Chemicals'), findsOneWidget);
-    expect(find.bySemanticsLabel('Quick log'), findsOneWidget);
-    expect(find.bySemanticsLabel('GEAR'), findsNothing);
+    // The old rail abbreviated to fit 360 dp and needed a separate spoken map so
+    // a screen reader could hear "Apparatus" instead of "GEAR". Writing the whole
+    // word means the visible text and the announcement are the same string, so
+    // there is nothing left to keep in sync — and nothing that can drift.
+    expect(find.bySemanticsLabel('apparatus'), findsOneWidget);
+    expect(find.bySemanticsLabel('chemicals'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ChalkWord),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Semantics && widget.properties.button == true,
+        ),
+      ),
+      findsNWidgets(6),
+    );
     semantics.dispose();
   });
 
