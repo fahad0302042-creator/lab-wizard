@@ -40,6 +40,12 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
+  # The offline half of this app is a SQLite database, and until now nothing
+  # tested it: the retry budget, the pending/stuck split, and the progress
+  # markers that stop a half-sent undo from being applied twice were only ever
+  # exercised on a phone. This runs the same sqflite API against a desktop
+  # SQLite library, so those rules can be asserted in CI instead.
+  sqflite_common_ffi: ^2.3.0
 
 flutter:
   uses-material-design: true
