@@ -376,7 +376,10 @@ void main() {
     // Named exactly. The panel also carries the sentence "It is not saved until
     // you log it.", so textContaining('log ') matches two widgets and the tap
     // fails on the ambiguity rather than on the behaviour.
-    await tester.tap(find.text('log 900 as used'));
+    // By what the button is, not the sentence it is wearing: its label
+    // interpolates the formatted amount, so asserting on that string made this
+    // fail on number formatting instead of on the refusal it is testing.
+    await tester.tap(find.bySemanticsLabel('Log this entry'));
     // One pump, then ask. Settling first let the panel close on a save and the
     // assertion then ran against a torn-down tree, which reported a framework
     // assertion about focus instead of what actually happened.
@@ -386,7 +389,8 @@ void main() {
       findsOneWidget,
       reason: find.byType(TextField).evaluate().isEmpty
           ? 'the panel closed and saved 900 mL out of 450 instead of refusing'
-          : 'the panel stayed open but did not say why',
+          : 'the panel stayed open without a reason; commit button reads '
+                '${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? '').where((d) => d.startsWith('log')).join('|')}',
     );
     await tester.pumpAndSettle();
 
