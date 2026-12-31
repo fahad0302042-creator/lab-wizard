@@ -902,6 +902,13 @@ class _MicButtonState extends State<_MicButton>
         child: AnimatedBuilder(
           animation: _pulse,
           builder: (context, child) {
+            // The controller used to drive a violet drop shadow, and deleting the
+            // shadow left this animation running to change nothing at all — a
+            // repaint every frame for the life of a listening session. Rather
+            // than leave that, the pulse now does what it was trying to say: a
+            // listening ring breathes. Rule 4 bans glow, not motion, and reduced
+            // motion pins it to the still value, which is what `reduce` is for.
+            final breath = reduce || !listening ? 0.0 : _pulse.value;
             return Container(
               width: 44,
               height: 44,
@@ -909,9 +916,11 @@ class _MicButtonState extends State<_MicButton>
                 shape: BoxShape.circle,
                 color: listening ? lab.sage : lab.bone,
                 border: Border.all(
-                  color: listening ? lab.sage : lab.hair,
+                  color: listening
+                      ? lab.sage.withValues(alpha: 0.45 + 0.55 * breath)
+                      : lab.hair,
+                  width: listening ? 1.5 + breath : 1,
                 ),
-                
               ),
               child: Icon(
                 listening ? Icons.graphic_eq_rounded : Icons.mic_none_rounded,
