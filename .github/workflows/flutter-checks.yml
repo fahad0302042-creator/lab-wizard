@@ -162,8 +162,16 @@ jobs:
         run: flutter pub get
 
       - name: Render screenshots
+        id: render
         continue-on-error: true
-        run: flutter test --update-goldens test/screenshots.dart 2>&1 | tee "$RUNNER_TEMP/render.txt"
+        run: |
+          flutter test --update-goldens test/screenshots.dart > "$RUNNER_TEMP/render.txt" 2>&1
+          status=$?
+          # `tee` on the end of a pipe would have hidden this exit status behind
+          # tee's own success, which is exactly the failure mode that let the
+          # renders rot for two weeks.
+          cat "$RUNNER_TEMP/render.txt"
+          exit $status
 
       - name: Upload screenshots
         if: always()
@@ -231,14 +239,18 @@ jobs:
           grep -q "RESULT: published to ui-screenshots" "$RUNNER_TEMP/publish.txt" || exit 1
 
       - name: Say so on the pull request when the renders do not publish
-        if: always() && steps.publish.outcome == 'failure' && github.event_name == 'pull_request'
+        if: always() && (steps.publish.outcome == 'failure' || steps.render.outcome == 'failure') && github.event_name == 'pull_request'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
           {
-            echo "### The UI renders did not reach the ui-screenshots branch"
+            if [ "${{ steps.render.outcome }}" = "failure" ]; then
+              echo "### A UI render failed to build (the pictures on the ui-screenshots branch may be from an older run for the screens that threw)"
+            else
+              echo "### The UI renders did not reach the ui-screenshots branch"
+            fi
             echo ""
             echo "This job is allowed to fail without reddening a build, so this"
             echo "comment is the only way it can say anything. It has been saying"
