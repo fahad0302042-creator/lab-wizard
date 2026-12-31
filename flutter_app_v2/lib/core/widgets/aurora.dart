@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../motion.dart';
 import '../theme/app_theme.dart';
-import 'chalk/chalk_frame.dart';
 import 'chalk/chalk_marks.dart';
 
 /// Aurora Bento surfaces: the drifting glow behind the page and the frosted

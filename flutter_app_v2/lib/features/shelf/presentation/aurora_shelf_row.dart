@@ -5,7 +5,6 @@ import '../../../core/aurora_motion.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/aurora.dart';
-import '../../../core/theme/chalk_theme.dart';
 import '../../../core/widgets/chalk/chalk_frame.dart';
 import '../../../core/widgets/chalk/chalk_marks.dart';
 import '../../inventory/domain/item_view.dart';
@@ -14,7 +13,8 @@ import '../../quicklog/domain/last_use.dart';
 
 /// One expandable row on the Aurora stock shelf.
 ///
-/// Collapsed it shows the item's accent dot, name, formula and quantity, and
+/// Collapsed it shows the item's name, formula and quantity, marked up by what
+/// its stock level is asking for, and
 /// a quiet "last used 2 d ago" line when the log history has one.
 ///
 /// Tapping the header opens the row: a fill bar and the −/+ stepping buttons
@@ -83,7 +83,6 @@ class AuroraShelfRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final metrics = item.metrics;
-    final accent = accentFor(item.id);
     final signal = metrics.signal;
     final signalColor = context.lab.forState(signal);
     final step = _stepSize();

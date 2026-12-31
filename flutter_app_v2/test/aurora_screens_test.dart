@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lab_wizard_v2/app/home_tabs.dart';
 import 'package:lab_wizard_v2/app/providers.dart';
-import 'package:lab_wizard_v2/core/theme/app_theme.dart';
 import 'package:lab_wizard_v2/core/theme/chalk_theme.dart';
 import 'package:lab_wizard_v2/core/widgets/chalk/chalk_frame.dart';
 import 'package:lab_wizard_v2/features/copilot/presentation/copilot_screen.dart';
@@ -459,7 +458,12 @@ void main() {
       ProviderScope(
         overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
         child: MaterialApp(
-          theme: LabTheme.dark(),
+          // Chalk, not Lab: the dial sheet's selected chip now draws its own
+          // underline, and a chalk widget under a theme with no chalk palette
+          // throws — correctly. The comment here used to claim this host was the
+          // proof that lab-only screens survive without the new palette; the chip
+          // stopped being lab-only, so the claim went with it.
+          theme: ChalkTheme.dark(),
           home: Builder(
             builder: (context) => Scaffold(
               body: Center(

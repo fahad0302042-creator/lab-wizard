@@ -902,7 +902,6 @@ class _MicButtonState extends State<_MicButton>
         child: AnimatedBuilder(
           animation: _pulse,
           builder: (context, child) {
-            final glow = reduce || !listening ? 0.0 : _pulse.value;
             return Container(
               width: 44,
               height: 44,
