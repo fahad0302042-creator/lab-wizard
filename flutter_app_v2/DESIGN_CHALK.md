@@ -404,3 +404,30 @@ still wrapped their screens in the old `AuroraBackdrop`, which paints its gradie
   opacity chain and whether the failure is "nothing painted" or "brighter than the
   word behind it". Unit tests find `Sodium hydroxide` in the tree; the tree is not
   the pixels, and 237 green tests coexisted with a blank screen for two weeks.
+
+### Phase 2e — Quick log and Copilot removed, the history kept
+
+Quick log (2,447 lines, a card deck for recording) and Copilot (a sentence parser
+with a mic) are deleted, along with the deck's two preferences, its Settings section,
+and — because nothing else listens any more — the `RECORD_AUDIO` permission and the
+`speech_to_text` dependency.
+
+What did not go is the *other* half of Quick log's job. It was the only screen that
+listed past consumption events in order; Reports aggregates them and the shelf shows
+one line per item. So `log` stayed in the nav and became `HistoryScreen`:
+
+- **An event survives its item.** The name is resolved at render time and an unknown
+  id still gets its row, saying 'an item no longer on the shelf'. Deleting a bottle
+  must not delete the record of using it — which is also why no code in this change
+  touches `consumption_logs`, the CSVs or the sync layer.
+- **The verb is written.** `used · 83 d ago`, not a coloured dot. Same rule as the
+  shelf rows: shape and colour only emphasise what the words already say.
+- **Day headings are drawn, not boxed**, and wrapped in `Align(centerLeft)
+  > IntrinsicWidth` so the rule ends where the date ends.
+- **Undo takes two taps.** Reverting a week-old entry moves today's quantity, which is
+  not obvious. The first tap arms the word (`undo` → `sure?`, yellow), the second
+  commits, and arming another row disarms the first. No dialog, because the
+  confirmation happens under the thumb that is already there.
+
+Recording now happens on the item itself, which is the next change: the dial sheet
+becomes one amount field and a Log button.
