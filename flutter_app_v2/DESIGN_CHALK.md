@@ -289,12 +289,14 @@ app still runs Aurora while this settles.
 - `test/chalk_marks_test.dart` — marks paint without eating taps, nav words are
   44px and announce selection, the eraser reports whether it can do anything.
 
-**Not verified by a compiler.** There is no Flutter/Dart SDK obtainable in this
-sandbox (`storage.googleapis.com` is blocked), so `flutter analyze`, `flutter
-test` and `dart format` have not been run. Structure, symbol balance, deprecated
-colour APIs and the public APIs used were all checked by hand against the
-existing code. CI is the first real build; expect possibly a formatting diff or
-a stray lint on the first run.
+**Verified by CI, not by me.** There is no Flutter/Dart SDK obtainable in this
+sandbox (`storage.googleapis.com` is blocked), so every claim above was checked
+by pushing to the PR and reading `flutter analyze` / `flutter test` output from
+GitHub Actions. `flutter analyze --fatal-infos` is clean and the suite is green
+there; `dart format` has still never been run on these files, so the formatting
+of hand-written Dart is the one thing in here that is convention rather than
+proof. The first build found 19 analyzer issues and 5 broken tests — all real,
+all mine; see the decisions below for what they taught.
 
 ### Decisions the code locked in
 - **`chalkDim` is 62% alpha, not 50%.** At 50% it measures 4.34:1 on the green
@@ -305,6 +307,24 @@ a stray lint on the first run.
   against the font binaries, not guessed.
 - **No ✓ glyph anywhere.** Neither handwritten face carries it, and a typed
   check mark on a blackboard is the wrong object — `ChalkTick` draws one.
+- **A lit chalk stick is denser chalk, not a glow.** The first version of
+  `ChalkStick` was a rounded `AnimatedContainer` with a blurred shadow: rules 2
+  and 4, broken by the tray that carries the whole status system. It is now a
+  drawn `ChalkBar`; `lit` raises the alpha and a dead stick keeps its shape at
+  30%, the way an erased line keeps a ghost. If someone reaches for `boxShadow`
+  here, they are reaching for Aurora.
+- **`Path` has no `isEmpty` on this SDK.** Emptiness is asked of the metrics
+  (`chalkIsEmpty`). Do not "simplify" it to `getBounds().isEmpty`: a horizontal
+  underline has real length and near-zero height, and a bounds test throws every
+  underline away.
+- **Contrast is measured through `Color.alphaBlend`, never by hand.** The first
+  contrast helper read `Color.r/.g/.b`, which on this SDK are *premultiplied*, so
+  alpha was applied twice and 62% chalk scored 1.43:1 instead of its true
+  ~5.8:1. A test that fails for the wrong reason is worse than no test.
+- **Semantics tests scope to the widget under test.** `find.byType(Semantics)`
+  also matches the nodes `Scaffold` and `Material` insert, so `tester.widget`
+  throws "Too many elements" — and even when it resolves, it can prove the
+  framework's announcement rather than ours.
 
 ### Phase 2 — next
 Shelf and Today, converted for real, then `app.dart` moves to
