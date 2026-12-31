@@ -108,21 +108,29 @@ class _Shot {
     return 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
   }
 
-  /// Brightness range inside [box], the whole answer to "is there ink here".
-  double spread(Rect box) {
+  /// (range, brightest, average) brightness inside [box].
+  ///
+  /// The range alone cannot tell "the word was never painted" apart from "the word
+  /// is white on white" — both span nearly nothing. The average can: a board sits
+  /// low, a panel sits high, and an erased glyph sits exactly where its background
+  /// is.
+  (double range, double brightest, double average) spread(Rect box) {
     final left = box.left.round().clamp(0, width - 1);
     final top = box.top.round().clamp(0, height - 1);
     final right = box.right.round().clamp(0, width - 1);
     final bottom = box.bottom.round().clamp(0, height - 1);
-    var min = 999.0, max = -1.0;
+    var min = 999.0, max = -1.0, total = 0.0;
+    var n = 0;
     for (var y = top; y <= bottom; y++) {
       for (var x = left; x <= right; x++) {
         final v = luma(x, y);
         if (v < min) min = v;
         if (v > max) max = v;
+        total += v;
+        n++;
       }
     }
-    return max - min;
+    return (max - min, max, n == 0 ? 0 : total / n);
   }
 }
 
@@ -183,6 +191,14 @@ String _explain(WidgetTester tester, Finder handle) {
     'colour ${asked == null ? "inherited" : "#${asked.toARGB32().toRadixString(16).padLeft(8, "0")}"}',
     'alpha ${asked == null ? "?" : asked.a.toStringAsFixed(2)}',
   ];
+  final chain = <String>[];
+  element.visitAncestorElements((a) {
+    final name = a.widget.runtimeType.toString();
+    if (const {'Semantics', 'RepaintBoundary', 'Padding', 'KeyedSubtree', 'IgnorePointer', '_InheritedSemantics', 'StandardAssetBundle', 'RawKeyboardListener', 'Focus', 'FocusScope', 'PrimaryScrollController', 'NotificationListener', 'LayoutBuilder', 'Builder', 'RawTooltip'}.contains(name)) return true;
+    chain.add(name);
+    return chain.length < 9;
+  });
+  paint.add('under ${chain.join(' < ')}');
   for (final ancestor in find.ancestor(of: handle, matching: find.byType(Opacity)).evaluate()) {
     paint.add('opacity ${(ancestor.widget as Opacity).opacity.toStringAsFixed(2)}');
   }
@@ -226,13 +242,14 @@ Future<void> _expectAllInk(WidgetTester tester, String screen) async {
 
   final shot = await _shoot(tester);
   for (final (text, box, why) in pending) {
-    final range = shot.spread(box);
+    final (range, brightest, average) = shot.spread(box);
     if (range < 30) {
       offenders.add(
         '"$text" has no ink in its own '
         '${box.width.round()}x${box.height.round()} box at '
         '(${box.left.round()},${box.top.round()}) — '
-        'brightness spans ${range.toStringAsFixed(1)} of 255; $why',
+        'brightness spans ${range.toStringAsFixed(1)} of 255, brightest '
+        '${brightest.round()}, average ${average.round()}; $why',
       );
     }
   }
