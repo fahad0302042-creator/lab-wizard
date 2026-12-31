@@ -79,13 +79,19 @@ void strokeLine(
 Path chalkLinePath(Rect box, int seed, {double wobble = 1.4, double inset = 1.5}) {
   final random = ChalkRandom(seed);
   final path = Path();
-  final y = box.height / 2;
+  // `box.top` is not decoration. Callers position a line inside a band — an
+  // underline lives in the last few pixels of a row — and centring on
+  // `box.height / 2` alone drew every one of those lines above the band, into
+  // the text it was supposed to sit under.
+  final y = box.top + box.height / 2;
+  // A line in a 3px band must not throw chalk 4px in either direction, so the
+  // wobble is clamped to the band it was given.
   strokeLine(
     path,
     random,
     Offset(box.left + inset, y),
     Offset(box.right - inset, y),
-    wobble,
+    math.min(wobble, box.height * .45),
   );
   return path;
 }
@@ -93,17 +99,24 @@ Path chalkLinePath(Rect box, int seed, {double wobble = 1.4, double inset = 1.5}
 /// Two stacked lines, slightly different lengths — how a hand underlines
 /// something it actually means. Used for the low-stock mark.
 Path chalkDoubleUnderlinePath(Rect box, int seed, {double wobble = 1.5}) {
-  final path = chalkLinePath(
-    Rect.fromLTWH(box.left, box.height * 0.62, box.width, box.height * 0.76),
-    seed,
-    wobble: wobble,
+  final path = Path();
+  final amplitude = math.min(wobble, box.height * .18);
+  // Two lines in the lower third of the band, of unequal length and offset ends
+  // — a hand goes back over the same word rather than drawing two identical
+  // rules. Both are anchored to box.top so the pair stays inside the band.
+  strokeLine(
+    path,
+    ChalkRandom(seed),
+    Offset(box.left + 1.5, box.top + box.height * 0.62),
+    Offset(box.right - 1.5, box.top + box.height * 0.62),
+    amplitude,
   );
   strokeLine(
     path,
     ChalkRandom(seed + 7),
-    Offset(box.left + box.width * 0.08, box.height * 0.9),
-    Offset(box.right - box.width * 0.12, box.height * 0.9),
-    wobble,
+    Offset(box.left + box.width * 0.08, box.top + box.height * 0.9),
+    Offset(box.right - box.width * 0.12, box.top + box.height * 0.9),
+    amplitude,
   );
   return path;
 }

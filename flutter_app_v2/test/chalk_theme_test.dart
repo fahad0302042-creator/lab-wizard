@@ -121,21 +121,43 @@ void main() {
         expect(ratio, greaterThanOrEqualTo(4.5), reason: 'measured $ratio');
       });
 
-      test('${skin.name}: the 50% dim that was tried first would have failed', () {
-        // Locks in *why* chalkDim is 62%: at half strength this colour measures
-        // about 4.3:1, which fails AA for body text. Someone simplifying the
-        // number later should hit this test instead of a user hitting it live.
-        final weak = palette.chalk.withValues(alpha: .5);
-        final ratio = _contrast(_composite(weak, palette.board), palette.board);
-        expect(ratio, lessThan(4.5), reason: '50% measured $ratio');
-      });
-
       test('${skin.name}: hairline stays furniture, not text', () {
         final hair = _composite(palette.hairline, palette.board);
         expect(_contrast(hair, palette.board), lessThan(3));
       });
     }
+
+  test('a shared chalkDim is set by the weakest board, not the flattering one', () {
+    // One alpha serves all three skins, so it has to be chosen against whichever
+    // board gives chalk the least help. Half-strength chalk measures 4.31:1 on
+    // green and on slate — under AA for body text — but 4.75:1 on the near-black
+    // night board, which passes. That is the trap this test exists to close:
+    // night flatters every colour, so "we checked contrast" is not the same as
+    // "we checked the board the user actually has". If someone simplifies 62%
+    // back to 50%, green and slate fail here rather than in a sunlit lab.
+    double worst(double Function(ChalkPalette) measure) => ChalkBoard.values
+        .map((ChalkBoard skin) => measure(ChalkPalette.of(skin)))
+        .reduce((double a, double b) => a < b ? a : b);
+
+    final atFifty = worst(
+      (ChalkPalette palette) => _contrast(
+        _composite(palette.chalk.withValues(alpha: .5), palette.board),
+        palette.board,
+      ),
+    );
+    expect(atFifty, lessThan(4.5), reason: 'the weakest board at 50% measured $atFifty');
+
+    final atChalkDim = worst(
+      (ChalkPalette palette) =>
+          _contrast(_composite(palette.chalkDim, palette.board), palette.board),
+    );
+    expect(
+      atChalkDim,
+      greaterThanOrEqualTo(5.5),
+      reason: 'chalkDim on its worst board measured only $atChalkDim',
+    );
   });
+});
 
   group('stock states', () {
     test('a fine item is drawn in plain chalk, not a colour', () {
