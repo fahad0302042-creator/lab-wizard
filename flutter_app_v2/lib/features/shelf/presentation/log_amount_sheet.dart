@@ -277,6 +277,16 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                               controller: _field,
                               autofocus: true,
                               enabled: !_saving,
+                              // Rebuild as the amount changes. Without it the
+                              // before -> after preview and the commit button keep
+                              // whatever the field was pre-filled with, so the panel
+                              // shows 'log 40 as used' while you are typing 900 —
+                              // the figure you are about to commit is the one thing
+                              // it must never get wrong. It also clears a refusal
+                              // the moment the person starts correcting it.
+                              onChanged: (_) => setState(() {
+                                if (_notice != null) _notice = null;
+                              }),
                               keyboardType: const TextInputType.numberWithOptions(
                                 decimal: true,
                               ),
