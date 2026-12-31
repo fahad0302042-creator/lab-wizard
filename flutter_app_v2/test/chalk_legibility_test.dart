@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -20,21 +21,20 @@ import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_screen.da
 /// not the pixels. A `GlassCard` that stopped painting its surface, a text colour
 /// that resolves to the board's own colour, a row collapsed to zero height by a
 /// mark widget that never measured its child — all of those leave the widget tree
-/// intact and the screen blank, and the only reason I did not notice is that
-/// nothing asked.
+/// intact and the screen blank, and nothing in CI could tell me.
 ///
-/// So this asks, the only way that counts: rasterize the screen the way the app
-/// composites it, then look inside the box each piece of text was laid out into
-/// and require ink. Not colour equality — the composited result. That survives a
-/// transparent layer, an `Opacity` nobody thought about, a blend mode, a colour
-/// that is technically different from the board but 2 luma away from it, and a
-/// widget that is laid out off the edge.
+/// So this asks the only question that counts: rasterize the screen the way the app
+/// composites it, then look inside the box each piece of text was laid out into and
+/// require ink. Not colour equality — the composited result. That survives a
+/// transparent layer, an `Opacity` nobody thought about, a blend mode, a colour that
+/// is technically different from the board but two points away from it, and a widget
+/// laid out beyond the edge.
 ///
 /// The measure is the *range* of brightness inside the text's own rect. Chalk on
-/// board swings 150 or more. Text painted in the colour of the board, or not
-/// painted at all, leaves the gradient's smooth ~2 there. Nothing else about a
-/// real glyph looks like that, which is why this does not need to know anything
-/// about fonts.
+/// board spans 150 or more of the 255. A word painted in the colour of the board, or
+/// not painted at all, leaves behind the gradient's smooth handful. Nothing else
+/// about a real glyph behaves like that, which is why this needs to know nothing
+/// about fonts, and why it cannot be satisfied by a widget that merely exists.
 class _ThreeChemicals extends InventoryController {
   @override
   InventoryState build() => InventoryState(
@@ -82,7 +82,7 @@ class _ThreeChemicals extends InventoryController {
 }
 
 /// The app's real stack: chalk theme, one board behind the navigator, the screen
-/// inside a Scaffold. Anything less tests a configuration the user cannot run.
+/// inside a Scaffold. Anything less tests a configuration nobody can run.
 Widget _board(Widget screen) => RepaintBoundary(
   key: const ValueKey<String>('board'),
   child: ProviderScope(
@@ -90,67 +90,30 @@ Widget _board(Widget screen) => RepaintBoundary(
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ChalkTheme.dark(),
-      builder: (context, child) => ChalkBackdrop(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) =>
+          ChalkBackdrop(child: child ?? const SizedBox.shrink()),
       home: Scaffold(body: screen),
     ),
   ),
 );
 
-class _Unpainted {
-  _Unpainted(this.text, this.detail);
-  final String text;
-  final String detail;
-  @override
-  String toString() => '"$text" $detail';
-}
-
-/// Rasterizes the whole screen and reports every visible piece of text that has
-/// no ink in its own box.
-Future<List<_Unpainted>> _unpainted(WidgetTester tester) async {
-  final boundary = tester.renderObject<RenderRepaintBoundary>(
-    find.byKey(const ValueKey<String>('board')),
-  );
-  final image = await boundary.toImage(pixelRatio: 1.0);
-  final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-  final width = image.width;
-  final height = image.height;
-  image.dispose();
-  if (data == null) return <_Unpainted>[
-    _Unpainted('<the screen>', 'could not be rasterized at all'),
-  ];
-  final pixels = data.buffer.asUint8List();
+class _Shot {
+  _Shot(this.pixels, this.width, this.height);
+  final Uint8List pixels;
+  final int width;
+  final int height;
 
   double luma(int x, int y) {
     final i = (y * width + x) * 4;
     return 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
   }
 
-  final found = find.byType(RichText);
-  final offenders = <_Unpainted>[];
-
-  for (var n = 0; n < found.evaluate().length; n++) {
-    final handle = found.at(n);
-    final paragraph = tester.renderObject<RenderParagraph>(handle);
-    final text = paragraph.text.toPlainText().trim();
-    if (text.isEmpty) continue;
-
-    final box = tester.getRect(handle);
+  /// Brightness range inside [box], the whole answer to "is there ink here".
+  double spread(Rect box) {
     final left = box.left.round().clamp(0, width - 1);
     final top = box.top.round().clamp(0, height - 1);
     final right = box.right.round().clamp(0, width - 1);
     final bottom = box.bottom.round().clamp(0, height - 1);
-
-    // A word pushed entirely off the board is a different problem (and normal for
-    // a scrolled list), but one that was laid out with no room at all is this one.
-    if (right - left < 2 || bottom - top < 2) {
-      if (!box.isEmpty) {
-        offenders.add(_Unpainted(text, 'is off the board at ${box}'));
-      } else {
-        offenders.add(_Unpainted(text, 'was laid out ${box}'));
-      }
-      continue;
-    }
-
     var min = 999.0, max = -1.0;
     for (var y = top; y <= bottom; y++) {
       for (var x = left; x <= right; x++) {
@@ -159,17 +122,40 @@ Future<List<_Unpainted>> _unpainted(WidgetTester tester) async {
         if (v > max) max = v;
       }
     }
-    if (max - min < 30) {
-      offenders.add(
-        _Unpainted(
-          text,
-          'has no ink in its own ${right - left}x${bottom - top} box '
-          '(brightness spans only ${(max - min).toStringAsFixed(1)} of 255)',
-        ),
-      );
-    }
+    return max - min;
   }
-  return offenders;
+}
+
+/// `RenderRepaintBoundary.toImage` completes when the engine rasterizes, and the
+/// test binding's fake async never delivers that frame — the call hangs forever.
+/// `runAsync` opts out of fake async, which is how the golden matcher does it too.
+/// The timeout is not decoration: without it a mistake in this file stalls the
+/// whole pipeline instead of failing one test, which is what it just did for the
+/// better part of twenty minutes.
+Future<_Shot> _shoot(WidgetTester tester) async {
+  final shot = await tester.runAsync(
+    () async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const ValueKey<String>('board')),
+      );
+      final image = await boundary
+          .toImage(pixelRatio: 1.0)
+          .timeout(const Duration(seconds: 30));
+      try {
+        final data = await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        if (data == null) return null;
+        return _Shot(data.buffer.asUint8List(), image.width, image.height);
+      } finally {
+        image.dispose();
+      }
+    },
+  );
+  if (shot == null) {
+    fail('the screen could not be rasterized — no pixels came back');
+  }
+  return shot;
 }
 
 Future<void> _open(WidgetTester tester, Widget screen) async {
@@ -177,41 +163,80 @@ Future<void> _open(WidgetTester tester, Widget screen) async {
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(_board(screen));
-  // The tiles animate in; settle before judging the pixels.
+  // The tiles animate in; let them arrive before judging the pixels.
   await tester.pump(const Duration(seconds: 2));
   await tester.pumpAndSettle();
 }
 
-void _expectAllInk(String screen, List<_Unpainted> offenders) {
+/// Reports every piece of text on screen that has no ink in its own box.
+Future<void> _expectAllInk(String screen) async {
+  final found = find.byType(RichText);
+  final count = found.evaluate().length;
+  if (count == 0) {
+    fail('$screen rendered no text at all');
+  }
+
+  // Layout first, while the tree is still ours to walk.
+  final pending = <(String, Rect)>[];
+  final offenders = <String>[];
+  for (var n = 0; n < count; n++) {
+    final handle = found.at(n);
+    final text = tester
+        .renderObject<RenderParagraph>(handle)
+        .text
+        .toPlainText()
+        .trim();
+    if (text.isEmpty) continue;
+    final box = tester.getRect(handle);
+    if (box.isEmpty || box.width < 2 || box.height < 2) {
+      offenders.add('"$text" was laid out at $box — no room for a glyph');
+      continue;
+    }
+    if (box.bottom < 0 || box.top > 844 || box.right < 0 || box.left > 390) {
+      // Off the board entirely. Normal for a scrolled list, not a legibility bug.
+      continue;
+    }
+    pending.add((text, box));
+  }
+
+  final shot = await _shoot(tester);
+  for (final (text, box) in pending) {
+    final range = shot.spread(box);
+    if (range < 30) {
+      offenders.add(
+        '"$text" has no ink in its own '
+        '${box.width.round()}x${box.height.round()} box '
+        '(brightness spans ${range.toStringAsFixed(1)} of 255)',
+      );
+    }
+  }
   expect(
     offenders,
     isEmpty,
-    reason: '$screen paints words nobody can see:\n  ${offenders.join('\n  ')}',
+    reason:
+        '$screen paints ${offenders.length} word(s) nobody can see:\n'
+        '  ${offenders.join('\n  ')}',
   );
 }
 
 void main() {
   testWidgets('the board is legible on today', (tester) async {
     await _open(tester, AuroraHomeScreen(onOpenTab: (_) {}));
-    final offenders = await _unpainted(tester);
-    expect(find.byType(RichText), findsWidgets);
-    _expectAllInk('today', offenders);
+    await _expectAllInk('today');
   });
 
   testWidgets('the board is legible on the shelf', (tester) async {
     await _open(tester, const AuroraStockScreen());
-    final offenders = await _unpainted(tester);
-    // Three chemicals: the names must be there, and a shelf that renders none of
-    // them is the blank render this test was written to catch.
+    // Three chemicals: all three names have to be on the board, and a shelf that
+    // shows none of them is the blank render this file was written to catch.
     expect(find.textContaining('Hydrochloric acid'), findsOneWidget);
     expect(find.textContaining('Sodium hydroxide'), findsOneWidget);
     expect(find.textContaining('Ethanol'), findsOneWidget);
-    _expectAllInk('shelf', offenders);
+    await _expectAllInk('shelf');
   });
 
   testWidgets('the board is legible on quick log', (tester) async {
     await _open(tester, AuroraQuickLogScreen(onOpenTab: (_) {}));
-    final offenders = await _unpainted(tester);
-    _expectAllInk('quick log', offenders);
+    await _expectAllInk('quick log');
   });
 }
