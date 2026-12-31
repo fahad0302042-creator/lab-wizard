@@ -331,6 +331,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
@@ -361,12 +362,16 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), '900');
     await tester.pump();
-    await tester.tap(find.textContaining('log '), warnIfMissed: false);
+    // Named exactly. The panel also carries the sentence "It is not saved until
+    // you log it.", so textContaining('log ') matches two widgets and the tap
+    // fails on the ambiguity rather than on the behaviour.
+    await tester.tap(find.text('log 900 as used'));
     await tester.pumpAndSettle();
 
     // Named, not clamped: silently turning 900 into 450 would log a lie about
