@@ -171,6 +171,11 @@ class SettingsScreen extends ConsumerWidget {
               for (final skin in ChalkBoard.values)
                 Expanded(
                   child: Column(
+                    // Must be min: this Row sits in a ListView, so the Column is
+                    // handed an unbounded height and `MainAxisSize.max` — the
+                    // default — throws trying to fill it. Same trap the
+                    // strike-through hit before it was given a band.
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       // The square is the whole control. No word tells you that
                       // night is measurably darker than green — the three boards
