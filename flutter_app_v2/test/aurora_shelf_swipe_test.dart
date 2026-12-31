@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lab_wizard_v2/core/theme/app_theme.dart';
+import 'package:lab_wizard_v2/core/theme/chalk_theme.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/item_view.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_row.dart';
@@ -18,7 +18,10 @@ const _item = ItemView(
 );
 
 Widget _host(ValueChanged<int> onSwipe, {bool expanded = false}) => MaterialApp(
-  theme: LabTheme.dark(),
+  // Chalk, because the row now draws its swipe feedback with chalk marks. A test host
+  // that is not the app's theme tests a configuration nobody can run — and it
+  // throws, which is the correct way to find out.
+  theme: ChalkTheme.dark(),
   home: Scaffold(
     body: ListView(
       children: [
@@ -31,7 +34,7 @@ Widget _host(ValueChanged<int> onSwipe, {bool expanded = false}) => MaterialApp(
             expanded: expanded,
             onToggle: () {},
             onStep: (_) {},
-            onDial: () {},
+            onLog: () {},
             onSwipe: onSwipe,
           ),
         ),
@@ -41,16 +44,16 @@ Widget _host(ValueChanged<int> onSwipe, {bool expanded = false}) => MaterialApp(
 );
 
 void main() {
-  testWidgets('a right fling on a shelf row asks for use (+1)', (tester) async {
+  testWidgets('a right fling on a shelf row asks for add (+1)', (tester) async {
     final swipes = <int>[];
     await tester.pumpWidget(_host(swipes.add));
     await tester.pumpAndSettle();
     await tester.fling(find.text('Hydrochloric acid'), const Offset(320, 0), 1200);
     await tester.pumpAndSettle();
-    expect(swipes, [1]);
+    expect(swipes, [1]);  // rightward = put = add
   });
 
-  testWidgets('a left fling on a shelf row asks for restock (-1)', (
+  testWidgets('a left fling on a shelf row asks for use (-1)', (
     tester,
   ) async {
     final swipes = <int>[];
@@ -58,7 +61,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.fling(find.text('Hydrochloric acid'), const Offset(-320, 0), 1200);
     await tester.pumpAndSettle();
-    expect(swipes, [-1]);
+    expect(swipes, [-1]);  // leftward = take = use
   });
 
   testWidgets('without a swipe handler the row still toggles on tap', (
@@ -67,7 +70,7 @@ void main() {
     var toggled = 0;
     await tester.pumpWidget(
       MaterialApp(
-        theme: LabTheme.dark(),
+        theme: ChalkTheme.dark(),
         home: Scaffold(
           body: AuroraShelfRow(
             index: 0,
@@ -75,7 +78,7 @@ void main() {
             expanded: false,
             onToggle: () => toggled++,
             onStep: (_) {},
-            onDial: () {},
+            onLog: () {},
           ),
         ),
       ),

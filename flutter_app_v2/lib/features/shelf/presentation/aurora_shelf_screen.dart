@@ -6,19 +6,19 @@ import '../../../app/providers.dart';
 import '../../../core/aurora_motion.dart';
 import '../../../core/error_text.dart';
 import '../../../core/sound/sound_service.dart';
-import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/chalk_theme.dart';
+import '../../../core/widgets/chalk/chalk_frame.dart';
+import '../../../core/widgets/chalk/chalk_marks.dart';
 import '../../../core/theme/aurora_theme.dart';
-import '../../../core/widgets/aurora.dart';
 import '../../../core/widgets/aurora_sheet.dart';
-import '../../copilot/presentation/copilot_screen.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
-import '../../quicklog/domain/last_use.dart';
+import '../../inventory/domain/last_use.dart';
 import '../../reports/presentation/order_plan_screen.dart';
 import '../../session/presentation/session_screen.dart';
 import 'aurora_add_item_sheet.dart';
-import 'aurora_dial_sheet.dart';
+import 'log_amount_sheet.dart';
 import 'aurora_shelf_row.dart';
 import 'qr_labels_screen.dart';
 
@@ -163,12 +163,10 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
     }
   }
 
-  Future<void> _dial(ItemView item, {bool startRestock = false}) async {
-    final log = await showAuroraDialSheet(
-      context,
-      item,
-      startRestock: startRestock,
-    );
+  /// Opens the amount panel. [mode] comes from wherever the person entered: the
+  /// row's `write` button defaults to a use, and a swipe says which way it went.
+  Future<void> _log(ItemView item, {LogMode mode = LogMode.consume}) async {
+    final log = await showLogAmountSheet(context, item, mode: mode);
     if (log != null && mounted) setState(() => _undo = log);
   }
 
@@ -280,16 +278,6 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                 },
               ),
               AuroraMenuTile(
-                icon: Icons.mic_none_rounded,
-                title: 'Say what you used',
-                subtitle: 'Speak or type a sentence — it logs it',
-                accent: const Color(0xFFFB7185),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  Navigator.of(context).push(CopilotScreen.route());
-                },
-              ),
-              AuroraMenuTile(
                 icon: Icons.shopping_cart_outlined,
                 title: 'Order plan',
                 subtitle: state.needsOrdering.isEmpty
@@ -332,6 +320,7 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
   @override
   Widget build(BuildContext context) {
     final lab = context.lab;
+    final palette = context.chalk;
     final state = ref.watch(inventoryProvider);
     final items = _items(state);
     final all = _shelf(state);
@@ -438,12 +427,24 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                         onFilter: (value) => setState(() => _filter = value),
                         onSearch: () => setState(() => _searching = true),
                       ),
-                      if (state.error != null || state.pendingCount > 0)
+                      // `unsynced`, not `pendingCount > 0`: a change that has run
+                      // out of retries is no longer pending, so gating on
+                      // pending alone would render no notice at all in exactly the
+                      // case that needs one.
+                      if (state.error != null || state.unsynced)
                         Padding(
                           padding: const EdgeInsets.only(top: 10),
                           child: _SyncNotice(
-                            pending: state.pendingCount > 0,
-                            message: state.pendingCount > 0
+                            // Stuck outranks pending: "4 waiting to upload" is a
+                            // reassurance, and it would be the wrong one if some
+                            // of those four have already been refused four times
+                            // each. Say the harder thing first.
+                            pending: state.unsynced,
+                            message: state.stuckCount > 0
+                                ? '${state.stuckCount} change'
+                                      '${state.stuckCount == 1 ? '' : 's'} '
+                                      'refused \u2014 not saved'
+                                : state.pendingCount > 0
                                 ? '${state.pendingCount} waiting to upload'
                                 : state.error!,
                           ),
@@ -507,12 +508,16 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                           _expandedId = _expandedId == item.id ? null : item.id;
                         }),
                         onStep: (direction) => _step(item, direction),
-                        onDial: () => _dial(item),
-                        // Swipe right = use, swipe left = restock. The swipe
-                        // opens the Dial in that mode; nothing is written
-                        // until Apply, so a swipe can never log a surprise.
-                        onSwipe: (direction) =>
-                            _dial(item, startRestock: direction < 0),
+                        onLog: () => _log(item),
+                        // Drag right-to-left takes (use), left-to-right puts
+                        // (add). The swipe opens the panel in that mode and
+                        // writes nothing itself, so a swipe can never log a
+                        // surprise — which is the whole reason it is allowed
+                        // to be the fast path.
+                        onSwipe: (direction) => _log(
+                          item,
+                          mode: direction < 0 ? LogMode.consume : LogMode.restock,
+                        ),
                         lastUse: LastUse.forItem(state.logs, item.id),
                       );
                     },
@@ -521,17 +526,56 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
             ],
           ),
         ),
-        if (_undo != null)
-          Positioned(
-            left: 18,
-            right: 18,
-            bottom: 108,
-            child: _UndoToast(
-              log: _undo!,
-              onUndo: _undoLast,
-              onDismiss: () => setState(() => _undo = null),
-            ),
+        // There is no snackbar here any more. The spec is explicit: undo on a
+        // board is an object, not an interruption — the eraser lying in the tray,
+        // in the same place on every visit, inert when there is nothing to undo.
+        //
+        // The toast was worse on both counts. It expired on a timer, so an undo
+        // missed while reading the list was simply gone, and it floated over the
+        // shelf it was talking about. The tray is static, and the sticks beside it
+        // carry the shelf's own counts, so the same row of chalk also answers
+        // 'how bad is it' without a second read of the list.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 92,
+          child: ChalkTray(
+            sticks: <ChalkStick>[
+              ChalkStick(
+                color: palette.pink,
+                length: 34.0 + 8.0 * (counts[_StockFilter.empty] ?? 0).clamp(0, 4),
+                lit: (counts[_StockFilter.empty] ?? 0) > 0,
+                label: '${counts[_StockFilter.empty] ?? 0} empty',
+              ),
+              ChalkStick(
+                color: palette.yellow,
+                length: 34.0 + 8.0 * (counts[_StockFilter.low] ?? 0).clamp(0, 4),
+                lit: (counts[_StockFilter.low] ?? 0) > 0,
+                label: '${counts[_StockFilter.low] ?? 0} low',
+              ),
+              // The blue stick is the sync state, and it lights pink on the same
+              // refusal the settings screen names: a change the server rejected
+              // four times has to be visible where the shelf is used, not only
+              // three taps away in a settings page.
+              ChalkStick(
+                color: state.stuckCount > 0 ? palette.pink : palette.blue,
+                length: 46.0,
+                lit: state.stuckCount > 0,
+                label: state.stuckCount > 0
+                    ? '${state.stuckCount} refused'
+                    : 'synced',
+              ),
+            ],
+            // Always handed a callback, enabled only when there is something to
+            // undo. `onUndo: _undo == null ? null : _undoLast` used to remove the
+            // eraser entirely between edits, which quietly destroyed the whole
+            // point of the tray: an affordance that appears only when it works is
+            // an affordance nobody learns. It is furniture in a fixed place, and
+            // it dims rather than vanishes.
+            onUndo: _undoLast,
+            undoEnabled: _undo != null,
           ),
+        ),
       ],
     );
   }
@@ -562,128 +606,73 @@ class _FilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final entries = <(_StockFilter, String)>[
-      (_StockFilter.all, 'All'),
-      (_StockFilter.healthy, 'Healthy'),
-      (_StockFilter.low, 'Low'),
-      (_StockFilter.empty, 'Empty'),
+    final chalk = context.chalk;
+    // Not a segmented control. The old bar was a rounded capsule with a gradient
+    // highlight that slid between four positions: a container, a glow and a
+    // machine's typography in one widget, which is most of what this design gave
+    // up. On a board you write the options and underline the one you mean, the way
+    // the nav words at the foot of the screen already do, and the count belongs in
+    // the sentence — "low 1", the way a person would jot it, not a superscript
+    // badge in a monospaced font nobody chose.
+    //
+    // The two options that can describe bad news keep their tone, because here the
+    // colour sits on a word that already says the thing. It is emphasis, not the
+    // signal: switch the board to marker mode and they still read.
+    const options = <(_StockFilter, String)>[
+      (_StockFilter.all, 'all'),
+      (_StockFilter.healthy, 'healthy'),
+      (_StockFilter.low, 'low'),
+      (_StockFilter.empty, 'empty'),
     ];
-    final index = entries.indexWhere((entry) => entry.$1 == filter);
     return Row(
       children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              final segment = (width - 8) / entries.length;
-              return Container(
-                height: 44,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(22),
-                  color: Colors.white.withValues(alpha: .08),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: .17),
-                  ),
-                ),
-                child: Stack(
-                  children: [
-                    AnimatedPositioned(
-                      duration: LabMotion.of(
-                        context,
-                        const Duration(milliseconds: 650),
-                      ),
-                      curve: Aurora.navPill,
-                      left: 4 + segment * index,
-                      top: 4,
-                      bottom: 4,
-                      width: segment,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          gradient: auroraGradient,
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF7C3AED)
-                                  .withValues(alpha: .45),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        for (final (value, label) in entries)
-                          Expanded(
-                            child: Semantics(
-                              button: true,
-                              selected: value == filter,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  onFilter(value);
-                                },
-                                child: Center(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          label,
-                                          style: TextStyle(
-                                            fontFamily: 'Outfit',
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w500,
-                                            color: value == filter
-                                                ? Colors.white
-                                                : Colors.white
-                                                      .withValues(alpha: .75),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '${counts[value] ?? 0}',
-                                          style: TextStyle(
-                                            fontFamily: 'JetBrainsMono',
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: value == filter
-                                                ? Colors.white
-                                                    .withValues(alpha: .85)
-                                                : Colors.white
-                                                      .withValues(alpha: .55),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            },
+        // Expanded cells, not a Wrap. ChalkWord draws its underline with
+        // `Positioned(left: 11, right: 11)` inside a Stack, which needs a bounded
+        // width to resolve — the same contract ChalkNav's rail satisfies. In a
+        // Wrap every child is laid out unbounded, and the words came out broken.
+        for (final (value, label) in options)
+          Expanded(
+            child: ChalkWord(
+              label: '$label ${counts[value] ?? 0}',
+              selected: value == filter,
+              // Tone only where there is something to report. A pink 'empty 0'
+              // shouts a nil return and teaches the person to ignore pink, which
+              // is worse than no colour at all: the one colour that has to stop
+              // them mid-scroll is the one that says nothing here.
+              color: switch ((value, counts[value] ?? 0)) {
+                (_StockFilter.low, > 0) => chalk.yellow,
+                (_StockFilter.empty, > 0) => chalk.pink,
+                _ => null,
+              },
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onFilter(value);
+              },
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
+        // Search was a 44px outlined square with a magnifier in it. A board has no
+        // outlined squares; the box is now drawn rather than filled, which is the
+        // only thing here that still needs a shape at all — an icon alone was
+        // already ambiguous, so it keeps the glyph and gains a chalk edge.
         SizedBox(
           width: 44,
           height: 44,
-          child: OutlinedButton(
-            onPressed: onSearch,
-            style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.zero,
-              backgroundColor: Colors.white.withValues(alpha: .08),
-              side: BorderSide(color: Colors.white.withValues(alpha: .17)),
+          child: Semantics(
+            button: true,
+            label: 'Search the shelf',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onSearch,
+              child: ChalkBox(
+                seedKey: 'shelf-search',
+                padding: EdgeInsets.zero,
+                color: chalk.chalkDim,
+                child: const Center(
+                  child: Icon(Icons.search_rounded, size: 20),
+                ),
+              ),
             ),
-            child: const Icon(Icons.search_rounded, size: 20),
           ),
         ),
       ],
@@ -718,7 +707,7 @@ class _SyncNotice extends StatelessWidget {
             child: Text(
               message,
               style: TextStyle(
-                fontFamily: 'Outfit',
+                fontFamily: 'ArchitectsDaughter',
                 fontSize: 12.5,
                 color: context.lab.ink,
               ),
@@ -726,60 +715,6 @@ class _SyncNotice extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _UndoToast extends StatelessWidget {
-  const _UndoToast({
-    required this.log,
-    required this.onUndo,
-    required this.onDismiss,
-  });
-
-  final ConsumptionLog log;
-  final VoidCallback onUndo;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final isUse = log.action != InventoryAction.restock;
-    return GestureDetector(
-      onTap: onDismiss,
-      child: GlassCard(
-      radius: 22,
-      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-      child: Row(
-        children: [
-          Icon(
-            isUse ? Icons.remove_rounded : Icons.add_rounded,
-            size: 17,
-            color: isUse ? context.lab.berry : context.lab.sage,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Logged ${formatQuantity(log.amount)} ${log.action.name}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 13,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: onUndo,
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.white,
-              minimumSize: const Size(0, 38),
-            ),
-            child: const Text('Undo'),
-          ),
-        ],
-      ),
-    ),
     );
   }
 }

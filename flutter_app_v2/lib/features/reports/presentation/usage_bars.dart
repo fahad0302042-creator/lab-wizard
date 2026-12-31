@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/motion.dart';
-import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/chalk_theme.dart';
 import '../../inventory/domain/models.dart';
 import '../domain/monthly_report.dart';
 
@@ -75,11 +75,22 @@ class _UsageBarsState extends State<UsageBars>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(widget.title, style: context.label),
+        Text(
+          widget.title,
+          style: ChalkType.written(
+            context.chalk,
+            size: ChalkType.small,
+            color: context.chalk.chalkDim,
+          ),
+        ),
         const SizedBox(height: 2),
         Text(
           'Share of each item’s supply used this month.',
-          style: context.aside.copyWith(fontSize: 14),
+          style: ChalkType.written(
+            context.chalk,
+            size: ChalkType.small,
+            color: context.chalk.chalkDim,
+          ),
         ),
         const SizedBox(height: 12),
         AnimatedBuilder(
@@ -115,7 +126,7 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lab = context.lab;
+    final chalk = context.chalk;
     final row = bar.row;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -127,13 +138,17 @@ class _Bar extends StatelessWidget {
                 row.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: context.itemName.copyWith(fontSize: 14.5),
+                style: ChalkType.written(chalk, size: ChalkType.small),
               ),
             ),
             const SizedBox(width: 8),
             Text(
               '${formatQuantity(bar.amount)} ${bar.unit}',
-              style: context.figure.copyWith(fontSize: 13),
+              style: ChalkType.written(
+                chalk,
+                size: ChalkType.body,
+                weight: FontWeight.w700,
+              ),
             ),
             // minWidth keeps the column aligned at 1x, but lets the
             // percentage grow instead of clipping when the user scales text.
@@ -142,9 +157,10 @@ class _Bar extends StatelessWidget {
               child: Text(
                 '${(bar.share * 100).round()}%',
                 textAlign: TextAlign.right,
-                style: context.label.copyWith(
-                  fontSize: LabType.micro,
-                  color: lab.soft,
+                style: ChalkType.written(
+                  chalk,
+                  size: ChalkType.micro,
+                  color: chalk.chalkDim,
                 ),
               ),
             ),
@@ -154,7 +170,7 @@ class _Bar extends StatelessWidget {
         Container(
           height: 7,
           decoration: BoxDecoration(
-            color: lab.hair.withValues(alpha: .6),
+            color: chalk.hairline.withValues(alpha: .8),
             borderRadius: BorderRadius.circular(4),
           ),
           child: FractionallySizedBox(
@@ -163,7 +179,7 @@ class _Bar extends StatelessWidget {
             child: DecoratedBox(
               key: ValueKey<String>('usage-fill-${row.id}'),
               decoration: BoxDecoration(
-                color: lab.sage,
+                color: chalk.green,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),

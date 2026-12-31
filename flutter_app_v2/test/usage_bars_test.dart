@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lab_wizard_v2/core/theme/app_theme.dart';
+import 'package:lab_wizard_v2/core/theme/chalk_theme.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
 import 'package:lab_wizard_v2/features/reports/data/report_pdf.dart';
 import 'package:lab_wizard_v2/features/reports/domain/monthly_report.dart';
@@ -37,7 +37,11 @@ MonthlyReport _report(List<ReportRow> rows) => MonthlyReport(
 );
 
 Widget _host(Widget child, {bool reduced = false}) => MaterialApp(
-  theme: LabTheme.light(),
+  // ChalkTheme.dark, because that is the theme the app runs under: UsageBars now
+  // paints with context.chalk, and a host on the old light theme is a
+  // configuration nobody can ship. It also would not have caught the bug this
+  // file's colours had — the bars were invisible on the board, not on paper.
+  theme: ChalkTheme.dark(),
   home: MediaQuery(
     data: MediaQueryData(
       disableAnimations: reduced,

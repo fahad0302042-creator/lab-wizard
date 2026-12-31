@@ -118,7 +118,23 @@ jobs:
             echo "<details><summary>flutter test</summary>"
             echo ""
             echo '```'
-            tail -c 40000 "$RUNNER_TEMP/test.txt" 2>/dev/null || echo "no output"
+            # Failures first. `tail` kept the END of the log, and the per-test
+            # pass stream is longer than the budget, so every failure block —
+            # the only part that explains anything — was chopped off while the
+            # bare "N tests passed, M failed" summary survived alone. Five CI
+            # rounds were spent guessing at invisible assertion text because of
+            # this. Lift the failures out by name, then keep a shorter tail.
+            if [ -s "$RUNNER_TEMP/test.txt" ]; then
+              grep -E "::group::.*\(failed\)" "$RUNNER_TEMP/test.txt" | head -30
+              echo "----- why -----"
+              # 40 lines, because Flutter's dump ends with "The relevant error-
+              # causing widget was:" and the widget's own name and file:line, and
+              # that is the part that actually names the culprit. At 22 lines it
+              # was still being cut off.
+              grep -A 40 -E "::group::.*\(failed\)" "$RUNNER_TEMP/test.txt" | head -c 16000
+              echo "----- tail -----"
+            fi
+            tail -c 18000 "$RUNNER_TEMP/test.txt" 2>/dev/null || echo "no output"
             echo '```'
             echo ""
             echo "</details>"
@@ -162,8 +178,16 @@ jobs:
         run: flutter pub get
 
       - name: Render screenshots
+        id: render
         continue-on-error: true
-        run: flutter test --update-goldens test/screenshots.dart
+        run: |
+          flutter test --update-goldens test/screenshots.dart > "$RUNNER_TEMP/render.txt" 2>&1
+          status=$?
+          # `tee` on the end of a pipe would have hidden this exit status behind
+          # tee's own success, which is exactly the failure mode that let the
+          # renders rot for two weeks.
+          cat "$RUNNER_TEMP/render.txt"
+          exit $status
 
       - name: Upload screenshots
         if: always()
@@ -177,30 +201,86 @@ jobs:
       # phone browser is an awkward place to unpack a zip. The same PNGs are
       # therefore force-pushed to one long-lived branch, where they are just
       # files in the repository and open straight from the GitHub app.
+      #
+      # This step is `continue-on-error`, because a preview render must never be
+      # the reason a build is red — and that is exactly how it went unnoticed for
+      # two weeks: the branch it publishes to stopped updating on 17 December and
+      # nothing anywhere said so. So it now reports. Everything it learns goes
+      # into `$RUNNER_TEMP/publish.txt`, and the step below posts it on the pull
+      # request, which is the one channel this job knows the reviewer will read.
       - name: Publish the renders to the preview branch
+        id: publish
         if: always()
         continue-on-error: true
         working-directory: ${{ github.workspace }}
         run: |
           set -e
-          src="flutter_app_v2/test/goldens"
-          if [ ! -d "$src" ]; then
-            echo "nothing was rendered; leaving the preview branch alone"
-            exit 0
-          fi
-          rm -rf /tmp/renders && mkdir -p /tmp/renders
-          cp "$src"/*.png /tmp/renders/ 2>/dev/null || true
-          if [ -z "$(ls -A /tmp/renders)" ]; then
-            echo "no PNGs; leaving the preview branch alone"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout --orphan "renders-${GITHUB_RUN_ID}"
-          git rm -rf . >/dev/null 2>&1 || true
-          rm -rf .github android ios lib test
-          mkdir -p shots
-          cp /tmp/renders/*.png shots/
-          git add -A
-          git commit -m "UI renders from run ${GITHUB_RUN_ID} (${GITHUB_REF_NAME})"
-          git push -f origin HEAD:ui-screenshots
+          {
+            echo "date: $(date -u +%FT%TZ)"
+            echo "run: ${GITHUB_RUN_ID}  ref: ${GITHUB_REF_NAME}"
+            src="flutter_app_v2/test/goldens"
+            if [ ! -d "$src" ]; then
+              echo "RESULT: no golden directory at $src (cwd is $(pwd))"
+              ls -d flutter_app_v2/test 2>/dev/null || echo "  (no flutter_app_v2/test either)"
+              exit 0
+            fi
+            echo "rendered: $(ls "$src"/*.png 2>/dev/null | wc -l) pngs, $(du -sh "$src" | cut -f1)"
+            ls "$src"
+            rm -rf /tmp/renders && mkdir -p /tmp/renders
+            cp "$src"/*.png /tmp/renders/ 2>/dev/null || true
+            if [ -z "$(ls -A /tmp/renders)" ]; then
+              echo "RESULT: no PNGs to publish"
+              exit 0
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout --orphan "renders-${GITHUB_RUN_ID}"
+            git rm -rf . >/dev/null 2>&1 || true
+            # Only the renders belong on this branch. The previous version deleted
+            # a fixed list of top-level directories, which silently stopped being
+            # a list of everything as soon as the rebuild added one — so the
+            # branch was accumulating a copy of the app alongside the pictures.
+            find . -mindepth 1 -maxdepth 1 -not -name .git -exec rm -rf {} +
+            mkdir -p shots
+            cp /tmp/renders/*.png shots/
+            git add -A
+            git commit -q -m "UI renders from run ${GITHUB_RUN_ID} (${GITHUB_REF_NAME})"
+            echo "commit: $(git show --stat --oneline HEAD | head -1), $(git ls-files | wc -l) files"
+            git push -f origin "HEAD:ui-screenshots"
+            echo "RESULT: published to ui-screenshots"
+          } > "$RUNNER_TEMP/publish.txt" 2>&1
+          cat "$RUNNER_TEMP/publish.txt"
+          # A step that is allowed to fail has to fail *loudly*, or "allowed to
+          # fail" quietly becomes "does not work and nobody knows".
+          grep -q "RESULT: published to ui-screenshots" "$RUNNER_TEMP/publish.txt" || exit 1
+
+      - name: Say so on the pull request when the renders do not publish
+        if: always() && (steps.publish.outcome == 'failure' || steps.render.outcome == 'failure') && github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            if [ "${{ steps.render.outcome }}" = "failure" ]; then
+              echo "### A UI render failed to build (the pictures on the ui-screenshots branch may be from an older run for the screens that threw)"
+            else
+              echo "### The UI renders did not reach the ui-screenshots branch"
+            fi
+            echo ""
+            echo "This job is allowed to fail without reddening a build, so this"
+            echo "comment is the only way it can say anything. It has been saying"
+            echo "nothing since PR #27."
+            echo ""
+            echo "<details><summary>what the render and publish steps reported</summary>"
+            echo ""
+            echo '```'
+            tail -c 5000 "$RUNNER_TEMP/publish.txt" 2>/dev/null || echo "no publish output"
+            echo ""
+            echo "--- flutter test --update-goldens ---"
+            tail -c 5000 "$RUNNER_TEMP/render.txt" 2>/dev/null || echo "no render output"
+            echo '```'
+            echo ""
+            echo "</details>"
+          } > "$RUNNER_TEMP/render-report.md"
+          gh pr comment "$PR" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/render-report.md"

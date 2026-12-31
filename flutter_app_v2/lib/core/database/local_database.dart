@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../../features/inventory/domain/models.dart';
+import '../../features/inventory/domain/outbox.dart';
 
 class LocalDatabase {
   Database? _database;
@@ -122,12 +123,33 @@ class LocalDatabase {
     );
   }
 
-  Future<List<PendingOperation>> pendingOperations(String userId) async {
+  /// Queued changes the app still intends to send.
+  ///
+  /// Operations past [maxAttempts] are deliberately excluded: they are no longer
+  /// "about to sync", and counting them here was what made the badge a permanent
+  /// lie. They stay in the table — [stuckOperations] reads them — because a row
+  /// the user typed is never thrown away because the server disagreed with it.
+  Future<List<PendingOperation>> pendingOperations(
+    String userId, {
+    int maxAttempts = outboxAttemptBudget,
+  }) async {
     final db = await database;
     final rows = await db.query(
       'outbox',
-      where: 'user_id = ?',
-      whereArgs: [userId],
+      where: 'user_id = ? AND attempts < ?',
+      whereArgs: [userId, maxAttempts],
+      orderBy: 'created_at ASC',
+    );
+    return rows.map(PendingOperation.fromDatabase).toList(growable: false);
+  }
+
+  /// Queued changes that have stopped being retryable, oldest last.
+  Future<List<PendingOperation>> stuckOperations(String userId) async {
+    final db = await database;
+    final rows = await db.query(
+      'outbox',
+      where: 'user_id = ? AND attempts >= ?',
+      whereArgs: [userId, outboxAttemptBudget],
       orderBy: 'created_at ASC',
     );
     return rows.map(PendingOperation.fromDatabase).toList(growable: false);
@@ -146,13 +168,38 @@ class LocalDatabase {
     await db.delete('outbox', where: 'id = ?', whereArgs: [id]);
   }
 
+  /// Changes still worth retrying. Pair with [stuckCount]; a row is in exactly
+  /// one of the two, so the two numbers together are the size of the outbox.
   Future<int> pendingCount(String userId) async {
     final db = await database;
     final result = await db.rawQuery(
-      'SELECT COUNT(*) AS total FROM outbox WHERE user_id = ?',
-      [userId],
+      'SELECT COUNT(*) AS total FROM outbox WHERE user_id = ? AND attempts < ?',
+      [userId, outboxAttemptBudget],
     );
     return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  /// Changes the server has rejected [outboxAttemptBudget] times.
+  ///
+  /// These are the ones the interface has to say something about. A failed
+  /// upload that is invisible is a user who believes a number that was never
+  /// saved, which is a worse outcome than an error message.
+  Future<int> stuckCount(String userId) async {
+    final db = await database;
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) AS total FROM outbox WHERE user_id = ? AND attempts >= ?',
+      [userId, outboxAttemptBudget],
+    );
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  /// Puts a stuck change back in line, e.g. after the user has fixed the reason.
+  Future<void> retryOperation(String id) async {
+    final db = await database;
+    await db.rawUpdate(
+      'UPDATE outbox SET attempts = 0, last_error = NULL WHERE id = ?',
+      [id],
+    );
   }
 
   /// Removes this user's private data from the device.

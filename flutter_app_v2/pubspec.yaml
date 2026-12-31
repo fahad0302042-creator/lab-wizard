@@ -29,7 +29,6 @@ dependencies:
   # Speech stays on the device: the phone's own recogniser, asked for on-device
   # results first. The range pins the 7.x line, which is where listenOptions
   # (the on-device switch) lives.
-  speech_to_text: ^7.3.0
   shared_preferences: ^2.5.5
   # Range rather than a caret: the low-stock warning only needs the stable
   # show/request-permission surface, which has not moved across these majors.
@@ -68,6 +67,26 @@ flutter:
         - asset: assets/fonts/JetBrainsMono-Variable.ttf
           weight: 500
         - asset: assets/fonts/JetBrainsMono-Variable.ttf
+          weight: 700
+    # Chalkboard. Caveat is the handwriting — headings, annotations, and any
+    # number that is the point of the row. Architects Daughter is the workhorse
+    # UI face. Both are subset to Latin and kept as the OFL originals in
+    # assets/fonts alongside their licences.
+    #
+    # Architects Daughter has no subscripts and no Greek, so chemical formulae
+    # like C₂H₅OH or µg only render because JetBrainsMono is the font fallback
+    # on every chalk text style. That is asserted in test/chalk_theme_test.dart.
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/Caveat.ttf
+          weight: 400
+        - asset: assets/fonts/Caveat.ttf
+          weight: 700
+    - family: ArchitectsDaughter
+      fonts:
+        - asset: assets/fonts/ArchitectsDaughter.ttf
+          weight: 400
+        - asset: assets/fonts/ArchitectsDaughter.ttf
           weight: 700
 
 flutter_launcher_icons:

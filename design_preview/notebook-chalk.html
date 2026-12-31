@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Wizard 2 — Notebook &amp; Chalkboard, taken further</title>
+<style>
+  @font-face { font-family: 'Kalam'; src: url('fonts/Kalam-Regular.ttf'); font-weight: 400; }
+  @font-face { font-family: 'Kalam'; src: url('fonts/Kalam-Bold.ttf'); font-weight: 700; }
+  @font-face { font-family: 'Caveat'; src: url('fonts/Caveat-Variable.ttf'); font-weight: 400 700; }
+  @font-face { font-family: 'Architects Daughter'; src: url('fonts/ArchitectsDaughter-Regular.ttf'); }
+  @font-face { font-family: 'Patrick Hand'; src: url('fonts/PatrickHand-Regular.ttf'); }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #14140f; color: #e8e3d6;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 22px 14px 60px; min-height: 100vh;
+  }
+  /* single-source grain, used by both directions */
+  :root {
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  header { max-width: 1080px; margin: 0 auto 20px; }
+  h1 { font-size: 19px; margin: 0 0 6px; font-weight: 650; letter-spacing: -.01em; }
+  header p { margin: 0; font-size: 13.5px; line-height: 1.55; color: #a8a294; max-width: 68ch; }
+  header a { color: #cbc4b2; }
+
+  .tabs { display: flex; gap: 8px; margin: 18px auto 0; max-width: 1080px; flex-wrap: wrap; }
+  .tabs button {
+    flex: 1 1 220px; appearance: none; cursor: pointer;
+    background: #1d1d17; color: #b6b0a1; border: 1px solid #33332a; border-radius: 9px;
+    padding: 13px 14px; font: inherit; font-size: 13.5px; font-weight: 600; text-align: left;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .tabs button span { display: block; font-weight: 400; font-size: 11.5px; color: #7d7768; margin-top: 3px; }
+  .tabs button[aria-selected="true"] { background: #2b2b21; color: #fff; border-color: #6f6a58; }
+  .tabs button[aria-selected="true"] span { color: #b6b0a1; }
+
+  .rail { max-width: 1080px; margin: 24px auto 0; display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; }
+
+  .screen-label { text-align: center; font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: #6f6a58; margin: 0 0 9px; }
+  .phone {
+    width: 372px; height: 764px; flex: 0 0 auto;
+    border-radius: 34px; overflow: hidden; position: relative;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px #000, 0 0 0 9px #23231c;
+    margin: 0 auto;
+  }
+  .col { display: flex; flex-direction: column; }
+  .notes { flex: 1 1 250px; min-width: 240px; max-width: 320px; font-size: 13px; line-height: 1.6; color: #a8a294; }
+  .notes h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: #6f6a58; margin: 0 0 8px; }
+  .notes p { margin: 0 0 12px; }
+  .notes b { color: #ddd7c8; font-weight: 600; }
+  .notes ul { margin: 0 0 14px; padding-left: 17px; }
+  .notes li { margin-bottom: 5px; }
+  .notes .flutter { border-left: 2px solid #454232; padding-left: 12px; font-size: 12.5px; color: #8e887a; }
+  .notes .flutter b { color: #b8b1a0; }
+  .hint { font-size: 12.5px; color: #8e887a; margin: -8px 0 18px; max-width: 1080px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 860px) { .notes { max-width: 100%; flex-basis: 100%; } .phone { width: 100%; max-width: 372px; } }
+
+  /* ============================================================
+     1 · NOTEBOOK — taken further
+     Same bench notebook, now with a hand on the page: real
+     pencil hatching, red pen circles, tape, a post-it, a coffee
+     ring, and a proper grain so the paper isn't flat.
+     ============================================================ */
+  .nb {
+    --paper: #f5efdd; --ink: #2b2620; --pencil: #6a6154; --pen: #b3402e;
+    --grid: rgba(96,124,168,.15);
+    background-color: var(--paper); color: var(--ink);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 22px 22px;
+    font-family: 'Kalam', cursive;
+    display: flex; flex-direction: column; position: relative;
+  }
+  /* paper grain + soft vignette, so it isn't a flat fill */
+  .nb::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 9;
+    background-image: var(--grain); opacity: .09; mix-blend-mode: multiply;
+    box-shadow: inset 0 0 70px rgba(120,96,50,.16);
+  }
+  .nb-margin { position: absolute; top: 0; bottom: 0; left: 34px; width: 1.5px; background: rgba(179,64,46,.42); pointer-events: none; }
+  .nb-holes { position: absolute; top: 0; bottom: 0; left: 8px; width: 12px; display: flex; flex-direction: column; justify-content: space-around; align-items: center; pointer-events: none; }
+  .nb-holes i { width: 10px; height: 10px; border-radius: 50%; background: #d9d2bc; box-shadow: inset 0 1.5px 2.5px rgba(0,0,0,.34), 0 1px 0 rgba(255,255,255,.6); }
+  .nb-tape {
+    position: absolute; top: -3px; left: 50%; width: 128px; height: 27px; z-index: 8;
+    transform: translateX(-50%) rotate(-1.4deg);
+    background: linear-gradient(rgba(240,229,188,.82), rgba(228,215,172,.82));
+    clip-path: polygon(0% 12%, 3% 0%, 9% 14%, 16% 2%, 24% 12%, 33% 0%, 44% 10%, 55% 2%, 66% 13%, 77% 1%, 87% 11%, 95% 2%, 100% 16%, 100% 88%, 96% 100%, 88% 87%, 78% 100%, 67% 89%, 56% 100%, 45% 88%, 34% 100%, 23% 90%, 13% 100%, 5% 88%, 0% 100%);
+    box-shadow: 0 1px 4px rgba(0,0,0,.2);
+  }
+  .nb-coffee {
+    position: absolute; right: 22px; bottom: 118px; width: 92px; height: 84px; z-index: 1; pointer-events: none;
+    border-radius: 50% 46% 52% 48% / 48% 52% 46% 54%;
+    border: 8px solid rgba(150,102,44,.075);
+    transform: rotate(-8deg); filter: blur(.4px);
+  }
+  .sk { fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; }
+  .nb-head { padding: 30px 20px 0 50px; position: relative; z-index: 3; }
+  .nb-eyebrow { display: flex; justify-content: space-between; align-items: baseline; font-family: 'Caveat', cursive; font-size: 16px; color: var(--pencil); }
+  .nb-page { font-size: 14px; opacity: .75; }
+  .nb-title { font-size: 31px; margin: 3px 0 0; font-weight: 700; letter-spacing: -.01em; position: relative; display: inline-block; }
+  .nb-title svg { position: absolute; left: -2%; bottom: -7px; width: 104%; height: 12px; }
+  .nb-sub { font-family: 'Caveat', cursive; font-size: 18px; color: var(--pen); transform: rotate(-.5deg); margin-top: 8px; }
+
+  .nb-list { flex: 1; overflow: hidden; padding: 13px 16px 0 50px; display: flex; flex-direction: column; gap: 1px; position: relative; z-index: 3; }
+  .nb-row { padding: 7px 0 8px; position: relative; cursor: pointer; border-radius: 4px; transition: background .16s; }
+  .nb-row:hover { background: rgba(96,124,168,.07); }
+  .nb-row .r1 { display: flex; align-items: flex-start; gap: 11px; }
+  .nb-check { width: 17px; height: 17px; flex: 0 0 auto; margin-top: 4px; position: relative; border: 1.6px solid var(--pencil); border-radius: 3px; background: rgba(255,255,255,.5); }
+  .nb-row.done .nb-check { border-color: var(--pen); }
+  .nb-row.done .nb-check svg { position: absolute; inset: -5px; width: 27px; height: 27px; }
+  .nb-main { flex: 1; min-width: 0; }
+  .nb-nm { font-family: 'Patrick Hand', cursive; font-size: 19px; line-height: 1.15; position: relative; display: inline-block; }
+  .nb-row.out .nb-nm { color: var(--pencil); }
+  .nb-row.out .nb-nm svg { position: absolute; left: -3%; top: 46%; width: 106%; height: 10px; color: var(--pen); }
+  .nb-fm { font-size: 13px; color: var(--pencil); margin-top: 1px; }
+  .nb-fm .cas { font-size: 11px; opacity: .72; }
+  .nb-qty { position: relative; text-align: right; font-family: 'Kalam', cursive; font-weight: 700; font-size: 20px; line-height: 1; padding-top: 2px; min-width: 74px; flex: 0 0 auto; }
+  .nb-qty small { display: block; font-size: 11px; font-weight: 400; color: var(--pencil); margin-top: 1px; }
+  .nb-row.low .nb-qty, .nb-row.out .nb-qty { color: var(--pen); }
+  .nb-row.low .nb-qty .cir, .nb-row.out .nb-qty .cir { position: absolute; left: -7px; top: -7px; width: calc(100% + 14px); height: calc(100% + 12px); pointer-events: none; }
+  .nb-bar { margin-top: 7px; height: 11px; position: relative; }
+  .nb-bar i { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 1px; background: repeating-linear-gradient(48deg, rgba(70,63,52,.72) 0 1.4px, transparent 1.4px 4.6px); }
+  .nb-row.low .nb-bar i, .nb-row.out .nb-bar i { background: repeating-linear-gradient(48deg, rgba(179,64,46,.66) 0 1.4px, transparent 1.4px 4.6px); }
+  .nb-bar svg { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--pencil); }
+  .nb-row.low .nb-bar svg, .nb-row.out .nb-bar svg { color: rgba(179,64,46,.75); }
+  .nb-annot { font-family: 'Caveat', cursive; font-size: 16px; color: var(--pen); margin: 5px 0 0 28px; transform: rotate(-.7deg); }
+  .nb-annot .ar { font-family: 'Kalam', cursive; }
+
+  .nb-foot { padding: 8px 20px 14px 50px; display: flex; justify-content: space-between; align-items: flex-end; position: relative; z-index: 3; }
+  .nb-note { font-family: 'Caveat', cursive; font-size: 17px; color: var(--pencil); }
+  .nb-add { width: 48px; height: 48px; position: relative; display: grid; place-items: center; font-size: 25px; color: var(--ink); font-family: 'Kalam', cursive; }
+  .nb-add svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  /* the taped slip that replaces a snackbar */
+  .nb-slip {
+    position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%) rotate(-.8deg); z-index: 8;
+    background: #fffdf4; padding: 10px 22px; text-align: center;
+    font-family: 'Caveat', cursive; font-size: 17px; color: var(--ink);
+    box-shadow: 0 4px 12px rgba(70,55,25,.24);
+    display: none; white-space: nowrap;
+  }
+  .nb-slip.on { display: block; }
+  .nb-slip::before, .nb-slip::after {
+    content: ""; position: absolute; top: -8px; width: 40px; height: 17px;
+    background: linear-gradient(rgba(240,229,188,.9), rgba(228,215,172,.9));
+    box-shadow: 0 1px 3px rgba(0,0,0,.18);
+  }
+  .nb-slip::before { left: -12px; transform: rotate(-7deg); }
+  .nb-slip::after { right: -12px; transform: rotate(6deg); }
+  .nb-slip u { cursor: pointer; text-decoration-color: var(--pen); color: var(--pen); text-underline-offset: 3px; }
+
+  /* post-it, tucked under the page */
+  .nb-postit {
+    position: absolute; right: 34px; top: 92px; z-index: 7; width: 136px; padding: 11px 13px 13px;
+    background: linear-gradient(160deg, #fbe98f, #f2dc6d);
+    font-family: 'Caveat', cursive; font-size: 16px; line-height: 1.25; color: #4a3d1a;
+    transform: rotate(2.6deg); box-shadow: -2px 5px 12px rgba(70,55,25,.24);
+  }
+  .nb-postit::after {
+    content: ""; position: absolute; left: 0; bottom: 0; width: 20px; height: 20px;
+    background: linear-gradient(45deg, transparent 48%, rgba(0,0,0,.13) 50%, #e8d163 52%);
+  }
+  .nb-postit b { font-family: 'Kalam', cursive; font-size: 12px; letter-spacing: .04em; display: block; color: #6b5620; text-transform: uppercase; }
+
+  /* index tabs down the edge — this is the nav */
+  .nb-tabs { position: absolute; right: 0; top: 96px; z-index: 6; }
+  .nb-tabs div {
+    background: #e4d8b8; color: #6b6048; font-size: 9.5px; letter-spacing: .12em; font-weight: 700;
+    text-transform: uppercase; padding: 9px 6px; margin: 0 0 4px; font-family: 'Kalam', cursive;
+    border-radius: 4px 0 0 4px; writing-mode: vertical-rl; border: 1px solid #cdbf9d; border-right: none;
+    box-shadow: -1px 1px 2px rgba(0,0,0,.06);
+  }
+  .nb-tabs div.on { background: var(--pen); color: #fff6ee; border-color: #94331f; }
+
+  /* ---- notebook "today" page ---- */
+  .nb-today { flex: 1; overflow: hidden; padding: 18px 18px 0 50px; position: relative; z-index: 3; display: flex; flex-direction: column; gap: 14px; }
+  .nb-big { display: flex; align-items: flex-end; gap: 13px; }
+  .nb-big .n { font-family: 'Kalam', cursive; font-weight: 700; font-size: 58px; line-height: .85; letter-spacing: -.03em; }
+  .nb-big .lbl { font-family: 'Caveat', cursive; font-size: 19px; color: var(--pencil); line-height: 1.1; padding-bottom: 5px; }
+  .nb-tally { display: flex; flex-wrap: wrap; gap: 7px; align-items: flex-end; }
+  .nb-tally svg { height: 30px; width: 40px; color: var(--ink); }
+  .nb-sec { font-family: 'Caveat', cursive; font-size: 17px; color: var(--pen); border-bottom: 1.5px solid rgba(179,64,46,.35); padding-bottom: 2px; display: inline-block; }
+  .nb-ordered { border: 1.6px solid rgba(43,38,32,.5); border-radius: 3px; padding: 11px 13px; background: rgba(255,255,255,.42); }
+  .nb-ordered .li { display: flex; justify-content: space-between; gap: 10px; font-family: 'Patrick Hand', cursive; font-size: 17px; padding: 4px 0; align-items: baseline; }
+  .nb-ordered .li .q { font-family: 'Kalam', cursive; font-weight: 700; font-size: 16px; color: var(--pen); }
+  .nb-ordered .li .box { width: 15px; height: 15px; border: 1.6px solid var(--pencil); border-radius: 3px; margin-right: 9px; flex: 0 0 auto; align-self: center; }
+  .nb-ordered .empty { font-family: 'Caveat', cursive; font-size: 17px; color: var(--pencil); padding: 4px 0; }
+  .nb-bench .li { display: flex; align-items: baseline; gap: 9px; font-family: 'Patrick Hand', cursive; font-size: 17px; padding: 3px 0; }
+  .nb-bench .lead { flex: 1; border-bottom: 1.5px dotted rgba(106,97,84,.55); transform: translateY(-4px); }
+  .nb-bench .t { font-family: 'Caveat', cursive; font-size: 15px; color: var(--pencil); }
+  .nb-pencil { position: absolute; left: 54px; bottom: 84px; width: 150px; height: 12px; z-index: 5; transform: rotate(-2.2deg); }
+
+  /* ============================================================
+     9 · CHALKBOARD — taken further
+     Board in a wooden frame with a chalk tray, dust and eraser
+     smudges, coloured chalk for the problems, and hand-drawn
+     chalk marks (circles, boxes, arrows, a flask doodle).
+     ============================================================ */
+  .ckw { background: linear-gradient(150deg, #6f4c2e, #4e3421 55%, #6b4a2d); padding: 13px 13px 40px; border-radius: 30px; }
+  .ckw::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 10; border-radius: 30px;
+    background-image: repeating-linear-gradient(92deg, rgba(0,0,0,.16) 0 2px, transparent 2px 9px), var(--grain);
+    opacity: .22; mix-blend-mode: overlay;
+  }
+  .ck {
+    --board: #1d2c23; --chalk: #f1efe4; --dim: rgba(241,239,228,.5);
+    --yellow: #f4d478; --pink: #f3a6ad; --blue: #a9d6f2; --green: #bfe3a8;
+    background-color: var(--board); color: var(--chalk);
+    font-family: 'Architects Daughter', cursive;
+    display: flex; flex-direction: column; position: relative;
+    height: 100%; border-radius: 6px; overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.5), inset 0 3px 14px rgba(0,0,0,.5);
+  }
+  /* chalk dust: soft wiped streaks + a fine grain */
+  .ck::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 4;
+    background:
+      radial-gradient(ellipse 240px 90px at 16% 6%, rgba(241,239,228,.07), transparent 70%),
+      radial-gradient(ellipse 300px 130px at 88% 96%, rgba(241,239,228,.06), transparent 70%),
+      radial-gradient(ellipse 150px 66px at 72% 34%, rgba(241,239,228,.05), transparent 70%),
+      radial-gradient(ellipse 120px 40px at 30% 66%, rgba(241,239,228,.045), transparent 70%),
+      radial-gradient(ellipse 90px 26px at 55% 12%, rgba(241,239,228,.04), transparent 70%);
+  }
+  .ck::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5;
+    background-image: var(--grain); opacity: .11; mix-blend-mode: screen;
+  }
+  .ck-head { padding: 26px 22px 2px; position: relative; z-index: 6; }
+  .ck-date { font-family: 'Caveat', cursive; font-size: 17px; color: var(--dim); }
+  .ck-title { font-family: 'Caveat', cursive; font-size: 38px; margin: -2px 0 0; font-weight: 700; letter-spacing: .005em; }
+  .ck-sub { font-size: 15px; color: var(--dim); margin-top: 2px; }
+  .ck-doodle { position: absolute; right: 18px; top: 22px; width: 74px; height: 82px; color: rgba(241,239,228,.4); z-index: 6; }
+
+  .ck-list { flex: 1; overflow: hidden; padding: 10px 22px 0; position: relative; z-index: 6; }
+  .ck-row { display: flex; align-items: baseline; gap: 11px; padding: 13px 0 14px; position: relative; cursor: pointer; }
+  .ck-row::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1.5px; background: rgba(241,239,228,.13); }
+  .ck-row:last-child::after { display: none; }
+  .ck-nm { font-size: 19px; position: relative; display: inline-block; }
+  .ck-row.out .ck-nm { color: rgba(241,239,228,.55); }
+  .ck-row.out .ck-nm svg { position: absolute; left: -4%; top: 42%; width: 108%; height: 12px; color: var(--pink); }
+  .ck-fm { font-size: 14px; color: var(--dim); }
+  .ck-lead { flex: 1; }
+  .ck-qty { font-size: 22px; position: relative; }
+  .ck-qty small { font-size: 13px; color: var(--dim); }
+  .ck-row.low .ck-qty, .ck-row.out .ck-qty { color: var(--yellow); }
+  .ck-row.out .ck-qty { color: var(--pink); }
+  .ck-row.low .ck-qty .mk, .ck-row.out .ck-qty .mk { position: absolute; left: -11px; top: -9px; width: calc(100% + 22px); height: calc(100% + 16px); pointer-events: none; }
+  .ck-flag { font-family: 'Caveat', cursive; font-size: 16px; margin-left: 2px; }
+  .ck-row.low .ck-flag { color: var(--yellow); }
+  .ck-row.out .ck-flag { color: var(--pink); }
+
+  .ck-box { margin: 4px 22px 0; position: relative; padding: 13px 15px 14px; z-index: 6; }
+  .ck-box > svg.frame { position: absolute; inset: 0; width: 100%; height: 100%; color: rgba(241,239,228,.55); }
+  .ck-box .hd { font-family: 'Caveat', cursive; font-size: 20px; color: var(--yellow); margin-bottom: 5px; }
+  .ck-box .li { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; padding: 3px 0; align-items: baseline; }
+  .ck-box .li .v { color: var(--pink); }
+  .ck-box .none { font-family: 'Caveat', cursive; font-size: 17px; color: var(--dim); }
+
+  .ck-chart { margin: 2px 22px 0; position: relative; z-index: 6; }
+  .ck-chart .hd { font-family: 'Caveat', cursive; font-size: 18px; color: var(--dim); margin-bottom: 8px; }
+  .ck-bars { display: flex; align-items: flex-end; gap: 10px; height: 96px; padding: 0 2px; }
+  .ck-bar { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .ck-bar .b {
+    width: 100%; border: 1.6px solid rgba(241,239,228,.6); border-bottom: none; border-radius: 3px 3px 0 0;
+    background: repeating-linear-gradient(52deg, rgba(241,239,228,.42) 0 1.6px, transparent 1.6px 5px);
+  }
+  .ck-bar.hot .b { border-color: var(--yellow); background: repeating-linear-gradient(52deg, rgba(244,212,120,.6) 0 1.6px, transparent 1.6px 5px); }
+  .ck-bar .d { font-size: 13px; color: var(--dim); }
+  .ck-bar.hot .d { color: var(--yellow); }
+  .ck-baseline { height: 3px; }
+  .ck-baseline svg { width: 100%; height: 8px; color: rgba(241,239,228,.5); display: block; }
+
+  .ck-tally { display: flex; align-items: flex-end; gap: 12px; margin: 2px 22px 0; position: relative; z-index: 6; }
+  .ck-tally .n { font-family: 'Caveat', cursive; font-weight: 700; font-size: 62px; line-height: .82; color: var(--chalk); }
+  .ck-tally .lbl { font-family: 'Caveat', cursive; font-size: 18px; color: var(--dim); padding-bottom: 4px; }
+  .ck-tally .marks { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 6px; max-width: 150px; }
+  .ck-tally .marks svg { height: 28px; width: 36px; color: rgba(241,239,228,.82); }
+
+  .ck-arrow { position: absolute; z-index: 7; pointer-events: none; }
+
+  .ck-nav { display: flex; padding: 8px 16px 15px; position: relative; z-index: 6; gap: 4px; }
+  .ck-nav div { flex: 1; text-align: center; font-family: 'Caveat', cursive; font-size: 18px; color: var(--dim); position: relative; cursor: pointer; }
+  .ck-nav div.on { color: var(--chalk); }
+  .ck-nav div.on svg { position: absolute; left: 10%; bottom: -7px; width: 80%; height: 9px; color: rgba(241,239,228,.6); }
+
+  /* the tray is part of the frame, not the board */
+  .ck-tray {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 40px; z-index: 11;
+    background: linear-gradient(#7a5433, #5b3d25 40%, #452e1c);
+    border-top: 2px solid rgba(255,255,255,.14); box-shadow: inset 0 3px 6px rgba(0,0,0,.35);
+    display: flex; align-items: center; gap: 9px; padding: 0 18px;
+  }
+  .ck-tray .stick { height: 9px; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,.4), inset 0 -2px 3px rgba(0,0,0,.2); }
+  .ck-tray .w { width: 46px; background: #eeece0; }
+  .ck-tray .y { width: 34px; background: #f0d178; }
+  .ck-tray .p { width: 26px; background: #eda4ab; }
+  .ck-tray .b { width: 30px; background: #a9d6f2; }
+  .ck-tray .eraser {
+    margin-left: auto; width: 52px; height: 20px; border-radius: 3px; cursor: pointer;
+    background: linear-gradient(#5b4634, #3e2f22); box-shadow: 0 1px 3px rgba(0,0,0,.45), inset 0 -5px 0 rgba(228,224,210,.5);
+    position: relative;
+  }
+  .ck-tray .eraser::after { content: "undo"; position: absolute; right: 100%; margin-right: 8px; top: 3px; font-family: 'Caveat', cursive; font-size: 15px; color: rgba(241,239,228,.7); }
+  .ck-dust { position: absolute; bottom: 30px; left: 26px; width: 130px; height: 10px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(241,239,228,.3), transparent 70%); z-index: 10; filter: blur(1px); }
+
+  /* flash of dust when the eraser runs */
+  .wipe { animation: wipe .5s ease-out; }
+  @keyframes wipe {
+    0% { opacity: 0; transform: translateX(-40%); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(60%); }
+  }
+  .wipe-band {
+    position: absolute; top: 0; bottom: 0; width: 46%; z-index: 9; pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, transparent, rgba(241,239,228,.16), rgba(241,239,228,.05), transparent);
+    filter: blur(6px);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Notebook &amp; Chalkboard — taken further</h1>
+  <p>Two directions from <a href="ten-directions.html">the ten</a>, built out properly. Each now has two screens, hand-drawn marks instead of straight CSS lines, paper grain and chalk dust, and the same shelf data — so you can compare them honestly. Also: <a href="index.html">the original three</a>.</p>
+</header>
+
+<div class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="nb">1 · Notebook<span>Bench notebook — shelf &amp; today</span></button>
+  <button role="tab" aria-selected="false" data-tab="ck">9 · Chalkboard<span>Lab board in a wooden frame — shelf &amp; today</span></button>
+</div>
+
+<p class="hint" style="margin-top:14px">Everything is live: tap a row to log one use, and watch the quantity, the red pen, the reorder list and the tally all react. Undo is the taped slip (notebook) or the eraser in the tray (chalkboard).</p>
+
+<div class="rail" id="rail-nb">
+
+  <!-- ============ NOTEBOOK · SHELF ============ -->
+  <div class="col">
+    <p class="screen-label">Notebook · Shelf</p>
+    <div class="phone nb">
+      <div class="nb-margin"></div>
+      <div class="nb-holes"><i></i><i></i><i></i></div>
+      <div class="nb-tape"></div>
+      <div class="nb-coffee"></div>
+      <div class="nb-tabs"><div class="on">Chems</div><div>Glass</div><div>Scan</div><div>Rep</div></div>
+      <div class="nb-head">
+        <div class="nb-eyebrow"><span>Tue 3 Nov</span><span class="nb-page">p. 47</span></div>
+        <h2 class="nb-title">Chemicals<svg class="sk" viewBox="0 0 200 12" preserveAspectRatio="none"><path id="u-title" vector-effect="non-scaling-stroke"/></svg></h2>
+        <div class="nb-sub" id="nb-shelf-sub">14 on the shelf, 3 to reorder!!</div>
+      </div>
+      <div class="nb-list" id="nb-list"></div>
+      <div class="nb-slip" id="nb-slip"></div>
+      <div class="nb-foot">
+        <span class="nb-note" id="nb-used">used 9 today</span>
+        <div class="nb-add"><svg class="sk" viewBox="0 0 48 48"><path id="add-cir" vector-effect="non-scaling-stroke"/><path d="M24 15 v18 M15 24 h18" vector-effect="non-scaling-stroke"/></svg></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ NOTEBOOK · TODAY ============ -->
+  <div class="col">
+    <p class="screen-label">Notebook · Today</p>
+    <div class="phone nb">
+      <div class="nb-margin"></div>
+      <div class="nb-holes"><i></i><i></i><i></i></div>
+      <div class="nb-tape" style="transform:translateX(-50%) rotate(1deg)"></div>
+      <div class="nb-coffee" style="right:auto;left:14px;bottom:60px;width:70px;height:66px"></div>
+      <div class="nb-tabs"><div>Chems</div><div>Glass</div><div>Scan</div><div>Rep</div></div>
+      <div class="nb-head">
+        <div class="nb-eyebrow"><span>Tuesday, 3 November</span><span class="nb-page">p. 46</span></div>
+        <h2 class="nb-title">Today<svg class="sk" viewBox="0 0 200 12" preserveAspectRatio="none"><path id="u-title2" vector-effect="non-scaling-stroke"/></svg></h2>
+        <div class="nb-sub">titration practical, second period</div>
+      </div>
+      <div class="nb-today">
+        <div class="nb-big">
+          <span class="n" id="nb-uses">9</span>
+          <span class="lbl">uses logged<br>since 8:00</span>
+        </div>
+        <div class="nb-tally" id="nb-tally"></div>
+        <div><span class="nb-sec">to reorder</span></div>
+        <div class="nb-ordered" id="nb-reorder"></div>
+        <div><span class="nb-sec">on the bench</span></div>
+        <div class="nb-postit"><b>check</b>Mg ribbon expires 12/26 — use it up first</div>
+        <div class="nb-bench">
+          <div class="li"><span>50 mL burette</span><span class="lead"></span><span class="t">in use</span></div>
+          <div class="li"><span>250 mL conical ×6</span><span class="lead"></span><span class="t">washed</span></div>
+          <div class="li"><span>volumetric pipette</span><span class="lead"></span><span class="t">chipped!</span></div>
+        </div>
+      </div>
+      <div class="nb-slip" id="nb-slip2"></div>
+      <svg class="nb-pencil" viewBox="0 0 168 13" preserveAspectRatio="none">
+        <path d="M4 6.5 L20 2 L150 2 L164 6.5 L150 11 L20 11 Z" fill="#e0b45c" stroke="rgba(60,45,20,.5)" stroke-width=".8"/>
+        <path d="M4 6.5 L20 2 L20 11 Z" fill="#f0e6cf" stroke="rgba(60,45,20,.5)" stroke-width=".8"/>
+        <path d="M4 6.5 L11 4.4 L11 8.6 Z" fill="#3a352c"/>
+        <path d="M40 2 v9 M78 2 v9 M116 2 v9" stroke="rgba(60,45,20,.28)" stroke-width="1"/>
+        <path d="M150 2 L161 6 L150 11" fill="#d9a23f"/>
+      </svg>
+      <div class="nb-foot">
+        <span class="nb-note">— end of day —</span>
+        <div class="nb-add"><svg class="sk" viewBox="0 0 48 48"><path id="add-cir2" vector-effect="non-scaling-stroke"/><path d="M24 15 v18 M15 24 h18" vector-effect="non-scaling-stroke"/></svg></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <h3>What changed here</h3>
+    <p><b>The page has a hand on it now.</b> Every mark — the underline, the circle around a low number, the strike through an empty bottle, the fill bars — is drawn as a slightly wobbly path, not a straight CSS border. That's what separates "a sketch" from "a sketch template".</p>
+    <ul>
+      <li>Pencil hatching for stock level, red pen for problems — two media, two jobs</li>
+      <li>Low items get circled like someone actually worried about them</li>
+      <li>Empty gets struck through and written in the margin, not flagged with a chip</li>
+      <li>Tape, a post-it, a coffee ring and binder holes so the paper has a history</li>
+      <li>The undo toast is a slip of paper taped to the page</li>
+    </ul>
+    <h3>Getting it right in Flutter</h3>
+    <p class="flutter"><b>CustomPainter</b> for every mark — a <code>RoughLine</code> helper that jitters control points with a seed derived from the item id, so a bottle's circle looks the same every time you open it. <b>Painting style:</b> strokes 1.4–1.8 px, <code>StrokeCap.round</code>, red pen at ~85% opacity so it reads as ink on paper. <b>Fonts:</b> you already bundle Outfit + JetBrains Mono; add Caveat + Patrick Hand (~700 KB) and subset them, or ship the wobble-only version with system fonts. <b>Grain:</b> one 256 px noise tile as an asset at ~8% with <code>BlendMode.multiply</code> — cheaper than the SVG filter and it survives scrolling.</p>
+  </div>
+</div>
+
+<div class="rail" id="rail-ck" hidden>
+
+  <!-- ============ CHALKBOARD · SHELF ============ -->
+  <div class="col">
+    <p class="screen-label">Chalkboard · Shelf</p>
+    <div class="phone ckw">
+      <div class="ck">
+        <div class="wipe-band" id="wipe-1"></div>
+        <div class="ck-dust"></div>
+        <svg class="ck-doodle" viewBox="0 0 74 82" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path vector-effect="non-scaling-stroke" d="M30 6 h14 M33 6 v18 L15 62 q-3 8 6 9 h32 q9 -1 6 -9 L41 24 V6"/>
+          <path vector-effect="non-scaling-stroke" d="M21 55 q16 6 32 0" opacity=".7"/>
+          <circle vector-effect="non-scaling-stroke" cx="30" cy="64" r="3" opacity=".6"/>
+          <circle vector-effect="non-scaling-stroke" cx="42" cy="59" r="2" opacity=".5"/>
+          <path vector-effect="non-scaling-stroke" d="M56 20 q8 -6 4 -14 M62 26 q10 -3 9 -12" opacity=".45"/>
+        </svg>
+        <div class="ck-head">
+          <div class="ck-date">Tuesday 3 November</div>
+          <h2 class="ck-title">Chemicals</h2>
+          <div class="ck-sub" id="ck-shelf-sub">14 on the shelf — 3 need a look</div>
+        </div>
+        <div class="ck-list" id="ck-list"></div>
+        <div class="ck-box">
+          <svg class="frame" viewBox="0 0 300 90" preserveAspectRatio="none"><path id="box-frame" vector-effect="non-scaling-stroke"/></svg>
+          <div class="hd">reorder</div>
+          <div id="ck-reorder"></div>
+        </div>
+        <div class="ck-nav">
+          <div class="on">Shelf<svg viewBox="0 0 60 9" preserveAspectRatio="none"><path id="nav-1" vector-effect="non-scaling-stroke"/></svg></div>
+          <div>Glass</div><div>Scan</div><div>Reports</div>
+        </div>
+      </div>
+      <div class="ck-tray">
+        <span class="stick w"></span><span class="stick y"></span><span class="stick p"></span><span class="stick b"></span>
+        <span class="eraser" id="eraser-1" title="undo the last log"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ CHALKBOARD · TODAY ============ -->
+  <div class="col">
+    <p class="screen-label">Chalkboard · Today</p>
+    <div class="phone ckw">
+      <div class="ck">
+        <div class="wipe-band" id="wipe-2"></div>
+        <div class="ck-dust" style="left:auto;right:30px;bottom:96px;width:110px"></div>
+        <div class="ck-head">
+          <div class="ck-date">Tuesday 3 November</div>
+          <h2 class="ck-title">Today</h2>
+          <div class="ck-sub">titration practical, second period</div>
+        </div>
+        <div class="ck-tally">
+          <span class="n" id="ck-uses">9</span>
+          <span class="lbl">uses<br>logged</span>
+          <span class="marks" id="ck-marks"></span>
+        </div>
+        <svg class="ck-arrow" style="left:150px;top:170px;width:70px;height:60px;color:rgba(244,212,120,.75)" viewBox="0 0 70 60" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path vector-effect="non-scaling-stroke" d="M64 4 q-30 6 -42 34"/>
+          <path vector-effect="non-scaling-stroke" d="M16 30 l7 9 11 -4"/>
+        </svg>
+        <div class="ck-chart" style="margin-top:26px">
+          <div class="hd">this week</div>
+          <div class="ck-bars" id="ck-bars"></div>
+          <div class="ck-baseline"><svg viewBox="0 0 300 8" preserveAspectRatio="none"><path id="baseline" vector-effect="non-scaling-stroke"/></svg></div>
+        </div>
+        <div class="ck-box" style="margin-top:14px">
+          <svg class="frame" viewBox="0 0 300 80" preserveAspectRatio="none"><path id="box-frame2" vector-effect="non-scaling-stroke"/></svg>
+          <div class="hd">bench notes</div>
+          <div class="li"><span>burette 50 mL</span><span class="v">in use</span></div>
+          <div class="li"><span>conical flask ×6</span><span class="v">washed ✓</span></div>
+          <div class="li"><span>pipette 25 mL</span><span class="v">chipped!!</span></div>
+        </div>
+        <div class="ck-nav" style="margin-top:auto">
+          <div>Shelf</div>
+          <div class="on">Today<svg viewBox="0 0 60 9" preserveAspectRatio="none"><path id="nav-2" vector-effect="non-scaling-stroke"/></svg></div>
+          <div>Scan</div><div>Reports</div>
+        </div>
+      </div>
+      <div class="ck-tray">
+        <span class="stick w"></span><span class="stick y"></span><span class="stick p"></span>
+        <span class="eraser" id="eraser-2" title="undo the last log"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <h3>What changed here</h3>
+    <p><b>It's a real board now, not a dark theme with a handwriting font.</b> The wooden frame and chalk tray put the object in the room. The writing carries chalk pressure — a soft double stroke instead of a clean line — and the board keeps its dust.</p>
+    <ul>
+      <li>Three chalk colours, each meaning one thing: white is data, yellow is "watch it", pink is "it's gone"</li>
+      <li>Empty items get boxed in pink and struck through; low ones get a wobbly underline</li>
+      <li>The flask doodle and the hand-drawn arrow are decoration the way a real board has them — nothing else moves</li>
+      <li>Bars are chalk-hatched, sitting on a line that isn't quite straight</li>
+      <li>The eraser in the tray is the undo button, with a dust flash when you use it</li>
+    </ul>
+    <h3>Getting it right in Flutter</h3>
+    <p class="flutter"><b>Two things do the work.</b> First, chalk strokes: draw each path twice — one at ~2.4 px and 70% opacity, one at 1 px and 40%, offset by 0.5 px. That single trick is what makes chalk look chalk. Second, a dust tile: one 256 px noise PNG at ~12% with <code>BlendMode.plus</code> over the board. Then the frame and tray are just a <code>Container</code> with a wood gradient and insets — no images needed. <b>Watch contrast:</b> pink chalk on dark green is about 5.5:1 at full weight, which passes AA, but keep it to 16 px and up. Architects Daughter has no bold — fake weight with the double stroke instead of <code>FontWeight.bold</code>.</p>
+  </div>
+</div>
+
+<script>
+  /* ---------- a small hand, shared by both directions ---------- */
+  function rnd(seed) {
+    let s = (seed >>> 0) || 1;
+    return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  }
+  function j(r, a) { return (r() * 2 - 1) * a; }
+  function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+  function roughLine(x1, y1, x2, y2, seed, amt) {
+    const r = rnd(seed), a = amt === undefined ? 1.4 : amt;
+    const mx = (x1 + x2) / 2 + j(r, a * 2.4), my = (y1 + y2) / 2 + j(r, a * 2.4);
+    return 'M ' + (x1 + j(r, a)) + ' ' + (y1 + j(r, a)) + ' Q ' + mx + ' ' + my + ' ' + (x2 + j(r, a)) + ' ' + (y2 + j(r, a));
+  }
+  function roughRect(w, h, seed, pad) {
+    const r = rnd(seed), p = pad === undefined ? 2.5 : pad, pts = [];
+    const put = function (x, y) { pts.push([x + j(r, 1.5), y + j(r, 1.5)]); };
+    for (let i = 0; i <= 3; i++) put(p + (w - 2 * p) * i / 3, p);
+    for (let i = 1; i <= 3; i++) put(w - p, p + (h - 2 * p) * i / 3);
+    for (let i = 1; i <= 3; i++) put(w - p - (w - 2 * p) * i / 3, h - p);
+    for (let i = 1; i < 3; i++) put(p, h - p - (h - 2 * p) * i / 3);
+    let d = 'M ' + pts[0][0] + ' ' + pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      const q = pts[i], k = pts[i - 1];
+      d += ' Q ' + ((q[0] + k[0]) / 2 + j(r, 2)) + ' ' + ((q[1] + k[1]) / 2 + j(r, 2)) + ' ' + q[0] + ' ' + q[1];
+    }
+    return d;
+  }
+  function roughEllipse(w, h, seed) {
+    const r = rnd(seed), n = 11, pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      pts.push([w / 2 + Math.cos(a) * (w / 2 - 2.5) + j(r, 2.4), h / 2 + Math.sin(a) * (h / 2 - 2.5) + j(r, 2.4)]);
+    }
+    const mid = function (a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+    let m0 = mid(pts[n - 1], pts[0]);
+    let d = 'M ' + m0[0] + ' ' + m0[1];
+    for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n], m = mid(p, q); d += ' Q ' + p[0] + ' ' + p[1] + ' ' + m[0] + ' ' + m[1]; }
+    return d + ' Z';
+  }
+
+  /* ---------- one shelf, both personalities ---------- */
+  const shelf = [
+    { id: 'hcl',    name: 'Hydrochloric acid', formula: 'HCl · 0.1 M',       cas: '7647-01-0', qty: 450, unit: 'mL',    full: 500,  min: 100, step: 25 },
+    { id: 'naoh',   name: 'Sodium hydroxide',  formula: 'NaOH · pellets',    cas: '1310-73-2', qty: 18,  unit: 'g',     full: 500,  min: 25,  step: 2 },
+    { id: 'eth',    name: 'Ethanol',           formula: 'C₂H₅OH · 95%',      cas: '64-17-5',   qty: 0,   unit: 'mL',    full: 1000, min: 200, step: 50 },
+    { id: 'cu',     name: 'Copper sulfate',    formula: 'CuSO₄ · 5H₂O',      cas: '7758-99-8', qty: 240, unit: 'g',     full: 250,  min: 50,  step: 10 },
+    { id: 'phen',   name: 'Phenolphthalein',   formula: 'C₂₀H₁₄O₄',          cas: '77-09-8',   qty: 32,  unit: 'drops', full: 50,   min: 15,  step: 2 },
+    { id: 'mg',     name: 'Magnesium ribbon',  formula: 'Mg · 10 cm strips', cas: '7439-95-4', qty: 6,   unit: 'strips',full: 20,   min: 5,   step: 1 }
+  ];
+  let uses = 9, stack = [], done = {};
+
+  function stateOf(i) { return i.qty <= 0 ? 'out' : (i.qty < i.min ? 'low' : 'ok'); }
+
+  /* tally marks, four uprights and a diagonal across the fifth */
+  function tally(seed, color) {
+    let d = '';
+    const r = rnd(seed);
+    for (let k = 0; k < 4; k++) d += roughLine(6 + k * 8, 3 + j(r, 1.5), 8 + k * 8, 27 + j(r, 1.5), seed + k, 1.2) + ' ';
+    d += roughLine(2, 24 + j(r, 1.5), 36, 5 + j(r, 1.5), seed + 9, 1.6);
+    return d;
+  }
+  function tallyGroup(n, seed) {
+    if (n < 5) {
+      const r = rnd(seed); let d = '';
+      for (let k = 0; k < n; k++) d += roughLine(6 + k * 8, 3 + j(r, 1.5), 8 + k * 8, 27 + j(r, 1.5), seed + k, 1.2) + ' ';
+      return d;
+    }
+    return tally(seed);
+  }
+  function renderTally(el, count, cls) {
+    const groups = Math.floor(count / 5), rem = count % 5;
+    let html = '';
+    if (count === 0) { html = '<svg class="' + cls + '" viewBox="0 0 40 30" style="width:26px"><path d="M6 15 h28" stroke="currentColor" stroke-width="2" fill="none" opacity=".5"/></svg>'; }
+    for (let g = 0; g < groups; g++) {
+      html += '<svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="' + tally(hash('g' + g)) + '" vector-effect="non-scaling-stroke"/></svg>';
+    }
+    if (rem) {
+      html += '<svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="' + tallyGroup(rem, hash('r' + rem)) + '" vector-effect="non-scaling-stroke"/></svg>';
+    }
+    el.innerHTML = html;
+  }
+
+  /* ---------- notebook ---------- */
+  function nbRow(i) {
+    const st = stateOf(i), pct = Math.max(0, Math.min(100, Math.round(i.qty / i.full * 100)));
+    const seed = hash(i.id);
+    const circle = (st === 'low' || st === 'out')
+      ? '<svg class="cir" viewBox="0 0 90 46" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="' + roughEllipse(90, 46, seed + 7) + '" vector-effect="non-scaling-stroke"/></svg>' : '';
+    const strike = st === 'out'
+      ? '<svg viewBox="0 0 160 12" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="' + roughLine(2, 8, 158, 4, seed + 3, 1.8) + '" vector-effect="non-scaling-stroke"/></svg>' : '';
+    const annot = st === 'out'
+      ? '<div class="nb-annot">empty — order from ' + (i.id === 'eth' ? 'Sigma, by Thursday' : 'the supplier') + ' <span class="ar">↗</span></div>'
+      : st === 'low'
+        ? '<div class="nb-annot">below min ' + i.min + ' ' + i.unit + '</div>' : '';
+    return '<div class="nb-row ' + st + (done[i.id] ? ' done' : '') + '" data-id="' + i.id + '">'
+      + '<div class="r1">'
+      + '<span class="nb-check">' + (done[i.id] ? '<svg viewBox="0 0 27 27" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="' + roughLine(4, 15, 10, 21, seed + 1, 1.2) + ' ' + roughLine(10, 21, 24, 5, seed + 2, 1.4) + '" vector-effect="non-scaling-stroke"/></svg>' : '') + '</span>'
+      + '<div class="nb-main">'
+      + '<div class="nb-nm">' + i.name + strike + '</div>'
+      + '<div class="nb-fm">' + i.formula + ' <span class="cas">· CAS ' + i.cas + '</span></div>'
+      + '<div class="nb-bar"><i style="width:' + pct + '%"></i><svg viewBox="0 0 200 11" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="' + roughRect(200, 11, seed, 1.5) + '" vector-effect="non-scaling-stroke"/></svg></div>'
+      + annot
+      + '</div>'
+      + '<div class="nb-qty">' + i.qty + '<small>' + i.unit + '</small>' + circle + '</div>'
+      + '</div></div>';
+  }
+
+  /* ---------- chalkboard ---------- */
+  function ckRow(i) {
+    const st = stateOf(i), seed = hash(i.id);
+    const mk = st === 'low'
+      ? '<svg class="mk" viewBox="0 0 90 48" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="' + roughLine(4, 42, 86, 40, seed + 5, 2.2) + '" vector-effect="non-scaling-stroke"/><path d="' + roughLine(8, 46, 80, 45, seed + 6, 2) + '" vector-effect="non-scaling-stroke" opacity=".5"/></svg>'
+      : st === 'out'
+        ? '<svg class="mk" viewBox="0 0 90 48" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="' + roughRect(90, 48, seed + 4, 2) + '" vector-effect="non-scaling-stroke"/></svg>' : '';
+    const strike = st === 'out'
+      ? '<svg viewBox="0 0 180 12" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="' + roughLine(2, 8, 178, 4, seed + 8, 2) + '" vector-effect="non-scaling-stroke"/></svg>' : '';
+    const flag = st === 'out' ? '<span class="ck-flag">gone!!!</span>' : st === 'low' ? '<span class="ck-flag">low!</span>' : '';
+    return '<div class="ck-row ' + st + '" data-id="' + i.id + '">'
+      + '<span class="ck-nm">' + i.name + strike + '</span>'
+      + '<span class="ck-fm">' + i.formula.split(' · ')[0] + '</span>'
+      + '<span class="ck-lead"></span>'
+      + '<span class="ck-qty">' + i.qty + ' <small>' + i.unit + '</small>' + mk + '</span>'
+      + flag + '</div>';
+  }
+
+  function reorderNotebook() {
+    const low = shelf.filter(function (i) { return stateOf(i) !== 'ok'; });
+    if (!low.length) return '<div class="empty">nothing to order — good week</div>';
+    return low.map(function (i) {
+      return '<div class="li"><span class="box"></span><span style="flex:1">' + i.name + '</span><span class="q">' + (i.qty <= 0 ? 'OUT' : 'min ' + i.min + ' ' + i.unit) + '</span></div>';
+    }).join('');
+  }
+  function reorderChalk() {
+    const low = shelf.filter(function (i) { return stateOf(i) !== 'ok'; });
+    if (!low.length) return '<div class="none">all stocked ✓</div>';
+    return low.map(function (i) {
+      return '<div class="li"><span>' + i.name + '</span><span class="v">' + (i.qty <= 0 ? 'gone' : i.qty + ' ' + i.unit) + '</span></div>';
+    }).join('');
+  }
+
+  const week = [11, 7, 14, 9, 0, 3, 2]; // Mon..Sun, index 4 is today
+  function renderChart() {
+    const max = Math.max.apply(null, week.concat([1]));
+    document.getElementById('ck-bars').innerHTML = week.map(function (v, k) {
+      const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+      const h = Math.max(3, Math.round(v / max * 78));
+      return '<div class="ck-bar' + (k === 4 ? ' hot' : '') + '"><div class="b" style="height:' + h + 'px"></div><div class="d">' + days[k] + '</div></div>';
+    }).join('');
+  }
+
+  function render() {
+    const need = shelf.filter(function (i) { return stateOf(i) !== 'ok'; }).length;
+    const total = 14;
+
+    document.getElementById('nb-list').innerHTML = shelf.map(nbRow).join('');
+    document.getElementById('ck-list').innerHTML = shelf.map(ckRow).join('');
+    document.getElementById('nb-shelf-sub').textContent = total + ' on the shelf, ' + need + ' to reorder' + (need > 2 ? '!!' : '!');
+    document.getElementById('ck-shelf-sub').textContent = total + ' on the shelf — ' + need + ' need' + (need === 1 ? 's' : '') + ' a look';
+    document.getElementById('nb-reorder').innerHTML = reorderNotebook();
+    document.getElementById('ck-reorder').innerHTML = reorderChalk();
+    document.getElementById('nb-uses').textContent = uses;
+    document.getElementById('ck-uses').textContent = uses;
+    document.getElementById('nb-used').textContent = 'used ' + uses + ' today';
+    renderTally(document.getElementById('nb-tally'), uses, 'nb-t');
+    renderTally(document.getElementById('ck-marks'), uses, 'ck-t');
+    week[4] = uses; renderChart();
+    bind();
+  }
+
+  /* ---------- static marks that only need to be drawn once ---------- */
+  function drawStatic() {
+    const marks = [
+      ['u-title', 200, 12, 3], ['u-title2', 200, 12, 4],
+      ['nav-1', 60, 9, 5], ['nav-2', 60, 9, 6],
+      ['baseline', 300, 8, 7]
+    ];
+    marks.forEach(function (m) {
+      const el = document.getElementById(m[0]);
+      if (el) el.setAttribute('d', roughLine(2, m[2] / 2, m[1] - 2, m[2] / 2, hash(m[0]), m[3] / 2));
+    });
+    const frames = [['box-frame', 300, 90], ['box-frame2', 300, 80]];
+    frames.forEach(function (f) {
+      const el = document.getElementById(f[0]);
+      if (el) el.setAttribute('d', roughRect(f[1], f[2], hash(f[0]), 3));
+    });
+    [['add-cir', 48], ['add-cir2', 48]].forEach(function (a) {
+      const el = document.getElementById(a[0]);
+      if (el) el.setAttribute('d', roughEllipse(a[1], a[1], hash(el ? a[0] : 'x')));
+    });
+    document.querySelectorAll('.sk').forEach(function (s) { s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2.1'); s.setAttribute('stroke-linecap', 'round'); });
+  }
+
+  /* ---------- interaction ---------- */
+  function logUse(id, amount) {
+    const item = shelf.find(function (i) { return i.id === id; });
+    if (!item) return;
+    if (amount === 0) { slip(item.name + ' is already empty — restock it', false); return; }
+    stack.push({ id: id, qty: item.qty, uses: uses, label: item.name, amt: amount });
+    if (amount < 0) { if (item.qty <= 0) { stack.pop(); return; } item.qty = Math.max(0, item.qty - Math.abs(amount)); uses += 1; }
+    else { item.qty += Math.abs(amount); }
+    if (!done[id] && amount < 0) done[id] = true;
+    render();
+    slip((amount < 0 ? 'logged  −' : 'restocked  +') + Math.abs(amount) + ' ' + item.unit + '  ' + item.name);
+  }
+  function undo() {
+    const last = stack.pop();
+    if (!last) { slip('nothing to undo', false); return; }
+    shelf.find(function (i) { return i.id === last.id; }).qty = last.qty;
+    uses = last.uses; done[last.id] = false;
+    render(); slip('wiped — ' + last.label + ' back to ' + last.qty);
+  }
+  function bindUndoLinks() {
+    document.querySelectorAll('.nb-slip u').forEach(function (el) {
+      el.onclick = function (event) { event.stopPropagation(); undo(); };
+    });
+  }
+  let slipTimer;
+  function slip(text, undoable) {
+    ['nb-slip', 'nb-slip2'].forEach(function (id) {
+      const el = document.getElementById(id);
+      el.innerHTML = text + (undoable === false ? '' : ' &nbsp; <u>undo</u>');
+      el.classList.add('on');
+    });
+    clearTimeout(slipTimer);
+    bindUndoLinks();
+    slipTimer = setTimeout(function () {
+      ['nb-slip', 'nb-slip2'].forEach(function (id) { document.getElementById(id).classList.remove('on'); });
+    }, 3200);
+  }
+  function bind() {
+    document.querySelectorAll('.nb-row, .ck-row').forEach(function (row) {
+      row.onclick = function () {
+        const id = row.dataset.id;
+        const item = shelf.find(function (i) { return i.id === id; });
+        logUse(id, item.qty <= 0 ? 0 : -item.step);
+      };
+    });
+    document.querySelectorAll('.nb-slip u').forEach(function (u) { u.onclick = function (e) { e.stopPropagation(); undo(); }; });
+  }
+
+  ['eraser-1', 'eraser-2'].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) el.onclick = function () {
+      ['wipe-1', 'wipe-2'].forEach(function (w) {
+        const band = document.getElementById(w);
+        band.classList.remove('wipe'); void band.offsetWidth; band.classList.add('wipe');
+      });
+      undo();
+    };
+  });
+
+  const tabs = document.querySelectorAll('.tabs button');
+  function select(tab) {
+    const t = tab.dataset.tab;
+    tabs.forEach(function (x) { x.setAttribute('aria-selected', String(x === tab)); });
+    document.getElementById('rail-nb').hidden = t !== 'nb';
+    document.getElementById('rail-ck').hidden = t !== 'ck';
+  }
+  tabs.forEach(function (tab) { tab.addEventListener('click', function () { select(tab); }); });
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    const list = [].slice.call(tabs);
+    const cur = list.findIndex(function (x) { return x.getAttribute('aria-selected') === 'true'; });
+    const next = (cur + (event.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length;
+    select(list[next]); list[next].focus();
+  });
+
+  drawStatic();
+  render();
+  bindUndoLinks();
+</script>
+</body>
+</html>

@@ -112,7 +112,7 @@ class _OrderLevelSheetState extends ConsumerState<_OrderLevelSheet> {
             Text(
               'Order level',
               style: TextStyle(
-                fontFamily: 'Outfit',
+                fontFamily: 'ArchitectsDaughter',
                 fontSize: 30,
                 height: 1,
                 fontWeight: FontWeight.w700,
@@ -294,7 +294,7 @@ class _EditItemSheetState extends ConsumerState<_EditItemSheet> {
               Text(
                 'Edit item',
                 style: TextStyle(
-                  fontFamily: 'Outfit',
+                  fontFamily: 'ArchitectsDaughter',
                   fontSize: 30,
                   height: 1,
                   fontWeight: FontWeight.w700,

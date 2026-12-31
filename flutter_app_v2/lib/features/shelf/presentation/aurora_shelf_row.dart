@@ -4,23 +4,31 @@ import 'package:flutter/services.dart';
 import '../../../core/aurora_motion.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/chalk_theme.dart';
 import '../../../core/widgets/aurora.dart';
+import '../../../core/widgets/chalk/chalk_frame.dart';
+import '../../../core/widgets/chalk/chalk_marks.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
-import '../../quicklog/domain/last_use.dart';
+import '../../inventory/domain/last_use.dart';
 
 /// One expandable row on the Aurora stock shelf.
 ///
-/// Collapsed it shows the item's accent dot, name, formula and quantity, and
+/// Collapsed it shows the item's name, formula and quantity, marked up by what
+/// its stock level is asking for, and
 /// a quiet "last used 2 d ago" line when the log history has one.
 ///
-/// Tapping the header opens the row: a fill bar and the −/+ stepping buttons
-/// plus the **Dial** button that opens the soft-dial sheet. Swiping the row
-/// **right** opens the Dial sheet in consume mode and swiping **left** opens
-/// it in restock mode — the same direction convention as Quick log, and like
-/// the old shelf a swipe opens the confirmation panel rather than logging on
-/// its own. The row never mutates anything itself — the screen owns every
-/// write.
+/// Tapping the header opens the row: a fill bar, the −/+ stepping buttons and a
+/// **write** button that opens the amount panel.
+///
+/// Swiping works the way a shelf does: **drag right-to-left to take something**
+/// (a use, or a breakage for apparatus), **drag left-to-right to put something
+/// back** (a restock). The row shows which of the two it understood while the
+/// finger is still down, and a swipe never writes anything on its own — it opens
+/// the panel where the amount is typed. That is what makes a mis-swipe cheap, and
+/// it is why the gesture is allowed to be the fast path at all.
+///
+/// The row never mutates anything itself — the screen owns every write.
 class AuroraShelfRow extends StatelessWidget {
   const AuroraShelfRow({
     required this.index,
@@ -28,7 +36,7 @@ class AuroraShelfRow extends StatelessWidget {
     required this.expanded,
     required this.onToggle,
     required this.onStep,
-    required this.onDial,
+    required this.onLog,
     this.onSwipe,
     this.lastUse,
     this.now,
@@ -40,10 +48,11 @@ class AuroraShelfRow extends StatelessWidget {
   final bool expanded;
   final VoidCallback onToggle;
   final ValueChanged<int> onStep;
-  final VoidCallback onDial;
+  final VoidCallback onLog;
 
-  /// Called when the row is swiped: `< 0` = restock (left), `> 0` = use
-  /// (right). The screen opens the Dial in that mode.
+  /// Called when the row is swiped. `< 0` means the finger travelled left, which
+  /// is *taking* — a use; `> 0` means it travelled right, which is *putting* — an
+  /// add. The screen opens the amount panel in that mode.
   final ValueChanged<int>? onSwipe;
 
   /// The last entry for this item, shown as "last used 2 d ago".
@@ -80,7 +89,6 @@ class AuroraShelfRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final metrics = item.metrics;
-    final accent = accentFor(item.id);
     final signal = metrics.signal;
     final signalColor = context.lab.forState(signal);
     final step = _stepSize();
@@ -94,7 +102,12 @@ class AuroraShelfRow extends StatelessWidget {
         child: GlassCard(
           radius: 22,
           padding: EdgeInsets.zero,
-          tint: accent,
+          // Null, not `accent`. GlassCard draws a chalk rectangle when it is
+          // tinted, and a shelf of twenty boxed rows is the opposite of the
+          // design: on a board a list is separated by space and by the marks on
+          // the items that need them, not by enclosing everything. The accent is
+          // still used below, where it means something.
+          tint: null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -114,21 +127,11 @@ class AuroraShelfRow extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
                     child: Row(
                       children: [
-                        Container(
-                          width: 12,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: accent,
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withValues(alpha: .9),
-                                blurRadius: 10,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
+                        // The accent dot is gone. It was a coloured circle whose
+                        // colour was the only statement of an item's state, which
+                        // is the pattern the whole status system replaced: fine
+                        // items now carry no mark at all, and the two that need it
+                        // are underlined or struck through and say so in words.
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -136,22 +139,24 @@ class AuroraShelfRow extends StatelessWidget {
                               Row(
                                 children: [
                                   Flexible(
-                                    child: Text(
-                                      item.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: context.itemName.copyWith(
-                                        fontSize: 16,
-                                      ),
+                                    // IntrinsicWidth so the stroke ends where the
+                                    // name does, and loose fit because it still has
+                                    // to give way to a name longer than the row.
+                                    child: IntrinsicWidth(
+                                      child: _markedName(item.name, signal, signalColor),
                                     ),
                                   ),
                                   if (signal != StockSignal.fine) ...[
-                                    const SizedBox(width: 6),
-                                    _StateChip(
-                                      label: signal == StockSignal.empty
-                                          ? 'EMPTY'
-                                          : 'LOW',
+                                    const SizedBox(width: 8),
+                                    // Words, not a pill. The spec's exact vocabulary,
+                                    // lowercase, handwritten, because a board says
+                                    // 'gone!!!' rather than rendering a badge.
+                                    ChalkNote(
+                                      signal == StockSignal.empty
+                                          ? 'gone!!!'
+                                          : 'low!',
                                       color: signalColor,
+                                      size: 15,
                                     ),
                                   ],
                                 ],
@@ -181,10 +186,22 @@ class AuroraShelfRow extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          '${formatQuantity(item.quantity)} ${item.unit}',
-                          style: context.figure.copyWith(fontSize: 15),
-                        ),
+                        // The quantity of an empty item is the one number worth
+                        // circling: it is the thing the order list exists to fix.
+                        if (signal == StockSignal.empty)
+                          ChalkNumber(
+                            value: formatQuantity(item.quantity),
+                            unit: item.unit,
+                            seedKey: 'qty:${item.id}',
+                            color: signalColor,
+                            size: 17,
+                            mark: ChalkNumberMark.box,
+                          )
+                        else
+                          Text(
+                            '${formatQuantity(item.quantity)} ${item.unit}',
+                            style: context.figure.copyWith(fontSize: 15),
+                          ),
                         const SizedBox(width: 4),
                         AnimatedRotation(
                           turns: expanded ? .5 : 0,
@@ -259,10 +276,10 @@ class AuroraShelfRow extends StatelessWidget {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: _StepButton(
-                                    label: 'Dial',
-                                    icon: Icons.rotate_right_rounded,
+                                    label: 'write',
+                                    icon: Icons.edit_outlined,
                                     primary: true,
-                                    onTap: onDial,
+                                    onTap: onLog,
                                   ),
                                 ),
                               ],
@@ -278,48 +295,50 @@ class AuroraShelfRow extends StatelessWidget {
       ),
     );
     if (swipe == null) return body;
-    // A horizontal drag is the shortcut to the Dial panel: right = use,
-    // left = restock, and nothing is written until the Dial's Apply.
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragEnd: (details) {
-        final velocity = details.primaryVelocity ?? 0;
-        if (velocity.abs() < 240) return;
-        HapticFeedback.selectionClick();
-        swipe(velocity > 0 ? 1 : -1);
-      },
+    return _SwipeToLog(
+      onSwipe: swipe,
+      takeWord: item.isChemical ? 'use' : 'broke',
+      putWord: 'add',
       child: body,
     );
   }
 }
 
-class _StateChip extends StatelessWidget {
-  const _StateChip({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(99),
-        color: color.withValues(alpha: .22),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: 'JetBrainsMono',
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          letterSpacing: .8,
-          color: color,
-        ),
-      ),
-    );
-  }
+/// The shelf's name, carrying the mark its stock state earns.
+///
+/// Fine is plain chalk with no stroke at all — silence is the default state on a
+/// board, and a list where every row is decorated says nothing. Low gets a yellow
+/// double underline because it is a thing to act on soon. Empty strikes the name
+/// through in pink, which is how a lab board has always marked a bottle that is
+/// done: the item is still on the shelf as a record, and it is crossed off.
+Widget _markedName(String name, StockSignal signal, Color color) {
+  final label = Text(
+    name,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      fontFamily: 'ArchitectsDaughter',
+      fontSize: 16,
+      color: signal == StockSignal.empty
+          ? color.withValues(alpha: .72)
+          : null,
+    ),
+  );
+  return switch (signal) {
+    StockSignal.fine => label,
+    StockSignal.order => ChalkDoubleUnderline(
+      seedKey: 'low:$name',
+      color: color,
+      child: label,
+    ),
+    StockSignal.empty => ChalkStrike(
+      seedKey: 'gone:$name',
+      color: color,
+      child: label,
+    ),
+  };
 }
+
 
 class _StepButton extends StatelessWidget {
   const _StepButton({
@@ -374,7 +393,7 @@ class _StepButton extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontFamily: 'Outfit',
+                      fontFamily: 'ArchitectsDaughter',
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: Colors.white,
@@ -384,6 +403,168 @@ class _StepButton extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Right-to-left takes, left-to-right puts, and the row says so mid-drag.
+///
+/// The old shelf's swipes deleted rows, so they needed a confirmation dialog and a
+/// paragraph of documentation. These swipes only *open* the panel that writes, which
+/// is the reason the gesture can be the fast path without being scary.
+///
+/// The feedback is a drawn rectangle around the row plus the verb and an arrow at the
+/// end the finger is pulling towards. A rectangle is the right instrument here even
+/// though permanent boxed rows are the anti-pattern this design rejected: circling the
+/// thing you are acting on is what a person does on a board, and it exists only for as
+/// long as the finger is down. No filled panel, because the row has no background of
+/// its own to slide over — the text would end up inside a coloured slab.
+class _SwipeToLog extends StatefulWidget {
+  const _SwipeToLog({
+    required this.onSwipe,
+    required this.takeWord,
+    required this.putWord,
+    required this.child,
+  });
+
+  /// `< 0` = took (use), `> 0` = put (add).
+  final ValueChanged<int> onSwipe;
+  final String takeWord;
+  final String putWord;
+  final Widget child;
+
+  @override
+  State<_SwipeToLog> createState() => _SwipeToLogState();
+}
+
+class _SwipeToLogState extends State<_SwipeToLog> {
+  /// How far past the edge of the row the drag has travelled, in logical pixels.
+  static const double _commit = 56;
+  static const double _max = 104;
+
+  double _dx = 0;
+
+  void _update(double delta) {
+    final next = (_dx + delta).clamp(-_max, _max).toDouble();
+    // Crossing the commit line is a detent, so the hand knows the swipe will land
+    // before the eye has read the word.
+    if ((_dx.abs() >= _commit) != (next.abs() >= _commit)) {
+      HapticFeedback.selectionClick();
+    }
+    setState(() => _dx = next);
+  }
+
+  void _end() {
+    final dx = _dx;
+    setState(() => _dx = 0);
+    if (dx.abs() < _commit) return;
+    HapticFeedback.mediumImpact();
+    widget.onSwipe(dx < 0 ? -1 : 1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chalk = context.chalk;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: (_) => setState(() => _dx = 0),
+      onHorizontalDragUpdate: (details) =>
+          _update(details.primaryDelta ?? 0),
+      onHorizontalDragEnd: (_) => _end(),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: _dx),
+        duration: const Duration(milliseconds: 170),
+        curve: Curves.easeOut,
+        builder: (context, dx, child) => Stack(
+          children: [
+            Positioned.fill(child: _feedback(chalk, dx)),
+            Transform.translate(offset: Offset(dx * .16, 0), child: child),
+          ],
+        ),
+        // The row's own content, handed to the builder as its third argument.
+        // Without this the builder's `child` is null, Transform.translate renders
+        // nothing, and the shelf is silently blank — no exception, no text, just
+        // an empty board. A widget that builds nothing throws nothing.
+        child: widget.child,
+      ),
+    );
+  }
+
+  Widget _feedback(ChalkPalette chalk, double dx) {
+    final progress = (dx.abs() / _commit).clamp(0.0, 1.0).toDouble();
+    if (progress <= 0) return const SizedBox.shrink();
+    final taking = dx < 0;
+    final tone = taking ? chalk.pink : chalk.green;
+    final word = taking ? widget.takeWord : widget.putWord;
+    final stroke = Opacity(
+      opacity: progress,
+      child: Row(
+        children: [
+          if (taking) ...[
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 19,
+              height: 19,
+              child: ChalkMark(
+                kind: ChalkKind.arrow,
+                seedKey: 'swipe-arrow',
+                color: tone,
+                width: 2,
+                toRight: false,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              word,
+              style: ChalkType.written(
+                chalk,
+                size: ChalkType.lead,
+                weight: FontWeight.w700,
+                color: tone,
+              ),
+            ),
+          ],
+          const Spacer(),
+          if (!taking) ...[
+            Text(
+              word,
+              style: ChalkType.written(
+                chalk,
+                size: ChalkType.lead,
+                weight: FontWeight.w700,
+                color: tone,
+              ),
+            ),
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 19,
+              height: 19,
+              child: ChalkMark(
+                kind: ChalkKind.arrow,
+                seedKey: 'swipe-arrow',
+                color: tone,
+                width: 2,
+                toRight: true,
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+        ],
+      ),
+    );
+    return IgnorePointer(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(6, 4, 6, 16),
+        child: ChalkBox(
+          seedKey: 'swipe-frame',
+          color: tone,
+          width: 2,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          overshoot: 2.2,
+          animate: false,
+          child: stroke,
         ),
       ),
     );
