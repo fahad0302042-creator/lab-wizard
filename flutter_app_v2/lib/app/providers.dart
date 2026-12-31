@@ -506,12 +506,15 @@ class InventoryController extends Notifier<InventoryState> {
       final fresh = await _repository.refresh(userId);
       if (_activeUserId != userId) return;
       _applySnapshot(fresh);
-    } catch (_) {
+    } catch (error) {
+      final message = isConnectivityError(error)
+          ? 'Offline copy shown. Pull down to try syncing again.'
+          : 'Server error: ${friendlyError(error)} Your saved copy is shown.';
       state = state.copyWith(
         loading: false,
         refreshing: false,
         fromCache: true,
-        error: 'Offline copy shown. Pull down to try syncing again.',
+        error: message,
       );
     }
   }
@@ -523,11 +526,14 @@ class InventoryController extends Notifier<InventoryState> {
     try {
       await _repository.syncPending(userId);
       _applySnapshot(await _repository.refresh(userId));
-    } catch (_) {
+    } catch (error) {
+      final message = isConnectivityError(error)
+          ? 'Still offline — your saved copy is available.'
+          : 'Server error: ${friendlyError(error)} Your saved copy is shown.';
       state = state.copyWith(
         refreshing: false,
         fromCache: true,
-        error: 'Still offline — your saved copy is available.',
+        error: message,
       );
     }
   }
@@ -662,10 +668,20 @@ class InventoryController extends Notifier<InventoryState> {
       note: note,
       loggedAt: date,
     );
-    final nextQuantity = switch (action) {
+    // Prefer the saved row over local arithmetic: when the write reached the
+    // server, that row is the server's own number, and when it was queued it is
+    // the optimistic one. Guessing here is what lets the screen and the ledger
+    // disagree after a change made from another device.
+    final saved = await _repository.cachedQuantity(
+      userId: userId,
+      type: itemType,
+      id: itemId,
+    );
+    final arithmetic = switch (action) {
       InventoryAction.restock => current + amount,
       InventoryAction.consume || InventoryAction.breakage => current - amount,
     };
+    final nextQuantity = saved ?? arithmetic;
     final cached = await _repository.loadCached(userId);
     state = state.copyWith(
       chemicals: itemType == ItemKind.chemical
@@ -758,7 +774,7 @@ class InventoryController extends Notifier<InventoryState> {
         .show(
           title: '${item.name} is running low',
           body: body,
-          id: item.id.hashCode & 0x7fffffff,
+          id: stableNotificationId(item.id),
         );
     if (!shown) debugPrint('low stock alert not shown for ${item.name}');
   }
@@ -848,6 +864,7 @@ class InventoryController extends Notifier<InventoryState> {
       log: log,
       currentQuantity: current,
     );
+    final cached = await _repository.loadCached(userId);
     state = state.copyWith(
       chemicals: log.itemType == ItemKind.chemical
           ? state.chemicals
@@ -868,11 +885,31 @@ class InventoryController extends Notifier<InventoryState> {
                 .toList()
           : state.apparatus,
       logs: state.logs.where((value) => value.id != log.id).toList(),
+      pendingCount: cached.pendingCount,
+      stuckCount: cached.stuckCount,
+      fromCache: cached.unsyncedCount > 0,
     );
+  }
+
+  /// Puts refused changes back in line once the user has fixed whatever the
+  /// server objected to, then syncs.
+  Future<void> retryStuck() async {
+    final userId = _activeUserId;
+    if (userId == null) return;
+    for (final operation in await _repository.stuckOperations(userId)) {
+      await _repository.retryOperation(operation.id);
+    }
+    await refresh();
   }
 
   Future<void> deleteItem(ItemKind type, String id) async {
     final userId = _requireUser();
+    if ((await _repository.queuedItemIds(userId)).contains(id)) {
+      throw StateError(
+        'This item still has changes waiting to sync. Sync now, then delete '
+        'it — the queued change would otherwise be stranded.',
+      );
+    }
     await _repository.deleteItem(userId: userId, type: type, id: id);
     state = state.copyWith(
       chemicals: type == ItemKind.chemical
@@ -881,7 +918,8 @@ class InventoryController extends Notifier<InventoryState> {
       apparatus: type == ItemKind.apparatus
           ? state.apparatus.where((item) => item.id != id).toList()
           : state.apparatus,
-      logs: state.logs.where((log) => log.itemId != id).toList(),
+      // Deleting an item never deletes what was logged against it.
+      logs: state.logs,
     );
   }
 

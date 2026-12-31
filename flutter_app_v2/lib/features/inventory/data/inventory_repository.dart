@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/local_database.dart';
+import '../../../core/error_text.dart';
 import '../domain/models.dart';
 import '../domain/outbox.dart';
 
@@ -84,12 +85,20 @@ class InventoryRepository {
 
     // Anything with an operation still in the outbox is newer than the server
     // copy, so the local row wins. Without this, a pull-to-refresh after a
-    // failed upload quietly reverts the user's own changes.
-    final pending = await local.pendingOperations(userId);
+    // failed upload quietly reverts the user's own changes. Both retryable and
+    // stuck operations are included: running out of retries means the server
+    // refused a write, not that the user's edit stopped existing on the phone.
+    final outbox = [
+      ...await local.pendingOperations(userId),
+      ...await local.stuckOperations(userId),
+    ];
     final protectedChemicals = <String>{};
     final protectedApparatus = <String>{};
     final protectedLogs = <String>{};
-    for (final operation in pending) {
+    // Logs an offline undo removed: they must not be resurrected by a refresh
+    // while the undo is still waiting to reach the server.
+    final removedLogs = <String>{};
+    for (final operation in outbox) {
       final payload = operation.payload;
       final itemId = payload['item_id'] ?? payload['id'];
       if (itemId is String) {
@@ -100,25 +109,34 @@ class InventoryRepository {
           protectedChemicals.add(itemId);
         }
       }
-      final logId = payload['local_log_id'];
+      final logId = payload['local_log_id'] ?? payload['log_id'];
       if (logId is String) protectedLogs.add(logId);
+      final nestedLog = payload['log'];
+      if (nestedLog is Map) {
+        final nestedId = nestedLog['id'];
+        if (nestedId is String) {
+          protectedLogs.add(nestedId);
+          if (operation.type == 'undo_action') removedLogs.add(nestedId);
+        }
+      }
     }
 
     Future<List<Map<String, dynamic>>> merged(
       String kind,
       List<Map<String, dynamic>> fromServer,
-      Set<String> protected,
-    ) async {
-      if (protected.isEmpty) return fromServer;
+      Set<String> protected, {
+      Set<String> removed = const {},
+    }) async {
+      if (protected.isEmpty && removed.isEmpty) return fromServer;
       final cached = await local.loadRecords(userId, kind);
       final keep = cached
           .where((row) => protected.contains(row['id'] as String?))
           .toList();
       final keptIds = keep.map((row) => row['id']).toSet();
-      return [
-        ...keep,
-        ...fromServer.where((row) => !keptIds.contains(row['id'])),
-      ];
+      final fresh = fromServer
+          .where((row) => !keptIds.contains(row['id']))
+          .where((row) => !removed.contains(row['id']));
+      return [...keep, ...fresh];
     }
 
     final chemicals = await merged(
@@ -131,7 +149,12 @@ class InventoryRepository {
       apparatusMaps,
       protectedApparatus,
     );
-    final logs = await merged('log', logMaps, protectedLogs);
+    final logs = await merged(
+      'log',
+      logMaps,
+      protectedLogs,
+      removed: removedLogs,
+    );
 
     await Future.wait([
       local.replaceRecords(userId, 'chemical', chemicals),
@@ -182,7 +205,7 @@ class InventoryRepository {
       await local.upsertRecord(userId, 'chemical', saved.toMap());
       return saved;
     } catch (error) {
-      if (remote == null || _isConnectivityError(error)) {
+      if (remote == null || isConnectivityError(error)) {
         await local.upsertRecord(userId, 'chemical', chemical.toMap());
         await local.enqueue(
           PendingOperation(
@@ -229,7 +252,7 @@ class InventoryRepository {
       await local.upsertRecord(userId, 'apparatus', saved.toMap());
       return saved;
     } catch (error) {
-      if (remote == null || _isConnectivityError(error)) {
+      if (remote == null || isConnectivityError(error)) {
         await local.upsertRecord(userId, 'apparatus', item.toMap());
         await local.enqueue(
           PendingOperation(
@@ -264,7 +287,7 @@ class InventoryRepository {
       await local.upsertRecord(userId, type.name, saved);
       return saved;
     } catch (error) {
-      if (remote != null && !_isConnectivityError(error)) rethrow;
+      if (remote != null && !isConnectivityError(error)) rethrow;
       final records = await local.loadRecords(userId, type.name);
       final current = records.where((row) => row['id'] == id).firstOrNull;
       if (current == null) {
@@ -340,7 +363,7 @@ class InventoryRepository {
       await local.upsertRecord(userId, 'log', log.toMap());
       return log;
     } catch (error) {
-      if (!_isConnectivityError(error) && error is! _OfflineException) rethrow;
+      if (!isConnectivityError(error) && error is! _OfflineException) rethrow;
       await _cacheOptimisticQuantity(
         userId: userId,
         itemType: itemType,
@@ -461,15 +484,21 @@ class InventoryRepository {
     final table = log.itemType == ItemKind.chemical ? 'chemicals' : 'apparatus';
     final delta = deltaForUndo(log.action, log.amount);
 
+    // Whether the shelf was already restored on the server. Two writes cannot
+    // both land or both fail, so if the delete below is the one that failed, the
+    // queued change must only remove the log — replaying the delta as well would
+    // credit the same amount a second time.
+    var quantityWritten = false;
     try {
       if (remote == null) throw const _OfflineException();
       await remote!
           .from(table)
           .update({'quantity': restored})
           .eq('id', log.itemId);
+      quantityWritten = true;
       await remote!.from('consumption_logs').delete().eq('id', log.id);
     } catch (error) {
-      if (!_isConnectivityError(error) && error is! _OfflineException) rethrow;
+      if (!isConnectivityError(error) && error is! _OfflineException) rethrow;
       await local.enqueue(
         PendingOperation(
           id: _uuid.v4(),
@@ -486,6 +515,7 @@ class InventoryRepository {
             'item_type': log.itemType.name,
             'delta_action': delta.action.name,
             'delta_amount': delta.amount,
+            if (quantityWritten) 'quantity_written': true,
           },
           createdAt: DateTime.now(),
         ),
@@ -543,18 +573,25 @@ class InventoryRepository {
       'logged_at': localDayAtNoon(loggedAt).toUtc().toIso8601String(),
     };
 
+    // Two writes, and the connection can drop between them. Recording which
+    // half landed is what stops a replay from correcting the same quantity
+    // twice — or from editing a log whose number never moved.
+    var logWritten = false;
+    var quantityWritten = false;
     try {
       if (remote == null) throw const _OfflineException();
       await remote!
           .from('consumption_logs')
           .update(fields)
           .eq('id', log.id);
+      logWritten = true;
       await remote!
           .from(table)
           .update({'quantity': corrected})
           .eq('id', log.itemId);
+      quantityWritten = true;
     } catch (error) {
-      if (!_isConnectivityError(error) && error is! _OfflineException) rethrow;
+      if (!isConnectivityError(error) && error is! _OfflineException) rethrow;
       await local.enqueue(
         PendingOperation(
           id: _uuid.v4(),
@@ -572,6 +609,8 @@ class InventoryRepository {
               'delta_action': delta.action.name,
               'delta_amount': delta.amount,
             },
+            if (logWritten) 'log_written': true,
+            if (quantityWritten) 'quantity_written': true,
           },
           createdAt: DateTime.now(),
         ),
@@ -593,6 +632,12 @@ class InventoryRepository {
     return corrected;
   }
 
+  /// Removes an item from the shelf without erasing its history.
+  ///
+  /// Every entry in `consumption_logs` stays, so the Log and monthly reports
+  /// still account for what was used before the item was removed. The history
+  /// screen resolves names from the live shelf and deliberately shows an
+  /// 'item no longer on the shelf' row for an id it cannot name.
   Future<void> deleteItem({
     required String userId,
     required ItemKind type,
@@ -603,18 +648,53 @@ class InventoryRepository {
       throw StateError('Deleting items requires a connection.');
     }
     await remote!.from(table).delete().eq('id', id);
-    try {
-      await remote!
-          .from('consumption_logs')
-          .delete()
-          .eq('item_id', id)
-          .eq('item_type', type.name);
-    } catch (_) {
-      // Orphaned log rows are harmless: they are filtered out by item id. An
-      // item left behind after its history was deleted would not be.
-    }
     await local.deleteRecord(userId, type.name, id);
   }
+
+  /// The quantity the app actually saved for an item, or null if it has none.
+  ///
+  /// Screens use this instead of adding the amount to whatever they were
+  /// showing: after a write the cached row is the truth — the server's own
+  /// number when the change went through, the optimistic one when it is queued
+  /// — and re-deriving it from a stale value is how two devices drift apart
+  /// while both believe they agree.
+  Future<double?> cachedQuantity({
+    required String userId,
+    required ItemKind type,
+    required String id,
+  }) async {
+    final rows = await local.loadRecords(userId, type.name);
+    final row = rows.where((value) => value['id'] == id).firstOrNull;
+    if (row == null) return null;
+    final quantity = row['quantity'];
+    return quantity is num ? quantity.toDouble() : null;
+  }
+
+  /// Items with changes still waiting to reach the server.
+  ///
+  /// Deleting one of these would leave queued work pointing at an item that no
+  /// longer exists: the change would fail on every retry and end up stuck, with
+  /// nothing on screen explaining why. Deleting is refused instead.
+  Future<Set<String>> queuedItemIds(String userId) async {
+    final outbox = [
+      ...await local.pendingOperations(userId),
+      ...await local.stuckOperations(userId),
+    ];
+    final ids = <String>{};
+    for (final operation in outbox) {
+      final id = operation.payload['item_id'] ?? operation.payload['id'];
+      if (id is String) ids.add(id);
+    }
+    return ids;
+  }
+
+  /// Changes the server refused, still kept in the outbox for inspection.
+  Future<List<PendingOperation>> stuckOperations(String userId) =>
+      local.stuckOperations(userId);
+
+  /// Puts a refused change back in line once the user has fixed whatever the
+  /// server objected to.
+  Future<void> retryOperation(String id) => local.retryOperation(id);
 
   /// Sends everything queued, oldest first, and returns what is still waiting.
   ///
@@ -634,7 +714,12 @@ class InventoryRepository {
           await _deliver(operation, userId);
           await local.completeOperation(operation.id);
         } catch (error) {
-          await local.markAttempt(operation.id, error);
+          // A dropped connection is not a rejection: leave the attempt budget
+          // untouched so a long offline stretch cannot strand unsynced logs in
+          // the "stuck" state. Genuine server errors still get a finite budget.
+          if (!isConnectivityError(error)) {
+            await local.markAttempt(operation.id, error);
+          }
           break;
         }
       }
@@ -664,15 +749,16 @@ class InventoryRepository {
             .update(Map<String, dynamic>.from(payload['changes'] as Map))
             .eq('id', payload['id']);
       case 'undo_action':
-        await _replayUndo(payload);
+        await _replayUndo(operation);
       case 'correct_action':
-        await _replayCorrect(payload);
+        await _replayCorrect(operation);
       default:
         throw StateError('Unknown operation ${operation.type}');
     }
   }
 
-  Future<void> _replayUndo(Map<String, dynamic> payload) async {
+  Future<void> _replayUndo(PendingOperation operation) async {
+    final payload = operation.payload;
     final log = ConsumptionLog.fromMap(
       Map<String, dynamic>.from(payload['log'] as Map),
     );
@@ -688,6 +774,9 @@ class InventoryRepository {
     // leftover case is a log removed with the quantity not yet restored, which is
     // recoverable: the payload still carries the amount, and Settings names it.
     await remote!.from('consumption_logs').delete().eq('id', log.id);
+    // The shelf was already restored before this change was queued: the only
+    // thing left to send was the log deletion that just landed.
+    if (payload['quantity_written'] == true) return;
     // Derived from the log itself rather than from `payload['v']`, so a queue
     // written before deltas existed replays correctly too: the log carries the
     // action and the amount, which is all an inverse needs. Nothing on a phone
@@ -697,40 +786,72 @@ class InventoryRepository {
       itemId: log.itemId,
       delta: deltaForUndo(log.action, log.amount),
     );
+    await local.markProgress(operation.id, {'quantity_written': true});
   }
 
-  Future<void> _replayCorrect(Map<String, dynamic> payload) async {
+  Future<void> _replayCorrect(PendingOperation operation) async {
+    final payload = operation.payload;
     final itemType = payload['item_type'] as String;
     final table = itemType == 'apparatus' ? 'apparatus' : 'chemicals';
-    await remote!
-        .from('consumption_logs')
-        .update(Map<String, dynamic>.from(payload['fields'] as Map))
-        .eq('id', payload['log_id'] as String);
+    final logId = payload['log_id'] as String;
+    final fields = Map<String, dynamic>.from(payload['fields'] as Map);
     final action = payload['delta_action'];
     final amount = payload['delta_amount'];
+    // Which half of this two-write change already landed, either while the user
+    // was online or on an earlier replay. Both flags are written into the queued
+    // operation itself, so the intent survives a restart.
+    final logDone = payload['log_written'] == true;
+    final quantityDone =
+        payload['quantity_written'] == true ||
+        payload['delta_written'] == true;
+
     if (action is String && amount is num) {
-      await _applyDelta(
-        table: table,
-        itemId: payload['item_id'] as String,
-        delta: QuantityDelta(
-          InventoryAction.values.byName(action),
-          amount.toDouble(),
-        ),
-      );
+      if (!logDone) {
+        final existing = await remote!
+            .from('consumption_logs')
+            .select('id')
+            .eq('id', logId);
+        // The entry was undone or removed on another device, so there is
+        // nothing left to correct. The shelf is left exactly as it is: applying
+        // the delta to an entry that no longer exists would move a quantity no
+        // log explains.
+        if (existing.isEmpty) return;
+      }
+      if (!quantityDone) {
+        await _applyDelta(
+          table: table,
+          itemId: payload['item_id'] as String,
+          delta: QuantityDelta(
+            InventoryAction.values.byName(action),
+            amount.toDouble(),
+          ),
+        );
+        // Recorded before the log edit, because the log edit is the cheaper of
+        // the two to repeat: skipping a landed delta is what keeps the ledger
+        // right, re-writing a log row changes nothing.
+        await local.markProgress(operation.id, {'delta_written': true});
+      }
+      if (!logDone) {
+        await remote!.from('consumption_logs').update(fields).eq('id', logId);
+      }
       return;
     }
     // A correction queued by an older build carries no `v`, only an absolute
     // quantity, and it carries no old action or amount, so the delta cannot be
-    // recovered from it. Apply it as it was always applied. A *versioned* payload
-    // with no delta is the note-only edit above, and must not touch a quantity
-    // even if a `quantity` key ever appears in it for another reason. Once every
-    // phone in use has queued at least one correction, this branch has no readers.
+    // recovered from it. Apply it as it was always applied. A *versioned*
+    // payload with no delta is a note-only edit, and must not touch a quantity
+    // even if a `quantity` key appears in it for another reason. Once every
+    // phone in use has queued at least one correction, this branch has no
+    // readers left.
     final legacy = payload['quantity'];
     if (legacy is num && payload['v'] == null) {
       await remote!
           .from(table)
           .update({'quantity': legacy.toDouble()})
           .eq('id', payload['item_id'] as String);
+    }
+    if (!logDone) {
+      await remote!.from('consumption_logs').update(fields).eq('id', logId);
     }
   }
 
@@ -794,16 +915,6 @@ class InventoryRepository {
   static bool _isMissingFunction(PostgrestException error) =>
       error.code == 'PGRST202' ||
       error.message.toLowerCase().contains('function');
-
-  static bool _isConnectivityError(Object error) {
-    final message = error.toString().toLowerCase();
-    return message.contains('socket') ||
-        message.contains('network') ||
-        message.contains('connection') ||
-        message.contains('timed out') ||
-        message.contains('failed host lookup') ||
-        message.contains('clientexception');
-  }
 }
 
 class _OfflineException implements Exception {

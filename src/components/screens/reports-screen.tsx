@@ -36,7 +36,6 @@ export function ReportsScreen() {
   const chemicals = useLabStore((s) => s.chemicals);
   const apparatus = useLabStore((s) => s.apparatus);
   const logs = useLabStore((s) => s.logs);
-  const clearMonth = useLabStore((s) => s.clearMonth);
 
   const monthKeys = useMemo(() => recentMonthKeys(), []);
   const [selectedMonth, setSelectedMonth] = useState(monthKeys[0]);
@@ -86,20 +85,9 @@ export function ReportsScreen() {
   const totalAdded = rows.reduce((s, r) => s + r.added, 0);
   const criticalCount = rows.filter((r) => r.pct < 20).length;
 
-  const handleClear = async () => {
-    if (
-      !confirm(
-        `Clear all log entries for ${monthLabel(selectedMonth)}? This cannot be undone.`
-      )
-    )
-      return;
-    try {
-      await clearMonth(selectedMonth);
-      toast.success(`cleared ${monthLabel(selectedMonth)} data`);
-    } catch {
-      toast.error("couldn't clear month data");
-    }
-  };
+  // Reports are a view over the log, so this screen never deletes an entry.
+  // A month that was cleared was gone from the database, the PDF and every
+  // device at once — the one action in the app that could not be undone.
 
   // Determine asterisk for a row: ** below 20%, * below 50%
   const asteriskFor = (pct: number) => {
@@ -317,16 +305,6 @@ export function ReportsScreen() {
             <PrintIcon width="16" height="16" /> print / PDF
           </CircledButton>
         </div>
-        <div className="flex items-center gap-3 mb-5">
-          <button
-            onClick={handleClear}
-            className="font-display text-lg font-semibold underline"
-            style={{ color: "var(--margin-red)", textUnderlineOffset: "3px" }}
-          >
-            clear {monthLabel(selectedMonth).split(" ")[0]} data
-          </button>
-        </div>
-
         {/* Report table */}
         <NotebookCard tilt={0}>
           <div className="mb-3">

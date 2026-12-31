@@ -92,9 +92,6 @@ interface LabState {
   updateLog: (logId: string, patch: { amount?: number; note?: string; logged_at?: string }) => Promise<void>;
   deleteLog: (logId: string) => Promise<void>;
 
-  // reports
-  clearMonth: (monthKey: string) => Promise<void>;
-
   // dev
   resetAll: () => Promise<void>;
 }
@@ -286,15 +283,18 @@ export const useLabStore = create<LabState>()(
         }));
       },
 
+      // Deleting a reagent removes it from the shelf and nothing else. Its
+      // consumption_logs rows stay: they are the lab's record of what was used,
+      // they power the monthly report, and they are the only copy of that
+      // history — the schema keeps them independent of the item (no foreign key)
+      // precisely so this is possible.
       deleteChemical: async (id) => {
         const supabase = getSupabase();
         if (supabase) {
           await supabase.from("chemicals").delete().eq("id", id);
-          await supabase.from("consumption_logs").delete().eq("item_id", id).eq("item_type", "chemical");
         }
         set((s) => ({
           chemicals: s.chemicals.filter((c) => c.id !== id),
-          logs: s.logs.filter((l) => !(l.item_id === id && l.item_type === "chemical")),
         }));
       },
 
@@ -352,11 +352,9 @@ export const useLabStore = create<LabState>()(
         const supabase = getSupabase();
         if (supabase) {
           await supabase.from("apparatus").delete().eq("id", id);
-          await supabase.from("consumption_logs").delete().eq("item_id", id).eq("item_type", "apparatus");
         }
         set((s) => ({
           apparatus: s.apparatus.filter((a) => a.id !== id),
-          logs: s.logs.filter((l) => !(l.item_id === id && l.item_type === "apparatus")),
         }));
       },
 
@@ -506,24 +504,10 @@ export const useLabStore = create<LabState>()(
         }
       },
 
-      // ============ REPORTS ============
-
-      clearMonth: async (monthKey) => {
-        const supabase = getSupabase();
-        if (supabase) {
-          const start = `${monthKey}-01T00:00:00`;
-          const [y, m] = monthKey.split("-").map(Number);
-          const end = new Date(y, m, 1).toISOString();
-          await supabase
-            .from("consumption_logs")
-            .delete()
-            .gte("logged_at", start)
-            .lt("logged_at", end);
-        }
-        set((s) => ({
-          logs: s.logs.filter((l) => l.logged_at.slice(0, 7) !== monthKey),
-        }));
-      },
+      // There used to be a `clearMonth` here that deleted every log in a month.
+      // Reports are a view of the log, not a container for it: nothing in the
+      // app needs a month of history to be destroyed, and once deleted there was
+      // no copy left anywhere to print or re-derive.
 
       // ============ LOG EDITING ============
 

@@ -163,6 +163,34 @@ class LocalDatabase {
     );
   }
 
+  /// Records how far a two-write change got before the connection dropped.
+  ///
+  /// Undo and correction each touch a log row and a quantity, and the server
+  /// cannot commit both at once. Writing the progress into the queued operation
+  /// is what lets a replay *finish* the change instead of repeating the half
+  /// that already landed — without it, a dropped connection after the first
+  /// write credits or debits the same amount twice, which is a ledger that no
+  /// longer balances and nothing in the interface to show for it.
+  Future<void> markProgress(String id, Map<String, dynamic> progress) async {
+    final db = await database;
+    final rows = await db.query(
+      'outbox',
+      columns: ['payload'],
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (rows.isEmpty) return;
+    final payload =
+        jsonDecode(rows.first['payload']! as String) as Map<String, dynamic>;
+    await db.update(
+      'outbox',
+      {'payload': jsonEncode({...payload, ...progress})},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<void> completeOperation(String id) async {
     final db = await database;
     await db.delete('outbox', where: 'id = ?', whereArgs: [id]);
