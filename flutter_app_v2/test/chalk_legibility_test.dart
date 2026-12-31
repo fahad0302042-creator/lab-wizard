@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lab_wizard_v2/app/providers.dart';
@@ -190,14 +191,14 @@ void _expectAllInk(String screen, List<_Unpainted> offenders) {
 }
 
 void main() {
-  test('the board is legible on today', (tester) async {
+  testWidgets('the board is legible on today', (tester) async {
     await _open(tester, AuroraHomeScreen(onOpenTab: (_) {}));
     final offenders = await _unpainted(tester);
     expect(find.byType(RichText), findsWidgets);
     _expectAllInk('today', offenders);
   });
 
-  test('the board is legible on the shelf', (tester) async {
+  testWidgets('the board is legible on the shelf', (tester) async {
     await _open(tester, const AuroraStockScreen());
     final offenders = await _unpainted(tester);
     // Three chemicals: the names must be there, and a shelf that renders none of
@@ -208,8 +209,8 @@ void main() {
     _expectAllInk('shelf', offenders);
   });
 
-  test('the board is legible on quick log', (tester) async {
-    await _open(tester, const AuroraQuickLogScreen(onOpenTab: _ => {}));
+  testWidgets('the board is legible on quick log', (tester) async {
+    await _open(tester, AuroraQuickLogScreen(onOpenTab: (_) {}));
     final offenders = await _unpainted(tester);
     _expectAllInk('quick log', offenders);
   });
