@@ -14,6 +14,8 @@ import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
 import 'package:lab_wizard_v2/features/quicklog/presentation/aurora_quick_log_screen.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_screen.dart';
 
+import 'font_fixture.dart';
+
 /// Every word on a chalkboard has to be visible on the chalkboard.
 ///
 /// This exists because a screen can pass every assertion in the suite and still
@@ -249,7 +251,8 @@ Future<void> _expectAllInk(WidgetTester tester, String screen) async {
         '${box.width.round()}x${box.height.round()} box at '
         '(${box.left.round()},${box.top.round()}) — '
         'brightness spans ${range.toStringAsFixed(1)} of 255, brightest '
-        '${brightest.round()}, average ${average.round()}; $why',
+        '${brightest.round()}, average ${average.round()} — '
+        '${average > 200 ? "the surface behind it is brighter than the word" : "nothing was painted here"}; $why',
       );
     }
   }
@@ -263,6 +266,8 @@ Future<void> _expectAllInk(WidgetTester tester, String screen) async {
 }
 
 void main() {
+  setUpAll(loadAppFonts);
+
   testWidgets('the board is legible on today', (tester) async {
     await _open(tester, AuroraHomeScreen(onOpenTab: (_) {}));
     await _expectAllInk(tester, 'today');

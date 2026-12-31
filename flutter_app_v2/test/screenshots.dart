@@ -17,6 +17,7 @@ import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_screen.dart';
 import 'package:lab_wizard_v2/features/quicklog/presentation/aurora_quick_log_screen.dart';
 import 'package:lab_wizard_v2/core/widgets/aurora.dart';
+import 'font_fixture.dart';
 
 /// Screenshots of the real widgets, rendered on a runner and uploaded as an
 /// artifact so a phone-only review can see the UI without installing it.
@@ -26,7 +27,7 @@ import 'package:lab_wizard_v2/core/widgets/aurora.dart';
 /// explicitly with `--update-goldens` and publishes the PNGs.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(_loadFonts);
+  setUpAll(loadAppFonts);
 
   testWidgets('the item sheet', (tester) async {
     await _setUpView(tester);
@@ -230,23 +231,6 @@ void main() {
 
 /// The OFL faces the app bundles. Without them the test font draws every
 /// glyph as a box, which makes a screenshot worthless.
-Future<void> _loadFonts() async {
-  // The Aurora faces only: Outfit for the UI and JetBrains Mono for formulas.
-  // The old notebook faces (Kalam, Caveat) are no longer bundled or used.
-  final outfit = FontLoader('Outfit')
-    ..addFont(rootBundle.load('assets/fonts/Outfit-Variable.ttf'));
-  final mono = FontLoader('JetBrainsMono')
-    ..addFont(rootBundle.load('assets/fonts/JetBrainsMono-Variable.ttf'));
-  // The two handwritten faces. Without these the chalk renders as a row of
-  // boxes, which is the one outcome that would make the whole golden set
-  // useless for judging this design — the marks are the design.
-  final hand = FontLoader('Caveat')
-    ..addFont(rootBundle.load('assets/fonts/Caveat.ttf'));
-  final written = FontLoader('ArchitectsDaughter')
-    ..addFont(rootBundle.load('assets/fonts/ArchitectsDaughter.ttf'));
-  await Future.wait([outfit.load(), mono.load(), hand.load(), written.load()]);
-}
-
 Future<void> _setUpView(WidgetTester tester) async {
   tester.view.physicalSize = const Size(780, 1688);
   tester.view.devicePixelRatio = 2;
