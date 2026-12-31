@@ -375,8 +375,9 @@ void main() {
 
     await tester.enterText(find.byType(TextField), '40');
     await tester.pump();
-    // The consequence is written before the tap: 450 → 410 mL.
-    expect(find.text('410'), findsOneWidget);
+    // The consequence is written before the tap: 450 → 410 mL. The unit rides in
+    // the same Text.rich, so the match is on the figure it starts with.
+    expect(find.textContaining('410'), findsOneWidget);
     expect(find.text('only 450 mL is left'), findsNothing);
   });
 }

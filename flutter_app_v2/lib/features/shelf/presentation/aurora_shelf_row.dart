@@ -499,13 +499,16 @@ class _SwipeToLogState extends State<_SwipeToLog> {
         children: [
           if (taking) ...[
             const SizedBox(width: 6),
-            ChalkMark(
-              kind: ChalkKind.arrow,
-              seedKey: 'swipe-arrow',
-              color: tone,
-              width: 2,
-              size: 17,
-              toRight: false,
+            SizedBox(
+              width: 19,
+              height: 19,
+              child: ChalkMark(
+                kind: ChalkKind.arrow,
+                seedKey: 'swipe-arrow',
+                color: tone,
+                width: 2,
+                toRight: false,
+              ),
             ),
             const SizedBox(width: 6),
             Text(
@@ -530,13 +533,16 @@ class _SwipeToLogState extends State<_SwipeToLog> {
               ),
             ),
             const SizedBox(width: 6),
-            ChalkMark(
-              kind: ChalkKind.arrow,
-              seedKey: 'swipe-arrow',
-              color: tone,
-              width: 2,
-              size: 17,
-              toRight: true,
+            SizedBox(
+              width: 19,
+              height: 19,
+              child: ChalkMark(
+                kind: ChalkKind.arrow,
+                seedKey: 'swipe-arrow',
+                color: tone,
+                width: 2,
+                toRight: true,
+              ),
             ),
             const SizedBox(width: 6),
           ],

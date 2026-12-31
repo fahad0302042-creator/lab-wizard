@@ -337,13 +337,16 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                         ),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: ChalkMark(
-                            kind: ChalkKind.arrow,
-                            seedKey: 'preview-arrow',
-                            color: chalk.chalkDim,
-                            width: 2,
-                            size: 16,
-                            toRight: _mode == LogMode.restock,
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: ChalkMark(
+                              kind: ChalkKind.arrow,
+                              seedKey: 'preview-arrow',
+                              color: chalk.chalkDim,
+                              width: 2,
+                              toRight: _mode == LogMode.restock,
+                            ),
                           ),
                         ),
                         ChalkNumber(
@@ -392,10 +395,17 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                         ),
                       ),
                       const SizedBox(width: 14),
-                      ChalkWord(
-                        label: 'cancel',
-                        selected: false,
-                        onTap: () => Navigator.of(context).pop(),
+                      // Bounded, for the reason the shelf's filter row learned the
+                      // hard way: ChalkWord draws its underline with
+                      // Positioned(left: 11, right: 11), and a Row hands an
+                      // un-expanded child unlimited width to resolve that against.
+                      SizedBox(
+                        width: 96,
+                        child: ChalkWord(
+                          label: 'cancel',
+                          selected: false,
+                          onTap: () => Navigator.of(context).pop(),
+                        ),
                       ),
                     ],
                   ),
@@ -441,12 +451,15 @@ class _ModeWord extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ChalkMark(
-              kind: icon,
-              seedKey: 'mode-$label',
-              color: selected ? color : chalk.chalkDim,
-              width: 2,
-              size: 15,
+            SizedBox(
+              width: 17,
+              height: 17,
+              child: ChalkMark(
+                kind: icon,
+                seedKey: 'mode-$label',
+                color: selected ? color : chalk.chalkDim,
+                width: 2,
+              ),
             ),
             const SizedBox(width: 7),
             Align(

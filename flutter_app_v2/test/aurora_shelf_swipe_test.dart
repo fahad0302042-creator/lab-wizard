@@ -31,7 +31,7 @@ Widget _host(ValueChanged<int> onSwipe, {bool expanded = false}) => MaterialApp(
             expanded: expanded,
             onToggle: () {},
             onStep: (_) {},
-            onDial: () {},
+            onLog: () {},
             onSwipe: onSwipe,
           ),
         ),
@@ -41,16 +41,19 @@ Widget _host(ValueChanged<int> onSwipe, {bool expanded = false}) => MaterialApp(
 );
 
 void main() {
-  testWidgets('a right fling on a shelf row asks for use (+1)', (tester) async {
+  // The sign is the direction the finger travelled, so it is unchanged; what
+  // changed is which verb sits behind it. Taking something off a shelf moves it
+  // leftwards, putting something back comes rightwards.
+  testWidgets('a right fling on a shelf row asks for add (+1)', (tester) async {
     final swipes = <int>[];
     await tester.pumpWidget(_host(swipes.add));
     await tester.pumpAndSettle();
     await tester.fling(find.text('Hydrochloric acid'), const Offset(320, 0), 1200);
     await tester.pumpAndSettle();
-    expect(swipes, [1]);
+    expect(swipes, [1]);  // rightward = put = add
   });
 
-  testWidgets('a left fling on a shelf row asks for restock (-1)', (
+  testWidgets('a left fling on a shelf row asks for use (-1)', (
     tester,
   ) async {
     final swipes = <int>[];
@@ -58,7 +61,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.fling(find.text('Hydrochloric acid'), const Offset(-320, 0), 1200);
     await tester.pumpAndSettle();
-    expect(swipes, [-1]);
+    expect(swipes, [-1]);  // leftward = take = use
   });
 
   testWidgets('without a swipe handler the row still toggles on tap', (
@@ -75,7 +78,7 @@ void main() {
             expanded: false,
             onToggle: () => toggled++,
             onStep: (_) {},
-            onDial: () {},
+            onLog: () {},
           ),
         ),
       ),
