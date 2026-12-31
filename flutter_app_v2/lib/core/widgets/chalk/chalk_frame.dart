@@ -239,7 +239,19 @@ class ChalkWord extends StatelessWidget {
             alignment: Alignment.center,
             children: <Widget>[
               Positioned.fill(
-                child: Center(child: text),
+                // Six real words have to share one phone-width rail, and Caveat
+                // is wide: 'apparatus' at the small size is already ~62px against
+                // a ~57px segment, before the user turns the system text size up.
+                // Without this the rail overflows into yellow-and-black stripes,
+                // which is the one failure mode a chalkboard cannot recover from.
+                //
+                // The underline deliberately does not shrink with the word. A
+                // line drawn a little longer than the thing it marks is what a
+                // hand actually produces, and matching the glyph run exactly is
+                // a typesetter's concern, not a board's.
+                child: Center(
+                  child: FittedBox(fit: BoxFit.scaleDown, child: text),
+                ),
               ),
               Positioned(
                 left: 2,

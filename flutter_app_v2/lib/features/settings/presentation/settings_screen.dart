@@ -157,6 +157,78 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: ref.read(preferencesProvider.notifier).setCompactRows,
           ),
           const SizedBox(height: 22),
+          Text('THE BOARD', style: context.label),
+          const SizedBox(height: 4),
+          Text(
+            'Chalk is a surface, not a colour scheme. Pick the board you would '
+            'rather stand in front of for ten minutes — the whole app changes '
+            'the moment you tap.',
+            style: TextStyle(fontSize: 13, height: 1.5, color: lab.soft),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final skin in ChalkBoard.values)
+                Expanded(
+                  child: Column(
+                    children: [
+                      // The square is the whole control. No word tells you that
+                      // night is measurably darker than green — the three boards
+                      // differ by more than 4:1 in luminance — so a list of names
+                      // would be a guess, and a guess about contrast is one you
+                      // find out about an hour into using the app.
+                      //
+                      // Painted with the skin it previews rather than the one
+                      // currently active, and it carries a real chalk word so the
+                      // stroke, not just the background, is on trial.
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => ref
+                            .read(preferencesProvider.notifier)
+                            .setBoardSkin(skin),
+                        child: SizedBox(
+                          height: 44,
+                          width: double.infinity,
+                          child: ColoredBox(
+                            color: ChalkPalette.of(skin).board,
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 10, top: 8),
+                              child: Text(
+                                'mg 6',
+                                style: TextStyle(
+                                  fontFamily: ChalkFont.hand,
+                                  fontSize: 17,
+                                  color: ChalkPalette.of(skin).chalkDim,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      ChalkWord(
+                        label: skin.name,
+                        selected: preferences.boardSkin == skin,
+                        onTap: () => ref
+                            .read(preferencesProvider.notifier)
+                            .setBoardSkin(skin),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Marker instead of chalk'),
+            subtitle: const Text(
+              'One clean pass, no dust, heavier minimum text size. For a '
+              'projector, a screen-share, or anyone who finds the wobble hard '
+              'to read.',
+            ),
+            value: preferences.markerMode,
+            onChanged: ref.read(preferencesProvider.notifier).setMarkerMode,
+          ),
+          const SizedBox(height: 22),
           Text('QUICK LOG', style: context.label),
           const SizedBox(height: 6),
           Text(

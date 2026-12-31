@@ -13,6 +13,7 @@ import '../core/error_text.dart';
 import '../core/notifications/notification_service.dart';
 import '../core/sound/sound_service.dart';
 import '../core/theme/app_theme.dart';
+import '../core/theme/chalk_theme.dart';
 import '../features/inventory/data/inventory_repository.dart';
 import '../features/inventory/domain/item_view.dart';
 import '../features/inventory/domain/models.dart';
@@ -168,6 +169,8 @@ class AppPreferences {
     this.quickLogIds = const [],
     this.quickLogPieces = 1,
     this.soundEffects = true,
+    this.boardSkin = ChalkBoard.green,
+    this.markerMode = false,
   });
 
   final ThemeMode themeMode;
@@ -201,6 +204,25 @@ class AppPreferences {
   /// phone's own permission is the second gate, checked before every send.
   final bool lowStockAlerts;
 
+  /// Which board the app is drawn on: green, slate or night.
+  ///
+  /// Not a cosmetic toggle. Green is the classroom board, slate reads as a
+  /// planning wall, and night is the one to pick for a dark storeroom or for
+  /// anyone who finds a bright field uncomfortable — the three skins differ in
+  /// luminance by over 4:1, so this changes what the app feels like to look at
+  /// for an hour. Chosen per person because chalk is a surface, and people own
+  /// different surfaces.
+  final ChalkBoard boardSkin;
+
+  /// Dry-erase mode: one stroke pass, no dust, heavier text floors.
+  ///
+  /// The handwritten marks depend on texture to read as drawn. On a projector,
+  /// on a screen-share, or for anyone who finds the wobble hard to parse, this
+  /// trades the chalk for a marker and keeps the geometry. It also lifts the
+  /// minimum text size, because the reason the small sizes work at all on a
+  /// board is the weight of the stroke.
+  final bool markerMode;
+
   AppPreferences copyWith({
     ThemeMode? themeMode,
     bool? reduceMotion,
@@ -211,6 +233,8 @@ class AppPreferences {
     List<String>? quickLogIds,
     int? quickLogPieces,
     bool? soundEffects,
+    ChalkBoard? boardSkin,
+    bool? markerMode,
   }) => AppPreferences(
     themeMode: themeMode ?? this.themeMode,
     reduceMotion: reduceMotion ?? this.reduceMotion,
@@ -221,6 +245,8 @@ class AppPreferences {
     quickLogIds: quickLogIds ?? this.quickLogIds,
     quickLogPieces: quickLogPieces ?? this.quickLogPieces,
     soundEffects: soundEffects ?? this.soundEffects,
+    boardSkin: boardSkin ?? this.boardSkin,
+    markerMode: markerMode ?? this.markerMode,
   );
 }
 
@@ -254,6 +280,10 @@ class PreferencesController extends Notifier<AppPreferences> {
         _ => ThemeMode.system,
       },
       reduceMotion: preferences.getBool('reduce_motion') ?? false,
+      boardSkin: ChalkBoard.values.asNameMap()[
+            preferences.getString('board_skin')] ??
+        ChalkBoard.green,
+      markerMode: preferences.getBool('marker_mode') ?? false,
       lowStockAlerts: preferences.getBool('low_stock_alerts') ?? false,
       compactRows: preferences.getBool('compact_rows') ?? false,
       dailyCheck: preferences.getBool('daily_check') ?? false,
@@ -304,6 +334,21 @@ class PreferencesController extends Notifier<AppPreferences> {
     state = state.copyWith(reduceMotion: value);
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool('reduce_motion', value);
+  }
+
+  Future<void> setBoardSkin(ChalkBoard value) async {
+    state = state.copyWith(boardSkin: value);
+    final preferences = await SharedPreferences.getInstance();
+    // Stored by name, not index: an index silently reinterprets itself if
+    // `ChalkBoard` is ever reordered or extended, and the user would wake up on
+    // a different board with no way to tell that anything had changed.
+    await preferences.setString('board_skin', value.name);
+  }
+
+  Future<void> setMarkerMode(bool value) async {
+    state = state.copyWith(markerMode: value);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool('marker_mode', value);
   }
 
   /// Turning the daily check on asks for notification permission and schedules
