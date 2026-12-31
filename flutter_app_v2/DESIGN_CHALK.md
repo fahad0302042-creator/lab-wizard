@@ -1,0 +1,312 @@
+# Chalkboard — the redesign
+
+**One line:** the app is a lab's own blackboard in a wooden frame. You write on it,
+it keeps chalk marks, and the only way to undo is the eraser in the tray.
+
+Everything below is a *presentation* redesign. The data layer, Supabase schema,
+the idempotent RPC, the outbox, the domain logic and their tests stay exactly as they
+are — they're the part that's good.
+
+---
+
+## 1. The rule set
+
+These are what stop it becoming "dark theme + handwriting font". Non-negotiable:
+
+1. **Chalk is drawn twice.** Every stroke: one path at 2.4px / 70% opacity, the same
+   path again at 1px / 40% offset by 0.5px. This single trick is what makes chalk look
+   like chalk instead of a thin white line.
+2. **Nothing is straight.** No `Border`, no `Divider`, no `borderRadius` anywhere in the
+   app. Every frame, underline, circle, strike and box is a seeded hand-drawn path.
+   Seed = FNV hash of the item id, so a bottle's circle is identical every time you
+   open it. Determinism is what makes it feel drawn rather than random.
+3. **Colour is meaning, never decoration.** Five chalk sticks, five meanings:
+   white = data · yellow = "watch it" · pink = "it's gone" · blue = machine
+   (scan, sync, voice) · green = "stock went up". If a screen has more than two of
+   these lit at once, something is wrong with it.
+4. **No glow, no glass, no gradients, no shadow.** A blackboard has no specular
+   highlights. Depth comes from the wooden frame and chalk dust only.
+5. **Motion is writing and wiping, not springing.** Elements get *written* (path trim
+   over ~180ms, left to right) and *wiped* (fade + 6px horizontal drag over 120ms).
+   Nothing bounces. Nothing floats. Under reduce-motion, everything just appears.
+6. **The board never scrolls horizontally.** Real boards don't.
+7. **The exported PDF stays paper.** Nobody prints a blackboard. Screens are chalk,
+   documents are black-on-white. Deliberate, documented exception.
+
+## 2. Palette
+
+```
+board        #1D2C23   dark green slate (the surface)
+board-deep   #16231B   behind the frame / bottom of the tray
+frame        wood gradient #6F4C2E → #4E3421
+chalk        #F1EFE4   data, 100%
+chalk-dim    #F1EFE4 @ 50%   secondary, timestamps, units
+yellow       #F4D478   low stock, "watch it", today's column
+pink         #F3A6AD   out of stock, destructive, "it's gone"
+blue         #A9D6F2   scanner, sync state, voice input
+green        #BFE3A8   restock, success, undo accepted
+```
+
+Contrast on the board: chalk 12.6:1, yellow 9.4:1, pink 7.5:1, blue 9.9:1,
+green 10.4:1 — all pass AAA at body size. Existing WCAG tests get rewritten for this
+palette (`chalk_palette_test.dart`) and the minimum sizes get pinned with them:
+pink and blue are banned below 14px because thin coloured strokes read as smudges.
+
+## 3. Type
+
+Three bundled faces, replacing Outfit entirely:
+
+- **Caveat 700** — display, section headings, annotations, and any number at 24px+.
+  The handwriting carries the personality.
+- **Architects Daughter** — all UI text, labels, buttons, list rows. It is chalk-shaped
+  and still legible in a 6-row list.
+- **JetBrains Mono** — kept, but only where a human is not the reader: QR payloads,
+  UUIDs, the CSV preview, error text.
+
+Both handwritten faces have no true bold, so *weight is faked with the double stroke*,
+never `FontWeight.bold`. Text scale stays clamped at 1.6 as it is now; Architects
+Daughter survives that, Caveat needs the existing 24px+ floor to stay readable.
+
+## 4. The marks (CustomPaint)
+
+New `core/widgets/chalk/`, all seeded, all pure painters so they're unit-testable:
+
+| Painter | Used for |
+|---|---|
+| `ChalkLine` | underlines, baseline of a chart, struck-through names |
+| `ChalkBox` | panels, the reorder box, "empty" around a quantity |
+| `ChalkEllipse` | circling a low number, the add button |
+| `ChalkTally` | the day's use count, four uprights and a diagonal on the fifth |
+| `ChalkBar` | the week chart — hatched fill, not a solid rect |
+| `ChalkArrow` | annotations pointing at the thing they mean |
+| `ChalkFrame` | the wooden bezel + chalk tray (one widget, wraps every screen) |
+
+Plus `GrainOverlay`: one 256px noise tile, ~11% opacity, `BlendMode.plus` over the
+board, `multiply` on paper. Reused everywhere so the texture is consistent and costs
+one asset.
+
+## 5. Navigation
+
+The six tabs become **chalk-written words along the bottom of the board**, the active
+one underlined with a wobbly stroke — no pill, no icons, no Material nav bar.
+
+```
+Shelf   Today   Quick log   Scan   Reports   More
+~~~~~~
+```
+
+`More` holds Apparatus, Order plan, Copilot, Sessions, QR labels, Settings (same set as
+today, reachable the same way — no navigation regressions).
+
+**The chalk tray is the undo affordance.** A real wooden tray sits below the board,
+holding the chalk sticks and the eraser. Tapping the eraser undoes the last logged
+action and wipes a dust band across the board. There is no snackbar anywhere in the
+app; undo is a physical object that is always on screen. The sticks are colour
+indicators: the pink stick is lit when something is out of stock, the blue one when
+there are queued changes waiting to sync.
+
+## 6. Screens
+
+### Auth
+Board, chalk-written "Who's using this lab?", the field is a hand-drawn underline
+rather than a box. Sign-in, sign-up, and **forgot password** (new — chalk note "I forgot
+it" writes the reset email; needs the route table, see §8).
+
+### Today (home)
+Replaces the bento grid. A real board has three or four zones, so this does too:
+
+- **Date + the day's number.** `9` at 62px in Caveat, with the chalk tallies beside it.
+  This is the only big number in the app.
+- **This week.** Seven `ChalkBar`s, today's in yellow, on a hand-drawn baseline.
+- **Reorder.** A `ChalkBox` listing everything low or gone. Pink for out, yellow for
+  low. Tapping a line goes to that item. Tap the box's corner to fold it away.
+- **On the bench.** Apparatus currently in a session, or the four most-used items.
+- One annotation per zone in Caveat, in the margin, like a teacher's note
+  ("ethanol again — order by Thursday").
+
+### Shelf (Chemicals / Apparatus)
+The core screen. One chalk row per item:
+
+```
+Hydrochloric acid   HCl    ······   450 mL
+```
+
+- Name in Architects Daughter, formula in `chalk-dim`, quantity right-aligned in Caveat.
+- **Fine:** nothing. White text, no mark. Silence is the default state.
+- **Low:** the quantity gets a yellow underline drawn twice (wobbly, 2px apart) and
+  `low!` written after it.
+- **Gone:** the *name* is struck through in pink, the quantity is boxed in pink, and
+  `gone!!!` is written after it.
+- Filter is chalk words on the top line — `all · low · gone · a-z` — active one
+  underlined. Same behaviour as today's segmented control, no chips.
+- **Tap** = log one standard use (the item's usual amount, from `last_use.dart`).
+  The old quantity wipes, the new one writes itself in.
+- **Long-press** = the item sheet, which comes up as a *slip of paper taped over the
+  board* — one deliberately white, paper-coloured surface in the app, because a
+  different material is how you signal "this is the form, not the board".
+- **Swipe right** = log a custom amount (opens the dial), **swipe left** = restock.
+  The dial becomes a chalk circle you drag around a circumference, with the amount
+  written in the middle in Caveat.
+
+### Quick log
+Same engine (stage N entries, then commit the round), completely different body.
+The board becomes a sheet of ruled chalk lines. Each entry is a line you write:
+
+```
+NaOH      −2 g      ······   18 → 16
+```
+
+- Add an entry by tapping a chalk-drawn `+` on the next ruled line — the item picker
+  is the shelf list, condensed to one column.
+- Voice input writes the spoken words onto the board in Caveat as if dictated, then
+  resolves them to items with a blue underline when it matched.
+- **Commit** = "wipe the bench": a dust band sweeps the board and the entries become
+  tallies in Today.
+- Any entry that fails server-side stays written in pink with a `?` beside it — never
+  silently dropped.
+
+### Copilot
+Unchanged brain, new body. You write or say a command; it appears in chalk, then the
+reply is *written under it* with a `ChalkArrow` pointing at whatever item it's talking
+about. Confidence reads visually instead of numerically: certain = a solid underline,
+"probably" = dashed, "I'm guessing" = a question mark drawn next to it in yellow.
+
+### Scanner
+The camera feed cannot be chalked, so it doesn't try to be. It becomes **a photo taped
+to the board**: the preview sits in a white paper frame, tilted 1°, with two pieces of
+tape. When something matches, the card that appears beneath it is ordinary chalk. This
+is the honest solution — pretending a live camera is a blackboard is how you get an app
+that looks like a screenshot of one.
+
+### Reports
+- Month chooser = chalk-written month names along the top, the chosen one underlined.
+- Usage chart = `ChalkBar`s on a hand-drawn baseline, same primitives as Today.
+- Order plan = a **shopping list in a `ChalkBox`**: tap to check an item off with a
+  hand-drawn tick, and it gets a line through it. Share as plain text works as-is.
+- CSV/PDF export keeps the paper theme (white board, black ink, mono where machine-read).
+
+### Sessions
+A session is **a box drawn around part of the board** — literally the way a teacher
+sections off a blackboard. `ChalkBox` with the class name in Caveat at the top-left
+corner of the box, entries written inside it, and ending the session wipes the box
+while the tallies stay.
+
+### Settings
+Chalk-written list, one row per setting, each a hand-drawn underline on tap.
+Adds two things that the design makes cheap and the app currently lacks:
+- **Board** — green / slate blue / near-black. One palette swap, and people want it.
+- **Marker mode** — accessibility. Drops the grain, drops the double stroke, uses solid
+  strokes at full opacity and raises every minimum to 16px. Chalk handwriting at 400%
+  brightness is a real legibility risk for low-vision users; this is the escape hatch.
+
+## 7. States the design has to earn
+
+- **Empty board:** nothing is wrong, so nothing is red. A chalk doodle of a beaker and
+  one line — "nothing on the board yet" — plus three one-tap starter reagents.
+- **Offline:** blue chalk at the top, `3 marks not on the server yet`. Everything stays
+  usable. Today's tallies get a faint dashed underline while unsynced.
+- **One bad mark:** when an outbox operation is permanently rejected (P0 #1 from the
+  review), it appears as one line in pink in Today with `this mark won't go through`
+  and a tap-to-wipe. Currently it silently wedges the whole queue.
+- **Long names:** two lines max then ellipsis. Handwriting wraps badly, so no name ever
+  gets three lines — the formula line is sacrificed first.
+- **Gestures are never the only way in:** every swipe/long-press has a visible tap
+  equivalent inside the paper sheet.
+
+## 8. Code impact
+
+**Untouched:** `inventory_repository.dart`, `providers.dart`, `models.dart`,
+`local_database.dart`, `item_view.dart`, `error_text.dart`, `app_config.dart`,
+`home_metrics.dart`, `monthly_report.dart`, `order_list.dart`, `report_pdf.dart`,
+`closed_months.dart`, `report_organization.dart`, `copilot_brain.dart`,
+`copilot_command.dart`, `last_use.dart`, `jar_metrics.dart`.
+
+**Deleted** (Aurora's body, ~6,300 lines of presentation):
+`app_theme.dart`, `aurora_theme.dart`, `aurora.dart`, `aurora_sheet.dart`,
+`glass_jar.dart`, `jar_metrics.dart` (widget only, domain maths kept),
+`aurora_motion.dart`, `write_in_*` assets, `aurora_home_screen.dart`,
+`aurora_shelf_screen.dart`, `aurora_shelf_row.dart`, `aurora_quick_log_screen.dart`,
+`aurora_dial_sheet.dart`, `aurora_add_item_sheet.dart`, plus every Aurora-specific test.
+
+**Added:** `core/theme/chalk_theme.dart`, `core/widgets/chalk/*` (7 painters +
+`ChalkFrame` + `GrainOverlay`), `assets/images/chalk_grain.png`, two new bundled fonts
+with OFL licences, and one small **route table** (`app/routes.dart`) so notification
+taps and the password-reset deep link have somewhere to land.
+
+**Rewritten:** the 9 presentation screens + `app.dart`, `main.dart` (adds
+`runZonedGuarded`), `settings_screen.dart`, `item_sheet.dart`, `edit_item_sheet.dart`,
+`log_sheet.dart`, `action_sheet.dart`, `scanner_screen.dart`, `qr_labels_screen.dart`.
+
+Also folded in from the review while those files are already open — this is the cheap
+moment for them: outbox dead-letter (#1), delta-based correct/undo sync (#2),
+`firstOrNull` instead of bare `firstWhere` (#17), exception-type connectivity check (#8).
+Nothing structural like the log-window change (#3) — that's its own job.
+
+## 9. Order of work
+
+Landing in this order so the app builds and runs at every step:
+
+1. Theme, grain, fonts, `ChalkFrame`, nav, the 7 painters + their tests.
+2. Shelf + Today. **This is the moment you can actually judge it on a device.**
+3. Quick log + all the sheets (the paper-sheet pattern is defined here).
+4. Copilot, Scanner, Sessions.
+5. Reports, Settings, Auth, route table.
+6. Test rewrite, golden screenshots, CI, `DESIGN_AURORA.md` → `DESIGN_CHALK.md`.
+
+---
+
+## Status
+
+### Phase 1 — landed
+The foundation exists and is self-contained; nothing has been rewired yet, so the
+app still runs Aurora while this settles.
+
+- `lib/core/theme/chalk_theme.dart` — `ChalkPalette` (a `ThemeExtension`), three
+  board skins, marker mode, `ChalkType` scale, `ChalkTheme.dark()`, and
+  `toLabPalette()`, the bridge that lets the 106 existing `context.lab` call
+  sites survive the switch one screen at a time.
+- `lib/core/widgets/chalk/chalk_geometry.dart` — seeded path builders: line,
+  double underline, rect, ellipse, tally, hatch, arrow, squiggle, plus
+  `chalkPartial` for the write-on animation. Pure functions, no widgets.
+- `lib/core/widgets/chalk/chalk_marks.dart` — one `ChalkPainter` doing the
+  double-pass chalk stroke, and the widgets: `ChalkUnderline`,
+  `ChalkDoubleUnderline`, `ChalkStrike`, `ChalkBox`, `ChalkCircle`, `ChalkTally`,
+  `ChalkBar`, `ChalkArrow`, `ChalkSquiggle`, `ChalkTick`, `ChalkWriteIn`,
+  `ChalkGrain`, `ChalkSmudges`.
+- `lib/core/widgets/chalk/chalk_frame.dart` — `ChalkBackdrop`, `ChalkTitle`,
+  `ChalkNote`, `ChalkNumber`, `ChalkWord`, `ChalkNav`, `ChalkTray`, `ChalkStick`.
+- `assets/fonts/Caveat.ttf` + `ArchitectsDaughter.ttf` (subset to Latin: 394 KB
+  → 164 KB and 42 KB → 34 KB), with their upstream OFL licences, declared in
+  `pubspec.yaml`.
+- `assets/images/chalk_grain.png` — a 128px seeded dust tile, generated rather
+  than downloaded, so it is reproducible.
+- `test/chalk_theme_test.dart` — pins every hex, measures contrast on all three
+  boards, keeps `chalkDim` at 62% by asserting the 50% version *fails*, checks
+  the Aurora bridge, and checks the fonts/licences/tile actually exist.
+- `test/chalk_geometry_test.dart` — the determinism contract: same seed same
+  mark, different seed different mark, no NaN at any box size, write-on
+  monotonic, tallies capped.
+- `test/chalk_marks_test.dart` — marks paint without eating taps, nav words are
+  44px and announce selection, the eraser reports whether it can do anything.
+
+**Not verified by a compiler.** There is no Flutter/Dart SDK obtainable in this
+sandbox (`storage.googleapis.com` is blocked), so `flutter analyze`, `flutter
+test` and `dart format` have not been run. Structure, symbol balance, deprecated
+colour APIs and the public APIs used were all checked by hand against the
+existing code. CI is the first real build; expect possibly a formatting diff or
+a stray lint on the first run.
+
+### Decisions the code locked in
+- **`chalkDim` is 62% alpha, not 50%.** At 50% it measures 4.34:1 on the green
+  board and fails WCAG AA for body text. There is now a test that fails if
+  someone "simplifies" it back.
+- **JetBrains Mono is the fallback for chalk text.** Architects Daughter has no
+  subscripts (`C₂H₅OH`), no `µ`, no `Ω`; mono has all of them. That was checked
+  against the font binaries, not guessed.
+- **No ✓ glyph anywhere.** Neither handwritten face carries it, and a typed
+  check mark on a blackboard is the wrong object — `ChalkTick` draws one.
+
+### Phase 2 — next
+Shelf and Today, converted for real, then `app.dart` moves to
+`ChalkTheme.dark()` with `ChalkBackdrop`. Nothing is rewired until those two
+screens are chalk-native, because half-chalk-half-glass is worse than either.

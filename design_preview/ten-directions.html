@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Wizard 2 — ten directions</title>
+<style>
+  @font-face { font-family: 'Kalam'; src: url('fonts/Kalam-Regular.ttf'); font-weight: 400; }
+  @font-face { font-family: 'Kalam'; src: url('fonts/Kalam-Bold.ttf'); font-weight: 700; }
+  @font-face { font-family: 'Caveat'; src: url('fonts/Caveat-Variable.ttf'); font-weight: 400 700; }
+  @font-face { font-family: 'Architects Daughter'; src: url('fonts/ArchitectsDaughter-Regular.ttf'); }
+  @font-face { font-family: 'Patrick Hand'; src: url('fonts/PatrickHand-Regular.ttf'); }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #14140f;
+    color: #e8e3d6;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 22px 14px 60px;
+    min-height: 100vh;
+  }
+
+  header { max-width: 980px; margin: 0 auto 20px; }
+  h1 { font-size: 19px; margin: 0 0 6px; font-weight: 650; letter-spacing: -.01em; }
+  header p { margin: 0; font-size: 13.5px; line-height: 1.55; color: #a8a294; max-width: 66ch; }
+
+  .tabs {
+    display: flex; gap: 8px; margin: 18px auto 0; max-width: 980px;
+    flex-wrap: wrap;
+  }
+  .tabs button {
+    flex: 1 1 150px;
+    appearance: none; cursor: pointer;
+    background: #1d1d17; color: #b6b0a1;
+    border: 1px solid #33332a; border-radius: 9px;
+    padding: 11px 12px; font: inherit; font-size: 13px; font-weight: 600;
+    text-align: left; transition: background .15s, color .15s, border-color .15s;
+  }
+  .tabs button span { display: block; font-weight: 400; font-size: 11.5px; color: #7d7768; margin-top: 3px; }
+  .tabs button[aria-selected="true"] { background: #2b2b21; color: #fff; border-color: #6f6a58; }
+  .tabs button[aria-selected="true"] span { color: #b6b0a1; }
+
+  .stage { max-width: 980px; margin: 22px auto 0; display: flex; gap: 26px; align-items: flex-start; flex-wrap: wrap; }
+  .phone {
+    width: 372px; height: 760px; flex: 0 0 auto;
+    border-radius: 34px; overflow: hidden; position: relative;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px #000, 0 0 0 9px #23231c;
+    margin: 0 auto;
+  }
+  .notes { flex: 1 1 260px; min-width: 240px; max-width: 330px; font-size: 13px; line-height: 1.6; color: #a8a294; }
+  .notes h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: #6f6a58; margin: 0 0 8px; }
+  .notes p { margin: 0 0 12px; }
+  .notes b { color: #ddd7c8; font-weight: 600; }
+  .notes ul { margin: 0 0 14px; padding-left: 17px; }
+  .notes li { margin-bottom: 5px; }
+
+  /* ============================================================
+     1 — NOTEBOOK
+     The bench notebook that's already open. Graph paper, red
+     margin, pencil notes, tape at the top.
+     ============================================================ */
+  .nb {
+    --paper: #f6f1e3; --ink: #2a2620; --pencil: #5a5348; --red: #b3402e;
+    --grid: rgba(96,124,168,.14);
+    background-color: var(--paper); color: var(--ink);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 22px 22px;
+    font-family: 'Kalam', cursive;
+    display: flex; flex-direction: column; position: relative;
+  }
+  .nb::before {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 34px; width: 1.5px;
+    background: rgba(179,64,46,.45); pointer-events: none;
+  }
+  .nb-tape {
+    position: absolute; top: -2px; left: 50%; transform: translateX(-50%) rotate(-1.5deg);
+    width: 120px; height: 26px; background: rgba(232,220,180,.8);
+    border-left: 1px dashed rgba(0,0,0,.18); border-right: 1px dashed rgba(0,0,0,.18);
+    box-shadow: 0 1px 3px rgba(0,0,0,.18); z-index: 5;
+  }
+  .nb-head { padding: 28px 20px 0 48px; position: relative; z-index: 2; }
+  .nb-date { font-family: 'Caveat', cursive; font-size: 16px; color: var(--pencil); }
+  .nb-title { font-size: 30px; margin: 2px 0 0; font-weight: 700; }
+  .nb-sub { font-family: 'Caveat', cursive; font-size: 17px; color: var(--red); transform: rotate(-.5deg); }
+  .nb-list { flex: 1; overflow: hidden; padding: 18px 16px 0 48px; display: flex; flex-direction: column; gap: 16px; position: relative; z-index: 2; }
+  .nb-row { display: flex; gap: 10px; align-items: flex-start; }
+  .nb-check { width: 16px; height: 16px; border: 1.6px solid var(--pencil); border-radius: 3px; margin-top: 5px; flex: 0 0 auto; }
+  .nb-row.low .nb-check { background: var(--red); border-color: var(--red); }
+  .nb-row.out .nb-check { background: var(--red); border-color: var(--red); }
+  .nb-main { flex: 1; min-width: 0; }
+  .nb-nm { font-size: 17px; line-height: 1.2; }
+  .nb-fm { font-family: 'Caveat', cursive; font-size: 15px; color: var(--pencil); }
+  .nb-bar { height: 5px; background: rgba(42,38,32,.12); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .nb-bar i { display: block; height: 100%; background: var(--pencil); border-radius: 3px; }
+  .nb-row.low .nb-bar i, .nb-row.out .nb-bar i { background: var(--red); }
+  .nb-qty { font-family: ui-monospace, Menlo, monospace; font-size: 16px; text-align: right; padding-top: 3px; }
+  .nb-qty small { font-size: 10px; color: var(--pencil); }
+  .nb-row.low .nb-qty, .nb-row.out .nb-qty { color: var(--red); }
+  .nb-foot { padding: 10px 18px 16px 48px; display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2; }
+  .nb-note { font-family: 'Caveat', cursive; font-size: 16px; color: var(--pencil); }
+  .nb-add { width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; font-size: 24px; }
+
+  /* ============================================================
+     2 — HAZARD
+     Every row is a GHS hazard label. Diamonds, stencil type,
+     hazard stripes. Safety first, literally.
+     ============================================================ */
+  .hz {
+    --bg: #f4f2ec; --ink: #161513; --green: #2e7d32; --amber: #d98a1f; --red: #c62828; --dim: #6b675c;
+    background: var(--bg); color: var(--ink);
+    font-family: "Arial Narrow", Arial, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  .hz-stripe { height: 16px; background: repeating-linear-gradient(45deg, #f2c200 0 16px, #161513 16px 32px); }
+  .hz-head { padding: 16px 18px 10px; }
+  .hz-eyebrow { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: .22em; font-weight: 800; text-transform: uppercase; }
+  .hz-title { font-size: 27px; font-weight: 900; letter-spacing: -.01em; text-transform: uppercase; margin: 8px 0 2px; }
+  .hz-sub { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .hz-list { flex: 1; overflow: hidden; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .hz-item { border: 2px solid var(--ink); background: #fff; padding: 11px 12px; display: flex; gap: 13px; align-items: center; }
+  .hz-dia { width: 34px; height: 34px; flex: 0 0 auto; transform: rotate(45deg); border: 2.5px solid var(--ink); display: grid; place-items: center; }
+  .hz-dia i { transform: rotate(-45deg); font-style: normal; font-size: 14px; font-weight: 900; }
+  .hz-item.ok .hz-dia { background: var(--green); border-color: var(--green); color: #fff; }
+  .hz-item.low .hz-dia { background: var(--amber); border-color: var(--amber); color: #161513; }
+  .hz-item.out .hz-dia { background: var(--red); border-color: var(--red); color: #fff; }
+  .hz-main { flex: 1; min-width: 0; }
+  .hz-nm { font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: .01em; }
+  .hz-fm { font-size: 11px; font-weight: 700; color: var(--dim); letter-spacing: .06em; }
+  .hz-qty { font-family: ui-monospace, Menlo, monospace; font-size: 20px; font-weight: 700; text-align: right; }
+  .hz-qty small { display: block; font-size: 9px; letter-spacing: .1em; color: var(--dim); }
+  .hz-foot { border-top: 2px solid var(--ink); display: flex; }
+  .hz-foot div { flex: 1; text-align: center; padding: 11px 4px; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; border-right: 1px solid var(--ink); }
+  .hz-foot div:last-child { border-right: none; }
+  .hz-foot div.on { background: var(--ink); color: #fff; }
+
+  /* ============================================================
+     3 — CARBON COPY
+     The dot-matrix printout. Monospace on black, dotted
+     leaders, perforated edges, barcode at the bottom.
+     ============================================================ */
+  .cb {
+    --bg: #0c0c0c; --ink: #e8e8e3; --dim: #8f8f88; --amber: #f5c542; --red: #ff6b5e;
+    background: var(--bg); color: var(--ink);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    display: flex; flex-direction: column;
+  }
+  .cb-head { padding: 22px 18px 14px; text-align: center; border-bottom: 1px dashed #3a3a36; }
+  .cb-logo { font-size: 15px; letter-spacing: .3em; }
+  .cb-sub { font-size: 10px; color: var(--dim); letter-spacing: .15em; margin-top: 5px; }
+  .cb-meta { display: flex; justify-content: space-between; font-size: 10px; color: var(--dim); padding: 10px 18px 4px; letter-spacing: .1em; }
+  .cb-list { flex: 1; overflow: hidden; padding: 6px 18px; }
+  .cb-row { padding: 12px 0; border-bottom: 1px dotted #33332e; }
+  .cb-row .l1 { display: flex; align-items: baseline; gap: 8px; }
+  .cb-nm { font-size: 13.5px; }
+  .cb-lead { flex: 1; border-bottom: 1px dotted #55554e; transform: translateY(-3px); }
+  .cb-qty { font-size: 15px; }
+  .cb-row .l2 { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--dim); margin-top: 4px; letter-spacing: .06em; }
+  .cb-row.low .cb-qty, .cb-row.low .st { color: var(--amber); }
+  .cb-row.out .cb-qty, .cb-row.out .st { color: var(--red); }
+  .cb-foot { padding: 14px 18px 18px; text-align: center; border-top: 1px dashed #3a3a36; }
+  .cb-barcode { height: 34px; margin: 0 auto 9px; width: 70%; background: repeating-linear-gradient(90deg, #e8e8e3 0 2px, transparent 2px 4px, #e8e8e3 4px 7px, transparent 7px 9px, #e8e8e3 9px 10px, transparent 10px 13px); }
+  .cb-thanks { font-size: 10px; letter-spacing: .3em; color: var(--dim); }
+
+  /* ============================================================
+     4 — LABEL TAPE
+     White tape labels on a dark desk. Rounded ends, black
+     type, barcode strip. The app matches the bottle labels.
+     ============================================================ */
+  .tp {
+    --desk: #2a2721; --tape: #f7f4ec; --ink: #1c1a16; --dim: #8d877a;
+    background: var(--desk); color: var(--tape);
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  .tp-head { padding: 24px 20px 8px; }
+  .tp-eyebrow { font-size: 10px; letter-spacing: .24em; color: var(--dim); text-transform: uppercase; }
+  .tp-title { font-size: 27px; font-weight: 800; letter-spacing: -.02em; margin: 6px 0 2px; }
+  .tp-sub { font-size: 12.5px; color: var(--dim); }
+  .tp-list { flex: 1; overflow: hidden; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .tp-label { background: var(--tape); color: var(--ink); border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+  .tp-label:nth-child(odd) { transform: rotate(-.6deg); }
+  .tp-label:nth-child(even) { transform: rotate(.5deg); }
+  .tp-main { flex: 1; min-width: 0; }
+  .tp-nm { font-size: 15.5px; font-weight: 800; letter-spacing: -.01em; }
+  .tp-fm { font-size: 11.5px; color: #6f6a5e; font-weight: 600; }
+  .tp-qty { font-family: ui-monospace, Menlo, monospace; font-size: 19px; font-weight: 700; text-align: right; }
+  .tp-qty small { display: block; font-size: 9px; color: #6f6a5e; letter-spacing: .08em; }
+  .tp-bc { width: 26px; height: 44px; flex: 0 0 auto; background: repeating-linear-gradient(90deg, #1c1a16 0 2px, transparent 2px 4px, #1c1a16 4px 5px, transparent 5px 8px); }
+  .tp-label.low { box-shadow: 0 3px 8px rgba(0,0,0,.35), inset 0 0 0 2px #d98a1f; }
+  .tp-label.out { box-shadow: 0 3px 8px rgba(0,0,0,.35), inset 0 0 0 2px #c62828; }
+  .tp-foot { padding: 8px 16px 18px; display: flex; gap: 10px; }
+  .tp-print { flex: 1; background: #111; color: var(--tape); border: none; border-radius: 10px; padding: 14px; font-size: 13px; font-weight: 800; letter-spacing: .1em; font-family: inherit; }
+  .tp-add { width: 50px; border-radius: 10px; background: var(--tape); color: var(--ink); display: grid; place-items: center; font-size: 22px; font-weight: 800; }
+
+  /* ============================================================
+     5 — DARKROOM
+     The lab at 2am. Red safelight, phosphor green numbers,
+     near-black everything. No white anywhere.
+     ============================================================ */
+  .dr {
+    --bg: #040404; --red: #ff453a; --green: #3dff7a; --amber: #ffb340; --ink: #d8d8d2; --dim: #6f6f68;
+    background: var(--bg); color: var(--ink);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    display: flex; flex-direction: column;
+  }
+  .dr-head { padding: 22px 18px 14px; border-bottom: 1px solid #1c1c1c; }
+  .dr-safe { display: flex; align-items: center; gap: 7px; font-size: 10px; letter-spacing: .2em; color: var(--red); }
+  .dr-safe i { width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 10px var(--red); }
+  .dr-title { font-size: 24px; margin: 12px 0 2px; letter-spacing: -.02em; text-shadow: 0 0 14px rgba(61,255,122,.35); }
+  .dr-sub { font-size: 11px; color: var(--dim); letter-spacing: .08em; }
+  .dr-list { flex: 1; overflow: hidden; padding: 8px 18px; }
+  .dr-row { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #161616; }
+  .dr-bar { width: 3px; align-self: stretch; background: #2a2a2a; }
+  .dr-row.ok .dr-bar { background: var(--green); box-shadow: 0 0 8px rgba(61,255,122,.6); }
+  .dr-row.low .dr-bar { background: var(--amber); box-shadow: 0 0 8px rgba(255,179,64,.6); }
+  .dr-row.out .dr-bar { background: var(--red); box-shadow: 0 0 8px rgba(255,69,58,.6); }
+  .dr-main { flex: 1; min-width: 0; }
+  .dr-nm { font-size: 14.5px; }
+  .dr-fm { font-size: 11px; color: var(--dim); margin-top: 2px; }
+  .dr-qty { font-size: 21px; color: var(--green); text-shadow: 0 0 12px rgba(61,255,122,.5); text-align: right; }
+  .dr-qty small { font-size: 10px; color: var(--dim); text-shadow: none; }
+  .dr-row.low .dr-qty { color: var(--amber); text-shadow: 0 0 12px rgba(255,179,64,.5); }
+  .dr-row.out .dr-qty { color: var(--red); text-shadow: 0 0 12px rgba(255,69,58,.5); }
+  .dr-foot { padding: 13px 18px 17px; display: flex; justify-content: space-between; font-size: 10px; letter-spacing: .18em; color: var(--dim); border-top: 1px solid #1c1c1c; }
+  .dr-foot b { color: var(--ink); font-weight: 400; }
+
+  /* ============================================================
+     6 — APOTHECARY
+     Old pharmacy jars. Amber glass, brass, serif type,
+     "No. 0142" catalog numbers.
+     ============================================================ */
+  .ap {
+    --paper: #f2e7cf; --ink: #3b2a18; --brass: #9a742f; --amber: #b4703f; --red: #9c3f4a;
+    background: var(--paper); color: var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+    display: flex; flex-direction: column;
+  }
+  .ap-head { padding: 22px 20px 6px; text-align: center; }
+  .ap-rule { border-top: 1px solid var(--brass); border-bottom: 3px double var(--brass); height: 5px; margin: 0 4px; }
+  .ap-eyebrow { font-size: 9.5px; letter-spacing: .3em; text-transform: uppercase; color: var(--brass); margin-top: 10px; }
+  .ap-title { font-size: 26px; font-style: italic; margin: 4px 0 0; font-weight: 400; }
+  .ap-sub { font-size: 12px; font-style: italic; color: #7a6a4d; }
+  .ap-list { flex: 1; overflow: hidden; padding: 16px 18px; display: flex; flex-direction: column; gap: 13px; }
+  .ap-item { border: 1px solid var(--brass); outline: 1px solid rgba(154,116,47,.4); outline-offset: 3px; background: #f8f0dc; padding: 11px 13px; display: flex; gap: 13px; align-items: center; }
+  .ap-bottle { width: 30px; height: 42px; flex: 0 0 auto; border: 1.5px solid var(--ink); border-radius: 4px 4px 6px 6px; position: relative; overflow: hidden; }
+  .ap-bottle::before { content: ""; position: absolute; top: -8px; left: 50%; transform: translateX(-50%); width: 12px; height: 8px; background: var(--ink); border-radius: 2px; }
+  .ap-bottle i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--amber); opacity: .55; }
+  .ap-main { flex: 1; min-width: 0; }
+  .ap-no { font-size: 8.5px; letter-spacing: .2em; color: var(--brass); text-transform: uppercase; }
+  .ap-nm { font-size: 15px; font-style: italic; }
+  .ap-fm { font-size: 11px; color: #7a6a4d; }
+  .ap-qty { text-align: right; font-size: 17px; }
+  .ap-qty small { display: block; font-size: 9px; letter-spacing: .12em; color: #7a6a4d; text-transform: uppercase; }
+  .ap-item.low .ap-qty { color: var(--amber); }
+  .ap-item.out .ap-qty { color: var(--red); }
+  .ap-foot { padding: 10px 20px 16px; text-align: center; font-size: 10px; letter-spacing: .24em; text-transform: uppercase; color: var(--brass); }
+
+  /* ============================================================
+     7 — BLUEPRINT
+     The technical drawing. White line work on blueprint
+     blue, dimension lines, FIG. callouts, title block.
+     ============================================================ */
+  .bp {
+    --bg: #173a66; --line: rgba(255,255,255,.92); --faint: rgba(255,255,255,.14); --dim: rgba(255,255,255,.65);
+    background-color: var(--bg); color: var(--line);
+    background-image:
+      linear-gradient(var(--faint) 1px, transparent 1px),
+      linear-gradient(90deg, var(--faint) 1px, transparent 1px);
+    background-size: 26px 26px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    display: flex; flex-direction: column;
+  }
+  .bp-head { padding: 22px 18px 10px; }
+  .bp-eyebrow { display: flex; justify-content: space-between; font-size: 9.5px; letter-spacing: .2em; color: var(--dim); }
+  .bp-title { font-size: 23px; margin: 10px 0 2px; letter-spacing: .02em; }
+  .bp-sub { font-size: 11px; color: var(--dim); }
+  .bp-list { flex: 1; overflow: hidden; padding: 14px 18px; display: flex; flex-direction: column; gap: 18px; }
+  .bp-item { display: flex; gap: 14px; align-items: flex-start; }
+  .bp-vessel { width: 44px; height: 56px; flex: 0 0 auto; border: 1.5px solid var(--line); position: relative; margin-top: 8px; }
+  .bp-vessel::before { content: ""; position: absolute; top: -7px; left: 50%; transform: translateX(-50%); width: 16px; height: 7px; border: 1.5px solid var(--line); border-bottom: none; }
+  .bp-vessel i { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.35); }
+  .bp-main { flex: 1; min-width: 0; }
+  .bp-fig { font-size: 9px; letter-spacing: .18em; color: var(--dim); }
+  .bp-nm { font-size: 14.5px; margin-top: 2px; }
+  .bp-dim { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 11px; }
+  .bp-dim .ln { flex: 1; height: 1px; background: var(--line); position: relative; }
+  .bp-dim .ln::before, .bp-dim .ln::after { content: ""; position: absolute; top: -3px; width: 1px; height: 7px; background: var(--line); }
+  .bp-dim .ln::before { left: 0; } .bp-dim .ln::after { right: 0; }
+  .bp-qty { font-size: 12px; }
+  .bp-item.low .bp-qty { color: #ffd166; }
+  .bp-item.out .bp-qty { color: #ff8fa3; }
+  .bp-block { margin: 0 18px 16px; border: 1.5px solid var(--line); display: grid; grid-template-columns: 1fr 1fr 1fr; }
+  .bp-block div { padding: 8px 10px; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; border-right: 1px solid var(--line); }
+  .bp-block div:last-child { border-right: none; }
+  .bp-block b { display: block; font-size: 12px; letter-spacing: 0; margin-top: 2px; text-transform: none; }
+
+  /* ============================================================
+     8 — SPECIMEN CARDS
+     The museum catalog. Index cards, catalog numbers,
+     pencil notes, a stamp for the state.
+     ============================================================ */
+  .sp {
+    --card: #f7f1de; --ink: #33302a; --pencil: #6d675a; --red: #b3402e; --rule: rgba(96,124,168,.25);
+    background: #e9e2cf; color: var(--ink);
+    font-family: Georgia, serif;
+    display: flex; flex-direction: column;
+  }
+  .sp-card {
+    margin: 16px 14px 14px; background-color: var(--card);
+    border: 1px solid #d8cfb4; box-shadow: 0 4px 14px rgba(60,50,30,.18);
+    flex: 1; display: flex; flex-direction: column; position: relative;
+    background-image: linear-gradient(var(--rule) 1px, transparent 1px);
+    background-size: 100% 26px; background-position: 0 78px;
+  }
+  .sp-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 5px; background: var(--red); }
+  .sp-head { padding: 20px 18px 0; display: flex; justify-content: space-between; align-items: flex-start; }
+  .sp-eyebrow { font-size: 9px; letter-spacing: .26em; text-transform: uppercase; color: var(--pencil); }
+  .sp-title { font-size: 23px; margin: 3px 0 0; font-weight: 400; }
+  .sp-no { font-family: 'Caveat', cursive; font-size: 16px; color: var(--red); transform: rotate(2deg); text-align: right; }
+  .sp-list { flex: 1; padding: 12px 18px 0; }
+  .sp-row { display: flex; align-items: baseline; gap: 9px; height: 26px; }
+  .sp-nm { font-size: 14.5px; }
+  .sp-fm { font-family: 'Caveat', cursive; font-size: 14px; color: var(--pencil); }
+  .sp-lead { flex: 1; border-bottom: 1px dotted #b9b09a; transform: translateY(-3px); }
+  .sp-qty { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .sp-stamp { font-size: 8px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; border: 1.5px solid currentColor; padding: 2px 4px; transform: rotate(-3deg); font-family: Arial, sans-serif; }
+  .sp-stamp.ok { color: #4a6b3c; } .sp-stamp.low { color: #a8721c; } .sp-stamp.out { color: var(--red); }
+  .sp-foot { padding: 10px 18px 14px; display: flex; justify-content: space-between; font-family: 'Caveat', cursive; font-size: 15px; color: var(--pencil); }
+
+  /* ============================================================
+     9 — CHALKBOARD
+     The bench blackboard. Chalk on dark green board,
+     smudges, the problem circled in coloured chalk.
+     ============================================================ */
+  .ck {
+    --board: #17251d; --chalk: #f0eee2; --dim: #9aa79b; --yellow: #f2d06b; --pink: #f2a0a8;
+    background: var(--board); color: var(--chalk);
+    font-family: 'Caveat', cursive;
+    display: flex; flex-direction: column; position: relative;
+  }
+  .ck::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse 220px 90px at 18% 8%, rgba(240,238,226,.06), transparent 70%),
+      radial-gradient(ellipse 260px 120px at 85% 92%, rgba(240,238,226,.05), transparent 70%),
+      radial-gradient(ellipse 140px 60px at 70% 30%, rgba(240,238,226,.04), transparent 70%);
+  }
+  .ck-head { padding: 26px 22px 4px; position: relative; }
+  .ck-date { font-size: 16px; color: var(--dim); }
+  .ck-title { font-size: 34px; margin: 0; font-weight: 700; }
+  .ck-sub { font-size: 18px; color: var(--dim); }
+  .ck-list { flex: 1; overflow: hidden; padding: 14px 22px 0; position: relative; }
+  .ck-row { display: flex; align-items: baseline; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(240,238,226,.14); }
+  .ck-nm { font-size: 21px; }
+  .ck-fm { font-size: 16px; color: var(--dim); }
+  .ck-lead { flex: 1; }
+  .ck-qty { font-size: 22px; }
+  .ck-qty small { font-size: 14px; color: var(--dim); }
+  .ck-circle { border: 2px solid currentColor; border-radius: 50%; padding: 0 9px; transform: rotate(-2deg); }
+  .ck-row.low .ck-circle { color: var(--yellow); }
+  .ck-row.out .ck-circle { color: var(--pink); }
+  .ck-tray { margin: 0 22px 14px; height: 10px; border-top: 2px solid #3a4a3e; border-radius: 2px; position: relative; }
+  .ck-tray::before { content: ""; position: absolute; left: 12px; top: -4px; width: 34px; height: 5px; background: var(--chalk); opacity: .7; border-radius: 2px; }
+  .ck-foot { padding: 0 22px 16px; display: flex; justify-content: space-between; font-size: 16px; color: var(--dim); }
+
+  /* ============================================================
+     10 — CONTROL PANEL
+     The factory instrument face. Thick borders, huge
+     numerals, no rounding, screws in the corners.
+     ============================================================ */
+  .pn {
+    --bg: #d4d1c6; --ink: #141310; --panel: #e6e3d8; --green: #1f7a3d; --amber: #c47b12; --red: #b3261e; --dim: #6d6a5e;
+    background: var(--bg); color: var(--ink);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    display: flex; flex-direction: column;
+  }
+  .pn-head { padding: 18px 18px 12px; border-bottom: 3px solid var(--ink); }
+  .pn-eyebrow { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: .2em; font-weight: 700; }
+  .pn-title { font-size: 28px; font-weight: 700; letter-spacing: -.03em; margin: 8px 0 0; }
+  .pn-sub { font-size: 11px; color: var(--dim); margin-top: 2px; }
+  .pn-list { flex: 1; overflow: hidden; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .pn-item { background: var(--panel); border: 2px solid var(--ink); padding: 12px 13px; display: flex; gap: 13px; align-items: center; position: relative; }
+  .pn-item::before, .pn-item::after { content: ""; position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--bg); border: 1.5px solid var(--ink); }
+  .pn-item::before { top: 4px; left: 4px; } .pn-item::after { top: 4px; right: 4px; }
+  .pn-main { flex: 1; min-width: 0; }
+  .pn-nm { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+  .pn-fm { font-size: 10.5px; color: var(--dim); margin-top: 2px; }
+  .pn-bar { height: 7px; background: var(--bg); border: 1.5px solid var(--ink); margin-top: 8px; }
+  .pn-bar i { display: block; height: 100%; }
+  .pn-item.ok .pn-bar i { background: var(--green); }
+  .pn-item.low .pn-bar i { background: var(--amber); }
+  .pn-item.out .pn-bar i { background: var(--red); }
+  .pn-qty { font-size: 30px; font-weight: 700; letter-spacing: -.05em; text-align: right; line-height: 1; }
+  .pn-qty small { display: block; font-size: 9px; letter-spacing: .14em; color: var(--dim); margin-top: 3px; }
+  .pn-item.low .pn-qty { color: var(--amber); }
+  .pn-item.out .pn-qty { color: var(--red); }
+  .pn-foot { border-top: 3px solid var(--ink); display: flex; }
+  .pn-foot div { flex: 1; text-align: center; padding: 12px 4px; font-size: 10px; font-weight: 700; letter-spacing: .16em; border-right: 2px solid var(--ink); }
+  .pn-foot div:last-child { border-right: none; }
+  .pn-foot div.on { background: var(--ink); color: var(--panel); }
+
+  [hidden] { display: none !important; }
+  @media (max-width: 760px) {
+    .notes { max-width: 100%; flex-basis: 100%; }
+    .phone { width: 100%; max-width: 372px; height: 700px; }
+    .tabs button { flex: 1 1 100%; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Ten directions for the new app</h1>
+  <p>Same shelf, same five reagents, ten different personalities. Each one shows the states you actually see — fine, low, empty — so you can judge how it handles them. Tap a direction to switch. The three earlier directions (Ledger, Bench Panel, Store Room) are still in <b>index.html</b>.</p>
+</header>
+
+<div class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="1">1 · Notebook<span>Graph paper, pencil, red margin</span></button>
+  <button role="tab" aria-selected="false" data-tab="2">2 · Hazard<span>GHS diamonds, stencil type</span></button>
+  <button role="tab" aria-selected="false" data-tab="3">3 · Carbon<span>Dot-matrix receipt, monospace</span></button>
+  <button role="tab" aria-selected="false" data-tab="4">4 · Tape<span>Dymo labels on a dark desk</span></button>
+  <button role="tab" aria-selected="false" data-tab="5">5 · Darkroom<span>Red safelight, phosphor green</span></button>
+  <button role="tab" aria-selected="false" data-tab="6">6 · Apothecary<span>Amber glass, brass, serif</span></button>
+  <button role="tab" aria-selected="false" data-tab="7">7 · Blueprint<span>White line work on blue</span></button>
+  <button role="tab" aria-selected="false" data-tab="8">8 · Specimen<span>Museum index cards</span></button>
+  <button role="tab" aria-selected="false" data-tab="9">9 · Chalkboard<span>Chalk on dark green board</span></button>
+  <button role="tab" aria-selected="false" data-tab="10">10 · Panel<span>Factory instrument face</span></button>
+</div>
+
+<div class="stage">
+
+  <!-- ================= 1 · NOTEBOOK ================= -->
+  <div class="phone nb" id="pane-1">
+    <div class="nb-tape"></div>
+    <div class="nb-head">
+      <div class="nb-date">Tuesday 3 Nov — bench notebook</div>
+      <h2 class="nb-title">Chemicals</h2>
+      <div class="nb-sub">14 on the shelf, 3 to reorder!!</div>
+    </div>
+    <div class="nb-list">
+      <div class="nb-row">
+        <div class="nb-check"></div>
+        <div class="nb-main">
+          <div class="nb-nm">Hydrochloric acid</div>
+          <div class="nb-fm">HCl · 0.1 M</div>
+          <div class="nb-bar"><i style="width:90%"></i></div>
+        </div>
+        <div class="nb-qty">450<small> mL</small></div>
+      </div>
+      <div class="nb-row low">
+        <div class="nb-check"></div>
+        <div class="nb-main">
+          <div class="nb-nm">Sodium hydroxide</div>
+          <div class="nb-fm">NaOH · pellets — min 25 g</div>
+          <div class="nb-bar"><i style="width:22%"></i></div>
+        </div>
+        <div class="nb-qty">18<small> g</small></div>
+      </div>
+      <div class="nb-row out">
+        <div class="nb-check"></div>
+        <div class="nb-main">
+          <div class="nb-nm">Ethanol</div>
+          <div class="nb-fm">C₂H₅OH · 95% — empty!</div>
+          <div class="nb-bar"><i style="width:0%"></i></div>
+        </div>
+        <div class="nb-qty">0<small> L</small></div>
+      </div>
+      <div class="nb-row">
+        <div class="nb-check"></div>
+        <div class="nb-main">
+          <div class="nb-nm">Copper sulfate</div>
+          <div class="nb-fm">CuSO₄ · 5H₂O</div>
+          <div class="nb-bar"><i style="width:96%"></i></div>
+        </div>
+        <div class="nb-qty">240<small> g</small></div>
+      </div>
+      <div class="nb-row">
+        <div class="nb-check"></div>
+        <div class="nb-main">
+          <div class="nb-nm">Phenolphthalein</div>
+          <div class="nb-fm">C₂₀H₁₄O₄</div>
+          <div class="nb-bar"><i style="width:64%"></i></div>
+        </div>
+        <div class="nb-qty">32<small> drops</small></div>
+      </div>
+    </div>
+    <div class="nb-foot">
+      <span class="nb-note">used 3 today</span>
+      <div class="nb-add">+</div>
+    </div>
+  </div>
+
+  <div class="notes" id="notes-1">
+    <h3>Why this one</h3>
+    <p><b>It looks like the bench notebook that's already open next to the reagents.</b> Grid paper, a red margin, pencil notes. There's nothing to learn — you already know how to read it.</p>
+    <ul>
+      <li>The fill level is a hand-drawn bar you could sketch yourself</li>
+      <li>"Reorder!!" in red pencil is the whole alert system</li>
+      <li>Reads fine in daylight, with gloves off, at arm's length</li>
+    </ul>
+    <p><b>Best if</b> you want it to feel like paper, because paper is what you trust.</p>
+  </div>
+
+  <!-- ================= 2 · HAZARD ================= -->
+  <div class="phone hz" id="pane-2" hidden>
+    <div class="hz-stripe"></div>
+    <div class="hz-head">
+      <div class="hz-eyebrow"><span>Lab Wizard</span><span>Reagents</span></div>
+      <h2 class="hz-title">Chemicals</h2>
+      <div class="hz-sub">14 on shelf · 3 to reorder</div>
+    </div>
+    <div class="hz-list">
+      <div class="hz-item ok">
+        <div class="hz-dia"><i>✓</i></div>
+        <div class="hz-main"><div class="hz-nm">Hydrochloric acid</div><div class="hz-fm">HCl · 0.1 M</div></div>
+        <div class="hz-qty">450<small>mL</small></div>
+      </div>
+      <div class="hz-item low">
+        <div class="hz-dia"><i>!</i></div>
+        <div class="hz-main"><div class="hz-nm">Sodium hydroxide</div><div class="hz-fm">NaOH · min 25 g</div></div>
+        <div class="hz-qty">18<small>g</small></div>
+      </div>
+      <div class="hz-item out">
+        <div class="hz-dia"><i>✕</i></div>
+        <div class="hz-main"><div class="hz-nm">Ethanol</div><div class="hz-fm">C₂H₅OH · 95%</div></div>
+        <div class="hz-qty">0<small>L</small></div>
+      </div>
+      <div class="hz-item ok">
+        <div class="hz-dia"><i>✓</i></div>
+        <div class="hz-main"><div class="hz-nm">Copper sulfate</div><div class="hz-fm">CuSO₄ · 5H₂O</div></div>
+        <div class="hz-qty">240<small>g</small></div>
+      </div>
+      <div class="hz-item ok">
+        <div class="hz-dia"><i>✓</i></div>
+        <div class="hz-main"><div class="hz-nm">Phenolphthalein</div><div class="hz-fm">C₂₀H₁₄O₄</div></div>
+        <div class="hz-qty">32<small>drops</small></div>
+      </div>
+    </div>
+    <div class="hz-foot"><div class="on">Shelf</div><div>Glass</div><div>Scan</div><div>Reports</div></div>
+  </div>
+
+  <div class="notes" id="notes-2" hidden>
+    <h3>Why this one</h3>
+    <p><b>Every row is a GHS hazard label.</b> Diamonds, stencil type, hazard stripes. The state of a shelf reads the way a safety officer reads a wall — at a glance, from across the room.</p>
+    <ul>
+      <li>The diamond is the state — green, amber, red, no words needed</li>
+      <li>Stencil type survives glare and dirty screens</li>
+      <li>Looks like it belongs on the bottle, not just in the app</li>
+    </ul>
+    <p><b>Best if</b> your lab already thinks in hazard labels.</p>
+  </div>
+
+  <!-- ================= 3 · CARBON ================= -->
+  <div class="phone cb" id="pane-3" hidden>
+    <div class="cb-head">
+      <div class="cb-logo">LAB WIZARD</div>
+      <div class="cb-sub">CHEMICAL INVENTORY · COPY 1 OF 1</div>
+    </div>
+    <div class="cb-meta"><span>03 NOV 2026</span><span>14 ITEMS</span></div>
+    <div class="cb-list">
+      <div class="cb-row">
+        <div class="l1"><span class="cb-nm">HYDROCHLORIC ACID</span><span class="cb-lead"></span><span class="cb-qty">450 mL</span></div>
+        <div class="l2"><span>HCl · 0.1 M</span><span>OK</span></div>
+      </div>
+      <div class="cb-row low">
+        <div class="l1"><span class="cb-nm">SODIUM HYDROXIDE</span><span class="cb-lead"></span><span class="cb-qty">18 g</span></div>
+        <div class="l2"><span>NaOH · PELLETS</span><span class="st">LOW — MIN 25 g</span></div>
+      </div>
+      <div class="cb-row out">
+        <div class="l1"><span class="cb-nm">ETHANOL</span><span class="cb-lead"></span><span class="cb-qty">0 L</span></div>
+        <div class="l2"><span>C2H5OH · 95%</span><span class="st">OUT OF STOCK</span></div>
+      </div>
+      <div class="cb-row">
+        <div class="l1"><span class="cb-nm">COPPER SULFATE</span><span class="cb-lead"></span><span class="cb-qty">240 g</span></div>
+        <div class="l2"><span>CuSO4 · 5H2O</span><span>OK</span></div>
+      </div>
+      <div class="cb-row">
+        <div class="l1"><span class="cb-nm">PHENOLPHTHALEIN</span><span class="cb-lead"></span><span class="cb-qty">32 drops</span></div>
+        <div class="l2"><span>C20H14O4</span><span>OK</span></div>
+      </div>
+    </div>
+    <div class="cb-foot">
+      <div class="cb-barcode"></div>
+      <div class="cb-thanks">THANK YOU · USED 3 TODAY</div>
+    </div>
+  </div>
+
+  <div class="notes" id="notes-3" hidden>
+    <h3>Why this one</h3>
+    <p><b>Monospace on black, dotted leaders, perforated edges, a barcode at the bottom.</b> It's the printout the lab office makes every Friday — the one nobody throws away.</p>
+    <ul>
+      <li>Quantities line up in columns like a real printout</li>
+      <li>Dotted leaders make the numbers scannable</li>
+      <li>Zero decoration — the data is the design</li>
+    </ul>
+    <p><b>Best if</b> you want the fastest possible read and nothing else.</p>
+  </div>
+
+  <!-- ================= 4 · TAPE ================= -->
+  <div class="phone tp" id="pane-4" hidden>
+    <div class="tp-head">
+      <div class="tp-eyebrow">Lab Wizard · Shelf 1</div>
+      <h2 class="tp-title">Chemicals</h2>
+      <div class="tp-sub">14 labels · 3 to reorder</div>
+    </div>
+    <div class="tp-list">
+      <div class="tp-label">
+        <div class="tp-main"><div class="tp-nm">Hydrochloric acid</div><div class="tp-fm">HCl · 0.1 M</div></div>
+        <div class="tp-qty">450<small>mL</small></div>
+        <div class="tp-bc"></div>
+      </div>
+      <div class="tp-label low">
+        <div class="tp-main"><div class="tp-nm">Sodium hydroxide</div><div class="tp-fm">NaOH · min 25 g</div></div>
+        <div class="tp-qty">18<small>g</small></div>
+        <div class="tp-bc"></div>
+      </div>
+      <div class="tp-label out">
+        <div class="tp-main"><div class="tp-nm">Ethanol</div><div class="tp-fm">C₂H₅OH · 95%</div></div>
+        <div class="tp-qty">0<small>L</small></div>
+        <div class="tp-bc"></div>
+      </div>
+      <div class="tp-label">
+        <div class="tp-main"><div class="tp-nm">Copper sulfate</div><div class="tp-fm">CuSO₄ · 5H₂O</div></div>
+        <div class="tp-qty">240<small>g</small></div>
+        <div class="tp-bc"></div>
+      </div>
+      <div class="tp-label">
+        <div class="tp-main"><div class="tp-nm">Phenolphthalein</div><div class="tp-fm">C₂₀H₁₄O₄</div></div>
+        <div class="tp-qty">32<small>drops</small></div>
+        <div class="tp-bc"></div>
+      </div>
+    </div>
+    <div class="tp-foot">
+      <button class="tp-print">PRINT LABELS</button>
+      <div class="tp-add">+</div>
+    </div>
+  </div>
+
+  <div class="notes" id="notes-4" hidden>
+    <h3>Why this one</h3>
+    <p><b>White tape labels on a dark desk.</b> Rounded ends, black type, a barcode strip. The app looks like the label printer that made the bottle labels — because it should.</p>
+    <ul>
+      <li>Each label is one item — tear off, stick on, done</li>
+      <li>The barcode on the label matches the QR on the bottle</li>
+      <li>Slight rotations keep it from looking generated</li>
+    </ul>
+    <p><b>Best if</b> you like physical labels and want the app to match them.</p>
+  </div>
+
+  <!-- ================= 5 · DARKROOM ================= -->
+  <div class="phone dr" id="pane-5" hidden>
+    <div class="dr-head">
+      <div class="dr-safe"><i></i>SAFELIGHT ON</div>
+      <h2 class="dr-title">Chemicals</h2>
+      <div class="dr-sub">14 ON SHELF · 3 TO REORDER</div>
+    </div>
+    <div class="dr-list">
+      <div class="dr-row ok">
+        <div class="dr-bar"></div>
+        <div class="dr-main"><div class="dr-nm">Hydrochloric acid</div><div class="dr-fm">HCl · 0.1 M</div></div>
+        <div class="dr-qty">450<small> mL</small></div>
+      </div>
+      <div class="dr-row low">
+        <div class="dr-bar"></div>
+        <div class="dr-main"><div class="dr-nm">Sodium hydroxide</div><div class="dr-fm">NaOH · min 25 g</div></div>
+        <div class="dr-qty">18<small> g</small></div>
+      </div>
+      <div class="dr-row out">
+        <div class="dr-bar"></div>
+        <div class="dr-main"><div class="dr-nm">Ethanol</div><div class="dr-fm">C₂H₅OH · 95%</div></div>
+        <div class="dr-qty">0<small> L</small></div>
+      </div>
+      <div class="dr-row ok">
+        <div class="dr-bar"></div>
+        <div class="dr-main"><div class="dr-nm">Copper sulfate</div><div class="dr-fm">CuSO₄ · 5H₂O</div></div>
+        <div class="dr-qty">240<small> g</small></div>
+      </div>
+      <div class="dr-row ok">
+        <div class="dr-bar"></div>
+        <div class="dr-main"><div class="dr-nm">Phenolphthalein</div><div class="dr-fm">C₂₀H₁₄O₄</div></div>
+        <div class="dr-qty">32<small> drops</small></div>
+      </div>
+    </div>
+    <div class="dr-foot"><span><b>SHELF</b></span><span>GLASS</span><span>SCAN</span><span>REPORTS</span></div>
+  </div>
+
+  <div class="notes" id="notes-5" hidden>
+    <h3>Why this one</h3>
+    <p><b>Red safelight, phosphor green numbers, near-black everything.</b> Built for the night shift and for not blinding anyone at 2am.</p>
+    <ul>
+      <li>Red means "needs you" — the safelight rule</li>
+      <li>Green numerals glow like an old oscilloscope</li>
+      <li>No white anywhere, so it never flashes in a dark room</li>
+    </ul>
+    <p><b>Best if</b> you work nights, or you just hate bright screens.</p>
+  </div>
+
+  <!-- ================= 6 · APOTHECARY ================= -->
+  <div class="phone ap" id="pane-6" hidden>
+    <div class="ap-head">
+      <div class="ap-rule"></div>
+      <div class="ap-eyebrow">Lab Wizard · Dispensary</div>
+      <h2 class="ap-title">Chemicals</h2>
+      <div class="ap-sub">fourteen on the shelf, three to reorder</div>
+    </div>
+    <div class="ap-list">
+      <div class="ap-item">
+        <div class="ap-bottle"><i style="height:90%"></i></div>
+        <div class="ap-main"><div class="ap-no">No. 0142</div><div class="ap-nm">Hydrochloric acid</div><div class="ap-fm">HCl · 0.1 M</div></div>
+        <div class="ap-qty">450<small>mL</small></div>
+      </div>
+      <div class="ap-item low">
+        <div class="ap-bottle"><i style="height:22%"></i></div>
+        <div class="ap-main"><div class="ap-no">No. 0143</div><div class="ap-nm">Sodium hydroxide</div><div class="ap-fm">NaOH · min 25 g</div></div>
+        <div class="ap-qty">18<small>g</small></div>
+      </div>
+      <div class="ap-item out">
+        <div class="ap-bottle"><i style="height:0%"></i></div>
+        <div class="ap-main"><div class="ap-no">No. 0144</div><div class="ap-nm">Ethanol</div><div class="ap-fm">C₂H₅OH · 95%</div></div>
+        <div class="ap-qty">0<small>L</small></div>
+      </div>
+      <div class="ap-item">
+        <div class="ap-bottle"><i style="height:96%"></i></div>
+        <div class="ap-main"><div class="ap-no">No. 0145</div><div class="ap-nm">Copper sulfate</div><div class="ap-fm">CuSO₄ · 5H₂O</div></div>
+        <div class="ap-qty">240<small>g</small></div>
+      </div>
+      <div class="ap-item">
+        <div class="ap-bottle"><i style="height:64%"></i></div>
+        <div class="ap-main"><div class="ap-no">No. 0146</div><div class="ap-nm">Phenolphthalein</div><div class="ap-fm">C₂₀H₁₄O₄</div></div>
+        <div class="ap-qty">32<small>drops</small></div>
+      </div>
+    </div>
+    <div class="ap-foot">· Shelf · Glass · Scan · Reports ·</div>
+  </div>
+
+  <div class="notes" id="notes-6" hidden>
+    <h3>Why this one</h3>
+    <p><b>Amber glass, brass, serif type, "No. 0142" catalog numbers.</b> The shelf looks like a 19th-century dispensary — which is where half these reagents came from anyway.</p>
+    <ul>
+      <li>The bottle silhouette holds the fill level</li>
+      <li>Ornate label borders make it feel kept, not generated</li>
+      <li>Quiet enough for a report, warm enough for a home lab</li>
+    </ul>
+    <p><b>Best if</b> you want it to feel like an heirloom, not software.</p>
+  </div>
+
+  <!-- ================= 7 · BLUEPRINT ================= -->
+  <div class="phone bp" id="pane-7" hidden>
+    <div class="bp-head">
+      <div class="bp-eyebrow"><span>LAB WIZARD</span><span>DWG NO. LW-001</span></div>
+      <h2 class="bp-title">CHEMICALS</h2>
+      <div class="bp-sub">14 UNITS · 3 TO REORDER · SCALE 1:1</div>
+    </div>
+    <div class="bp-list">
+      <div class="bp-item">
+        <div class="bp-vessel"><i style="height:90%"></i></div>
+        <div class="bp-main">
+          <div class="bp-fig">FIG. 1 — HYDROCHLORIC ACID</div>
+          <div class="bp-nm">HCl · 0.1 M</div>
+          <div class="bp-dim"><span class="ln"></span><span class="bp-qty">450 / 500 mL</span></div>
+        </div>
+      </div>
+      <div class="bp-item low">
+        <div class="bp-vessel"><i style="height:22%"></i></div>
+        <div class="bp-main">
+          <div class="bp-fig">FIG. 2 — SODIUM HYDROXIDE</div>
+          <div class="bp-nm">NaOH · PELLETS</div>
+          <div class="bp-dim"><span class="ln"></span><span class="bp-qty">18 / 25 g MIN</span></div>
+        </div>
+      </div>
+      <div class="bp-item out">
+        <div class="bp-vessel"><i style="height:0%"></i></div>
+        <div class="bp-main">
+          <div class="bp-fig">FIG. 3 — ETHANOL</div>
+          <div class="bp-nm">C₂H₅OH · 95%</div>
+          <div class="bp-dim"><span class="ln"></span><span class="bp-qty">0 / 1 L</span></div>
+        </div>
+      </div>
+      <div class="bp-item">
+        <div class="bp-vessel"><i style="height:96%"></i></div>
+        <div class="bp-main">
+          <div class="bp-fig">FIG. 4 — COPPER SULFATE</div>
+          <div class="bp-nm">CuSO₄ · 5H₂O</div>
+          <div class="bp-dim"><span class="ln"></span><span class="bp-qty">240 / 250 g</span></div>
+        </div>
+      </div>
+      <div class="bp-item">
+        <div class="bp-vessel"><i style="height:64%"></i></div>
+        <div class="bp-main">
+          <div class="bp-fig">FIG. 5 — PHENOLPHTHALEIN</div>
+          <div class="bp-nm">C₂₀H₁₄O₄</div>
+          <div class="bp-dim"><span class="ln"></span><span class="bp-qty">32 / 50 drops</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="bp-block">
+      <div>Drawn<b>Lab Wizard</b></div>
+      <div>Checked<b>03 Nov 2026</b></div>
+      <div>Sheet<b>1 of 1</b></div>
+    </div>
+  </div>
+
+  <div class="notes" id="notes-7" hidden>
+    <h3>Why this one</h3>
+    <p><b>White line work on blueprint blue, dimension lines, FIG. callouts.</b> Every jar is a vessel drawing with its level dimensioned like an engineer would.</p>
+    <ul>
+      <li>Dimension lines show "450 of 500" the way a drawing would</li>
+      <li>The grid makes it feel precise, not decorative</li>
+      <li>A title block at the bottom, like a real drawing</li>
+    </ul>
+    <p><b>Best if</b> your brain thinks in diagrams.</p>
+  </div>
+
+  <!-- ================= 8 · SPECIMEN ================= -->
+  <div class="phone sp" id="pane-8" hidden>
+    <div class="sp-card">
+      <div class="sp-head">
+        <div>
+          <div class="sp-eyebrow">Lab Wizard · Catalogue</div>
+          <h2 class="sp-title">Chemicals</h2>
+        </div>
+        <div class="sp-no">No. LW-0142</div>
+      </div>
+      <div class="sp-list">
+        <div class="sp-row"><span class="sp-nm">Hydrochloric acid</span><span class="sp-fm">HCl</span><span class="sp-lead"></span><span class="sp-qty">450 mL</span><span class="sp-stamp ok">Filed</span></div>
+        <div class="sp-row"><span class="sp-nm">Sodium hydroxide</span><span class="sp-fm">NaOH</span><span class="sp-lead"></span><span class="sp-qty">18 g</span><span class="sp-stamp low">Low</span></div>
+        <div class="sp-row"><span class="sp-nm">Ethanol</span><span class="sp-fm">C₂H₅OH</span><span class="sp-lead"></span><span class="sp-qty">0 L</span><span class="sp-stamp out">Gone</span></div>
+        <div class="sp-row"><span class="sp-nm">Copper sulfate</span><span class="sp-fm">CuSO₄</span><span class="sp-lead"></span><span class="sp-qty">240 g</span><span class="sp-stamp ok">Filed</span></div>
+        <div class="sp-row"><span class="sp-nm">Phenolphthalein</span><span class="sp-fm">C₂₀H₁₄O₄</span><span class="sp-lead"></span><span class="sp-qty">32 drops</span><span class="sp-stamp ok">Filed</span></div>
+      </div>
+      <div class="sp-foot"><span>14 specimens</span><span>3 to reorder</span></div>
+    </div>
+  </div>
+
+  <div class="notes" id="notes-8" hidden>
+    <h3>Why this one</h3>
+    <p><b>Index cards with catalog numbers, collected dates, and pencil notes.</b> Your chemicals are specimens; the app is the catalog drawer.</p>
+    <ul>
+      <li>"Catalogue No. LW-0142" gives every item an identity</li>
+      <li>Ruled lines and a red top rule, like a real card</li>
+      <li>The stamp says the state — "Gone" has the right energy for empty</li>
+    </ul>
+    <p><b>Best if</b> you like things to feel filed and findable.</p>
+  </div>
+
+  <!-- ================= 9 · CHALKBOARD ================= -->
+  <div class="phone ck" id="pane-9" hidden>
+    <div class="ck-head">
+      <div class="ck-date">Tuesday 3 November</div>
+      <h2 class="ck-title">Chemicals</h2>
+      <div class="ck-sub">14 on the shelf — 3 need a look</div>
+    </div>
+    <div class="ck-list">
+      <div class="ck-row">
+        <span class="ck-nm">Hydrochloric acid</span><span class="ck-fm">HCl</span><span class="ck-lead"></span>
+        <span class="ck-qty">450 <small>mL</small></span>
+      </div>
+      <div class="ck-row low">
+        <span class="ck-nm">Sodium hydroxide</span><span class="ck-fm">NaOH</span><span class="ck-lead"></span>
+        <span class="ck-circle"><span class="ck-qty">18 <small>g</small></span></span>
+      </div>
+      <div class="ck-row out">
+        <span class="ck-nm">Ethanol</span><span class="ck-fm">C₂H₅OH</span><span class="ck-lead"></span>
+        <span class="ck-circle"><span class="ck-qty">0 <small>L</small></span></span>
+      </div>
+      <div class="ck-row">
+        <span class="ck-nm">Copper sulfate</span><span class="ck-fm">CuSO₄</span><span class="ck-lead"></span>
+        <span class="ck-qty">240 <small>g</small></span>
+      </div>
+      <div class="ck-row">
+        <span class="ck-nm">Phenolphthalein</span><span class="ck-fm">C₂₀H₁₄O₄</span><span class="ck-lead"></span>
+        <span class="ck-qty">32 <small>drops</small></span>
+      </div>
+    </div>
+    <div class="ck-tray"></div>
+    <div class="ck-foot"><span>used 3 today</span><span>+ add</span></div>
+  </div>
+
+  <div class="notes" id="notes-9" hidden>
+    <h3>Why this one</h3>
+    <p><b>Chalk on a dark green board.</b> A handwritten list, smudged edges, the day's work in chalk. The problem items are circled in coloured chalk, like a teacher marking.</p>
+    <ul>
+      <li>Handwriting reads as a person, not a product</li>
+      <li>Smudges and dust make it feel used, not rendered</li>
+      <li>Colour only where the problem is</li>
+    </ul>
+    <p><b>Best if</b> you want it to feel like the lab's own board.</p>
+  </div>
+
+  <!-- ================= 10 · PANEL ================= -->
+  <div class="phone pn" id="pane-10" hidden>
+    <div class="pn-head">
+      <div class="pn-eyebrow"><span>LAB WIZARD</span><span>UNIT 01</span></div>
+      <h2 class="pn-title">CHEMICALS</h2>
+      <div class="pn-sub">14 UNITS · 3 TO REORDER</div>
+    </div>
+    <div class="pn-list">
+      <div class="pn-item ok">
+        <div class="pn-main"><div class="pn-nm">Hydrochloric acid</div><div class="pn-fm">HCl · 0.1 M</div><div class="pn-bar"><i style="width:90%"></i></div></div>
+        <div class="pn-qty">450<small>mL</small></div>
+      </div>
+      <div class="pn-item low">
+        <div class="pn-main"><div class="pn-nm">Sodium hydroxide</div><div class="pn-fm">NaOH · MIN 25 g</div><div class="pn-bar"><i style="width:22%"></i></div></div>
+        <div class="pn-qty">18<small>g</small></div>
+      </div>
+      <div class="pn-item out">
+        <div class="pn-main"><div class="pn-nm">Ethanol</div><div class="pn-fm">C₂H₅OH · 95%</div><div class="pn-bar"><i style="width:0%"></i></div></div>
+        <div class="pn-qty">0<small>L</small></div>
+      </div>
+      <div class="pn-item ok">
+        <div class="pn-main"><div class="pn-nm">Copper sulfate</div><div class="pn-fm">CuSO₄ · 5H₂O</div><div class="pn-bar"><i style="width:96%"></i></div></div>
+        <div class="pn-qty">240<small>g</small></div>
+      </div>
+      <div class="pn-item ok">
+        <div class="pn-main"><div class="pn-nm">Phenolphthalein</div><div class="pn-fm">C₂₀H₁₄O₄</div><div class="pn-bar"><i style="width:64%"></i></div></div>
+        <div class="pn-qty">32<small>drops</small></div>
+      </div>
+    </div>
+    <div class="pn-foot"><div class="on">SHELF</div><div>GLASS</div><div>SCAN</div><div>REPORTS</div></div>
+  </div>
+
+  <div class="notes" id="notes-10" hidden>
+    <h3>Why this one</h3>
+    <p><b>Thick borders, huge numerals, no rounding, screws in the corners.</b> It's an instrument face bolted to the wall next to the bench.</p>
+    <ul>
+      <li>The number is the whole point — readable from across the room</li>
+      <li>Status is a solid block of colour, no subtlety</li>
+      <li>Nothing rounded, nothing soft — it means business</li>
+    </ul>
+    <p><b>Best if</b> speed and legibility beat charm.</p>
+  </div>
+
+</div>
+
+<script>
+  const tabs = document.querySelectorAll('.tabs button');
+  const panes = {};
+  tabs.forEach((tab) => {
+    const key = tab.dataset.tab;
+    panes[key] = [document.getElementById('pane-' + key), document.getElementById('notes-' + key)];
+  });
+  function select(tab) {
+    const target = tab.dataset.tab;
+    tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+    Object.entries(panes).forEach(([key, nodes]) => {
+      nodes.forEach((node) => { node.hidden = key !== target; });
+    });
+  }
+  tabs.forEach((tab) => tab.addEventListener('click', () => select(tab)));
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    const list = [...tabs];
+    const current = list.findIndex((t) => t.getAttribute('aria-selected') === 'true');
+    const next = (current + (event.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length;
+    select(list[next]);
+    list[next].focus();
+  });
+</script>
+</body>
+</html>
