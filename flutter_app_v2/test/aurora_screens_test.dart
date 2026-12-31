@@ -118,7 +118,7 @@ void main() {
     expect(find.text('Sodium hydroxide'), findsOneWidget);
   });
 
-  testWidgets('stock expands a row and the dial sheet previews an amount', (
+  testWidgets('stock expands a row and the write button opens the panel', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -131,16 +131,21 @@ void main() {
 
     await tester.tap(find.text('Hydrochloric acid'));
     await tester.pumpAndSettle();
-    expect(find.text('Dial'), findsOneWidget);
+    // This button read "Dial" until the dial was deleted. It writes an amount
+    // now, so it reads write.
+    final log = find.text('write');
+    await tester.ensureVisible(log);
+    await tester.pumpAndSettle();
+    await tester.tap(log);
+    await tester.pumpAndSettle();
+    // The panel's two verbs are the same two the swipe chooses between, and the
+    // shelf states what is there to take.
+    expect(find.text('consume'), findsOneWidget);
+    expect(find.text('add'), findsOneWidget);
+    expect(find.textContaining('mL on the shelf'), findsOneWidget);
 
-    final dial = find.text('Dial');
-    await tester.ensureVisible(dial);
+    await tester.tap(find.text('cancel'));
     await tester.pumpAndSettle();
-    await tester.tap(dial);
-    await tester.pumpAndSettle();
-    expect(find.text('CONSUME'), findsOneWidget);
-    expect(find.text('Restock'), findsOneWidget);
-    expect(find.textContaining('Turn the dial'), findsOneWidget);
   });
 
 
@@ -372,6 +377,17 @@ void main() {
     // you log it.", so textContaining('log ') matches two widgets and the tap
     // fails on the ambiguity rather than on the behaviour.
     await tester.tap(find.text('log 900 as used'));
+    // One pump, then ask. Settling first let the panel close on a save and the
+    // assertion then ran against a torn-down tree, which reported a framework
+    // assertion about focus instead of what actually happened.
+    await tester.pump();
+    expect(
+      find.text('only 450 mL is left'),
+      findsOneWidget,
+      reason: find.byType(TextField).evaluate().isEmpty
+          ? 'the panel closed and saved 900 mL out of 450 instead of refusing'
+          : 'the panel stayed open but did not say why',
+    );
     await tester.pumpAndSettle();
 
     // Named, not clamped: silently turning 900 into 450 would log a lie about

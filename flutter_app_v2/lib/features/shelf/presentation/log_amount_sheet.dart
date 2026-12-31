@@ -215,7 +215,8 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                   const SizedBox(height: 14),
                   // Which way this swipe went, spelled out — the row can be swiped
                   // either way, and the sheet has to say which one it understood.
-                  Row(
+                  IntrinsicHeight(
+                    child: Row(
                     children: [
                       _ModeWord(
                         label: item.isChemical ? 'consume' : 'broke',
@@ -233,6 +234,7 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                         onTap: () => _setMode(LogMode.restock),
                       ),
                     ],
+                  ),
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -253,7 +255,9 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Row(
+                  SizedBox(
+                    height: 76,
+                    child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
@@ -320,11 +324,13 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                       ),
                     ],
                   ),
+                  ),
                   const SizedBox(height: 14),
                   if (amount != null && amount <= _bound)
                     // Before → after, in the same handwriting as the rest, so the
                     // consequence of the tap is readable before the tap happens.
-                    Row(
+                    IntrinsicHeight(
+                      child: Row(
                       children: [
                         Text(
                           formatQuantity(item.quantity),
@@ -363,6 +369,7 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                               : null,
                         ),
                       ],
+                    ),
                     )
                   else
                     Text(
@@ -383,7 +390,9 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                     ),
                   ],
                   const SizedBox(height: 20),
-                  Row(
+                  SizedBox(
+                    height: 58,
+                    child: Row(
                     children: [
                       Expanded(
                         child: _LogButton(
@@ -407,6 +416,7 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                         ),
                       ),
                     ],
+                  ),
                   ),
                 ],
               ),
