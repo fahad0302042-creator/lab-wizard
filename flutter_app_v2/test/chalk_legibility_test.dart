@@ -169,7 +169,7 @@ Future<void> _open(WidgetTester tester, Widget screen) async {
 }
 
 /// Reports every piece of text on screen that has no ink in its own box.
-Future<void> _expectAllInk(String screen) async {
+Future<void> _expectAllInk(WidgetTester tester, String screen) async {
   final found = find.byType(RichText);
   final count = found.evaluate().length;
   if (count == 0) {
@@ -222,7 +222,7 @@ Future<void> _expectAllInk(String screen) async {
 void main() {
   testWidgets('the board is legible on today', (tester) async {
     await _open(tester, AuroraHomeScreen(onOpenTab: (_) {}));
-    await _expectAllInk('today');
+    await _expectAllInk(tester, 'today');
   });
 
   testWidgets('the board is legible on the shelf', (tester) async {
@@ -232,11 +232,11 @@ void main() {
     expect(find.textContaining('Hydrochloric acid'), findsOneWidget);
     expect(find.textContaining('Sodium hydroxide'), findsOneWidget);
     expect(find.textContaining('Ethanol'), findsOneWidget);
-    await _expectAllInk('shelf');
+    await _expectAllInk(tester, 'shelf');
   });
 
   testWidgets('the board is legible on quick log', (tester) async {
     await _open(tester, AuroraQuickLogScreen(onOpenTab: (_) {}));
-    await _expectAllInk('quick log');
+    await _expectAllInk(tester, 'quick log');
   });
 }

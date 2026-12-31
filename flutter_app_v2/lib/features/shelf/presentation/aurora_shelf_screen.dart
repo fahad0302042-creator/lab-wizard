@@ -10,6 +10,7 @@ import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/chalk_theme.dart';
 import '../../../core/widgets/chalk/chalk_frame.dart';
+import '../../../core/widgets/chalk/chalk_marks.dart';
 import '../../../core/theme/aurora_theme.dart';
 import '../../../core/widgets/aurora.dart';
 import '../../../core/widgets/aurora_sheet.dart';
@@ -630,33 +631,51 @@ class _FilterBar extends StatelessWidget {
     ];
     return Row(
       children: [
-        Expanded(
-          child: Wrap(
-            spacing: 18,
-            runSpacing: 4,
-            children: [
-              for (final (value, label) in options)
-                ChalkWord(
-                  label: '$label ${counts[value] ?? 0}',
-                  selected: value == filter,
-                  color: switch (value) {
-                    _StockFilter.low => chalk.yellow,
-                    _StockFilter.empty => chalk.pink,
-                    _ => null,
-                  },
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    onFilter(value);
-                  },
+        // Expanded cells, not a Wrap. ChalkWord draws its underline with
+        // `Positioned(left: 11, right: 11)` inside a Stack, which needs a bounded
+        // width to resolve — the same contract ChalkNav's rail satisfies. In a
+        // Wrap every child is laid out unbounded, and the words came out broken.
+        for (final (value, label) in options)
+          Expanded(
+            child: ChalkWord(
+              label: '$label ${counts[value] ?? 0}',
+              selected: value == filter,
+              color: switch (value) {
+                _StockFilter.low => chalk.yellow,
+                _StockFilter.empty => chalk.pink,
+                _ => null,
+              },
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onFilter(value);
+              },
+            ),
+          ),
+        const SizedBox(width: 8),
+        // Search was a 44px outlined square with a magnifier in it. A board has no
+        // outlined squares; the box is now drawn rather than filled, which is the
+        // only thing here that still needs a shape at all — an icon alone was
+        // already ambiguous, so it keeps the glyph and gains a chalk edge.
+        SizedBox(
+          width: 44,
+          height: 44,
+          child: Semantics(
+            button: true,
+            label: 'Search the shelf',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onSearch,
+              child: ChalkBox(
+                seedKey: 'shelf-search',
+                padding: EdgeInsets.zero,
+                color: chalk.chalkDim,
+                child: const Center(
+                  child: Icon(Icons.search_rounded, size: 20),
                 ),
-            ],
+              ),
+            ),
           ),
         ),
-        const SizedBox(width: 14),
-        // Search was a 44px outlined square with a magnifier in it. A board has no
-        // outlined squares; the affordance was the icon, and the icon was already
-        // ambiguous, so it gets the word instead.
-        ChalkWord(label: 'find', selected: false, onTap: onSearch),
       ],
     );
   }
