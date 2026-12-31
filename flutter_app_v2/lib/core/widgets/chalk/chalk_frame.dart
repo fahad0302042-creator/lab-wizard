@@ -345,7 +345,7 @@ class ChalkStick extends StatelessWidget {
     // tray is one long stroke lying down, so it is drawn as one line, twice, the
     // way every other mark on this board is drawn.
     final stick = TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: length.clamp(16.0, 120.0)),
+      tween: Tween<double>(end: length.clamp(24.0, 140.0)),
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
       builder: (context, value, child) => SizedBox(

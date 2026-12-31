@@ -6,13 +6,11 @@ import '../../../app/providers.dart';
 import '../../../core/aurora_motion.dart';
 import '../../../core/error_text.dart';
 import '../../../core/sound/sound_service.dart';
-import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/chalk_theme.dart';
 import '../../../core/widgets/chalk/chalk_frame.dart';
 import '../../../core/widgets/chalk/chalk_marks.dart';
 import '../../../core/theme/aurora_theme.dart';
-import '../../../core/widgets/aurora.dart';
 import '../../../core/widgets/aurora_sheet.dart';
 import '../../copilot/presentation/copilot_screen.dart';
 import '../../inventory/domain/item_view.dart';
@@ -554,13 +552,13 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
             sticks: <ChalkStick>[
               ChalkStick(
                 color: palette.pink,
-                length: 14.0 + 7 * (counts[_StockFilter.empty] ?? 0).clamp(0, 4),
+                length: 34.0 + 8.0 * (counts[_StockFilter.empty] ?? 0).clamp(0, 4),
                 lit: (counts[_StockFilter.empty] ?? 0) > 0,
                 label: '${counts[_StockFilter.empty] ?? 0} empty',
               ),
               ChalkStick(
                 color: palette.yellow,
-                length: 14.0 + 7 * (counts[_StockFilter.low] ?? 0).clamp(0, 4),
+                length: 34.0 + 8.0 * (counts[_StockFilter.low] ?? 0).clamp(0, 4),
                 lit: (counts[_StockFilter.low] ?? 0) > 0,
                 label: '${counts[_StockFilter.low] ?? 0} low',
               ),
@@ -570,7 +568,7 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
               // three taps away in a settings page.
               ChalkStick(
                 color: state.stuckCount > 0 ? palette.pink : palette.blue,
-                length: 14.0,
+                length: 46.0,
                 lit: state.stuckCount > 0,
                 label: state.stuckCount > 0
                     ? '${state.stuckCount} refused'
@@ -640,9 +638,13 @@ class _FilterBar extends StatelessWidget {
             child: ChalkWord(
               label: '$label ${counts[value] ?? 0}',
               selected: value == filter,
-              color: switch (value) {
-                _StockFilter.low => chalk.yellow,
-                _StockFilter.empty => chalk.pink,
+              // Tone only where there is something to report. A pink 'empty 0'
+              // shouts a nil return and teaches the person to ignore pink, which
+              // is worse than no colour at all: the one colour that has to stop
+              // them mid-scroll is the one that says nothing here.
+              color: switch ((value, counts[value] ?? 0)) {
+                (_StockFilter.low, > 0) => chalk.yellow,
+                (_StockFilter.empty, > 0) => chalk.pink,
                 _ => null,
               },
               onTap: () {
