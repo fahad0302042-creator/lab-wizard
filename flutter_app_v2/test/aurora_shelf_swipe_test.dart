@@ -44,6 +44,20 @@ Widget _host(ValueChanged<int> onSwipe, {bool expanded = false}) => MaterialApp(
 );
 
 void main() {
+  // TEMPORARY, first test in the file so the CI comment prints it before the log
+  // cap bites: it reports what the row actually built, because the board is
+  // rendering no text at all and there is no exception to explain why.
+  testWidgets('what is on the board', (tester) async {
+    await tester.pumpWidget(_host((_) {}));
+    await tester.pumpAndSettle();
+    final found = find.byType(Text).evaluate();
+    final words = found
+        .map((e) => (e.widget as Text).data ?? '~')
+        .join('/')
+        .substring(0, 140);
+    fail('N=${found.length} W=$words');
+  });
+
   // The sign is the direction the finger travelled, so it is unchanged; what
   // changed is which verb sits behind it. Taking something off a shelf moves it
   // leftwards, putting something back comes rightwards.
