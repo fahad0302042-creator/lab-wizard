@@ -86,7 +86,11 @@ class _UsageBarsState extends State<UsageBars>
         const SizedBox(height: 2),
         Text(
           'Share of each item’s supply used this month.',
-          style: context.aside.copyWith(fontSize: 14),
+          style: ChalkType.written(
+            context.chalk,
+            size: ChalkType.small,
+            color: context.chalk.chalkDim,
+          ),
         ),
         const SizedBox(height: 12),
         AnimatedBuilder(
