@@ -292,8 +292,14 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                               ),
                               textInputAction: TextInputAction.done,
                               inputFormatters: <TextInputFormatter>[
+                                // r'[0-9].' is the character class [0-9] followed
+                                // by "any character" — a misplaced bracket. As an
+                                // allow-filter it keeps only spans matching
+                                // "digit then something", so typing 900 came out as
+                                // 90, and typing 9a was allowed. The class has to
+                                // close after the dot.
                                 FilteringTextInputFormatter.allow(
-                                  RegExp(r'[0-9].'),
+                                  RegExp(r'[0-9.]'),
                                 ),
                                 LengthLimitingTextInputFormatter(9),
                               ],
