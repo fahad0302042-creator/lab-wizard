@@ -9,7 +9,6 @@ import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen
 import 'package:lab_wizard_v2/features/history/presentation/history_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_dial_sheet.dart';
-import 'package:lab_wizard_v2/features/settings/presentation/settings_screen.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/item_view.dart';
 
