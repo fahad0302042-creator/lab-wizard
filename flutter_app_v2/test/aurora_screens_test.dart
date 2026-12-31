@@ -383,14 +383,15 @@ void main() {
 
     // _DemoInventory: 2 chemicals — one healthy, one empty, none low.
     expect(find.text('2 chemicals · 1 empty'), findsOneWidget);
-    // Each chip carries its own count (All, Healthy, Low, Empty).
-    expect(find.text('All'), findsOneWidget);
-    expect(find.text('Healthy'), findsOneWidget);
-    expect(find.text('Low'), findsOneWidget);
-    expect(find.text('Empty'), findsOneWidget);
+    // The filter row is written now, not segmented: four words with their counts
+    // in the sentence, and the one you are looking at underlined.
+    expect(find.text('all 2'), findsOneWidget);
+    expect(find.text('healthy 1'), findsOneWidget);
+    expect(find.text('low 0'), findsOneWidget);
+    expect(find.text('empty 1'), findsOneWidget);
 
-    // Filtering to Empty shows only the empty item and an honest header line.
-    await tester.tap(find.text('Empty'));
+    // Filtering to empty shows only the empty item and an honest header line.
+    await tester.tap(find.text('empty 1'));
     await tester.pumpAndSettle();
     expect(find.text('Sodium hydroxide'), findsOneWidget);
     expect(find.text('Hydrochloric acid'), findsNothing);

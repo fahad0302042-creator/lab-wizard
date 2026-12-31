@@ -339,15 +339,42 @@ class ChalkStick extends StatelessWidget {
     // is simply denser than a dusty one, and a dead one is the same mark with
     // most of its chalk swept away. Rule 2: no rounded container either, which
     // is why this is a drawn bar and not an `AnimatedContainer`.
+    // This used to be a `ChalkBar`, which is a hatched rectangle: correct for a
+    // bar of chalk seen end-on, wrong here, and at nine pixels tall it rendered as
+    // a scribble a few points wide — the thing the render showed me. A stick in a
+    // tray is one long stroke lying down, so it is drawn as one line, twice, the
+    // way every other mark on this board is drawn.
     final stick = TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: length),
+      tween: Tween<double>(end: length.clamp(16.0, 120.0)),
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
-      builder: (context, value, child) => ChalkBar(
-        seedKey: 'stick-${color.toARGB32()}',
+      builder: (context, value, child) => SizedBox(
         width: value,
-        height: 9,
-        color: lit ? color : color.withValues(alpha: .3),
+        height: 13,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            ChalkMark(
+              kind: ChalkKind.line,
+              seedKey: 'stick-${color.toARGB32()}',
+              color: lit ? color : color.withValues(alpha: .22),
+              width: 4.2,
+              inset: 1.5,
+              overshoot: 1.4,
+            ),
+            if (lit)
+              // A fresh stroke is denser than a dusty one. Two passes, offset by
+              // their own seeds, is what density looks like here — not a glow.
+              ChalkMark(
+                kind: ChalkKind.line,
+                seedKey: 'stick-${color.toARGB32()}/second',
+                color: color.withValues(alpha: .55),
+                width: 2.4,
+                inset: 3.4,
+                overshoot: 1.1,
+              ),
+          ],
+        ),
       ),
     );
     final labelled = label == null

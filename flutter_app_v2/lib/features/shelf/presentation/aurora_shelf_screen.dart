@@ -610,123 +610,53 @@ class _FilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final entries = <(_StockFilter, String)>[
-      (_StockFilter.all, 'All'),
-      (_StockFilter.healthy, 'Healthy'),
-      (_StockFilter.low, 'Low'),
-      (_StockFilter.empty, 'Empty'),
+    final chalk = context.chalk;
+    // Not a segmented control. The old bar was a rounded capsule with a gradient
+    // highlight that slid between four positions: a container, a glow and a
+    // machine's typography in one widget, which is most of what this design gave
+    // up. On a board you write the options and underline the one you mean, the way
+    // the nav words at the foot of the screen already do, and the count belongs in
+    // the sentence — "low 1", the way a person would jot it, not a superscript
+    // badge in a monospaced font nobody chose.
+    //
+    // The two options that can describe bad news keep their tone, because here the
+    // colour sits on a word that already says the thing. It is emphasis, not the
+    // signal: switch the board to marker mode and they still read.
+    const options = <(_StockFilter, String)>[
+      (_StockFilter.all, 'all'),
+      (_StockFilter.healthy, 'healthy'),
+      (_StockFilter.low, 'low'),
+      (_StockFilter.empty, 'empty'),
     ];
-    final index = entries.indexWhere((entry) => entry.$1 == filter);
     return Row(
       children: [
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              final segment = (width - 8) / entries.length;
-              return Container(
-                height: 44,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(22),
-                  color: Colors.white.withValues(alpha: .08),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: .17),
-                  ),
+          child: Wrap(
+            spacing: 18,
+            runSpacing: 4,
+            children: [
+              for (final (value, label) in options)
+                ChalkWord(
+                  label: '$label ${counts[value] ?? 0}',
+                  selected: value == filter,
+                  color: switch (value) {
+                    _StockFilter.low => chalk.yellow,
+                    _StockFilter.empty => chalk.pink,
+                    _ => null,
+                  },
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onFilter(value);
+                  },
                 ),
-                child: Stack(
-                  children: [
-                    AnimatedPositioned(
-                      duration: LabMotion.of(
-                        context,
-                        const Duration(milliseconds: 650),
-                      ),
-                      curve: Aurora.navPill,
-                      left: 4 + segment * index,
-                      top: 4,
-                      bottom: 4,
-                      width: segment,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          gradient: auroraGradient,
-                          
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        for (final (value, label) in entries)
-                          Expanded(
-                            child: Semantics(
-                              button: true,
-                              selected: value == filter,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  onFilter(value);
-                                },
-                                child: Center(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          label,
-                                          style: TextStyle(
-                                            fontFamily: 'ArchitectsDaughter',
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w500,
-                                            color: value == filter
-                                                ? Colors.white
-                                                : Colors.white
-                                                      .withValues(alpha: .75),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '${counts[value] ?? 0}',
-                                          style: TextStyle(
-                                            fontFamily: 'JetBrainsMono',
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: value == filter
-                                                ? Colors.white
-                                                    .withValues(alpha: .85)
-                                                : Colors.white
-                                                      .withValues(alpha: .55),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            },
+            ],
           ),
         ),
-        const SizedBox(width: 10),
-        SizedBox(
-          width: 44,
-          height: 44,
-          child: OutlinedButton(
-            onPressed: onSearch,
-            style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.zero,
-              backgroundColor: Colors.white.withValues(alpha: .08),
-              side: BorderSide(color: Colors.white.withValues(alpha: .17)),
-            ),
-            child: const Icon(Icons.search_rounded, size: 20),
-          ),
-        ),
+        const SizedBox(width: 14),
+        // Search was a 44px outlined square with a magnifier in it. A board has no
+        // outlined squares; the affordance was the icon, and the icon was already
+        // ambiguous, so it gets the word instead.
+        ChalkWord(label: 'find', selected: false, onTap: onSearch),
       ],
     );
   }
