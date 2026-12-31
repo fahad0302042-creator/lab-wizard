@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/sound/sound_service.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/chalk_theme.dart';
 import '../../../core/widgets/chalk/chalk_frame.dart';
 import '../../../core/widgets/chalk/chalk_marks.dart';

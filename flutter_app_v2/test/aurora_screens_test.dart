@@ -322,7 +322,7 @@ void main() {
               body: Center(
                 child: ElevatedButton(
                   onPressed: () =>
-                      showLogAmountSheet(context, _Hcl, mode: LogMode.restock),
+                      showLogAmountSheet(context, _hclBottle, mode: LogMode.restock),
                   child: const Text('open'),
                 ),
               ),
@@ -352,7 +352,7 @@ void main() {
             builder: (context) => Scaffold(
               body: Center(
                 child: ElevatedButton(
-                  onPressed: () => showLogAmountSheet(context, _Hcl),
+                  onPressed: () => showLogAmountSheet(context, _hclBottle),
                   child: const Text('open'),
                 ),
               ),
@@ -465,7 +465,7 @@ class _LoggedInventory extends InventoryController {
 
 /// The bottle the panel and the swipe tests run against: 450 mL of 500 mL left,
 /// so a use can be bounded and a restock has somewhere sensible to go.
-const _Hcl = ItemView(
+const _hclBottle = ItemView(
   id: 'hcl',
   kind: ItemKind.chemical,
   name: 'Hydrochloric acid',
@@ -485,7 +485,7 @@ Future<void> _oneRow(WidgetTester tester, ValueChanged<int> onSwipe) async {
         children: [
           AuroraShelfRow(
             index: 0,
-            item: _Hcl,
+            item: _hclBottle,
             expanded: false,
             onToggle: () {},
             onStep: (_) {},

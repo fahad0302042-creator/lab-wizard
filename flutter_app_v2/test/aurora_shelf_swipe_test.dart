@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lab_wizard_v2/core/theme/app_theme.dart';
+import 'package:lab_wizard_v2/core/theme/chalk_theme.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/item_view.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_row.dart';
@@ -18,7 +18,10 @@ const _item = ItemView(
 );
 
 Widget _host(ValueChanged<int> onSwipe, {bool expanded = false}) => MaterialApp(
-  theme: LabTheme.dark(),
+  // Chalk, because the row now draws its swipe feedback with chalk marks. A test host
+  // that is not the app's theme tests a configuration nobody can run — and it
+  // throws, which is the correct way to find out.
+  theme: ChalkTheme.dark(),
   home: Scaffold(
     body: ListView(
       children: [
