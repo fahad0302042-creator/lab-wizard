@@ -438,12 +438,24 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                         onFilter: (value) => setState(() => _filter = value),
                         onSearch: () => setState(() => _searching = true),
                       ),
-                      if (state.error != null || state.pendingCount > 0)
+                      // `unsynced`, not `pendingCount > 0`: a change that has run
+                      // out of retries is no longer pending, so gating on
+                      // pending alone would render no notice at all in exactly the
+                      // case that needs one.
+                      if (state.error != null || state.unsynced)
                         Padding(
                           padding: const EdgeInsets.only(top: 10),
                           child: _SyncNotice(
-                            pending: state.pendingCount > 0,
-                            message: state.pendingCount > 0
+                            // Stuck outranks pending: "4 waiting to upload" is a
+                            // reassurance, and it would be the wrong one if some
+                            // of those four have already been refused four times
+                            // each. Say the harder thing first.
+                            pending: state.unsynced,
+                            message: state.stuckCount > 0
+                                ? '${state.stuckCount} change'
+                                      '${state.stuckCount == 1 ? '' : 's'} '
+                                      'refused \u2014 not saved'
+                                : state.pendingCount > 0
                                 ? '${state.pendingCount} waiting to upload'
                                 : state.error!,
                           ),

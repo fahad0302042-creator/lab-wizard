@@ -399,6 +399,7 @@ class InventoryState {
     this.refreshing = false,
     this.fromCache = false,
     this.pendingCount = 0,
+    this.stuckCount = 0,
     this.error,
     this.lastUpdated,
   });
@@ -410,6 +411,20 @@ class InventoryState {
   final bool refreshing;
   final bool fromCache;
   final int pendingCount;
+
+  /// Changes the server has refused outright, so no amount of waiting will fix
+  /// them. Kept separate from [pendingCount] because "still trying" and "this
+  /// never saved" are different sentences to show a person.
+  final int stuckCount;
+
+  /// True when the server is missing something the user typed, whether the
+  /// upload is still being retried or has stopped being retried.
+  ///
+  /// This is what [fromCache] has to be measured against. Counting only
+  /// [pendingCount] there meant that once an operation exhausted its retries it
+  /// left the pending set, and the interface would then describe a screen holding
+  /// an unsaved change as freshly loaded from the server.
+  bool get unsynced => pendingCount + stuckCount > 0;
   final String? error;
   final DateTime? lastUpdated;
 
@@ -441,6 +456,7 @@ class InventoryState {
     bool? refreshing,
     bool? fromCache,
     int? pendingCount,
+    int? stuckCount,
     String? error,
     bool clearError = false,
     DateTime? lastUpdated,
@@ -452,6 +468,7 @@ class InventoryState {
     refreshing: refreshing ?? this.refreshing,
     fromCache: fromCache ?? this.fromCache,
     pendingCount: pendingCount ?? this.pendingCount,
+    stuckCount: stuckCount ?? this.stuckCount,
     // Errors persist until explicitly replaced or cleared, so an offline
     // notice doesn't vanish just because something else changed.
     error: clearError ? null : (error ?? this.error),
@@ -520,6 +537,7 @@ class InventoryController extends Notifier<InventoryState> {
       loading: loading,
       fromCache: snapshot.fromCache,
       pendingCount: snapshot.pendingCount,
+      stuckCount: snapshot.stuckCount,
       lastUpdated: DateTime.now(),
     );
   }
@@ -549,6 +567,7 @@ class InventoryController extends Notifier<InventoryState> {
         ...state.chemicals.where((value) => value.id != item.id),
       ],
       pendingCount: cached.pendingCount,
+      stuckCount: cached.stuckCount,
     );
   }
 
@@ -575,6 +594,7 @@ class InventoryController extends Notifier<InventoryState> {
         ...state.apparatus.where((value) => value.id != item.id),
       ],
       pendingCount: cached.pendingCount,
+      stuckCount: cached.stuckCount,
     );
   }
 
@@ -603,7 +623,8 @@ class InventoryController extends Notifier<InventoryState> {
                 .toList()
           : state.apparatus,
       pendingCount: cached.pendingCount,
-      fromCache: cached.pendingCount > 0,
+      stuckCount: cached.stuckCount,
+      fromCache: cached.unsyncedCount > 0,
     );
   }
 
@@ -664,7 +685,8 @@ class InventoryController extends Notifier<InventoryState> {
           : state.apparatus,
       logs: [log, ...state.logs.where((value) => value.id != log.id)],
       pendingCount: cached.pendingCount,
-      fromCache: cached.pendingCount > 0,
+      stuckCount: cached.stuckCount,
+      fromCache: cached.unsyncedCount > 0,
     );
     await _warnIfNowLow(view, after: nextQuantity);
     return log;
@@ -797,7 +819,8 @@ class InventoryController extends Notifier<InventoryState> {
           .map((value) => value.id == log.id ? fixed : value)
           .toList(),
       pendingCount: cached.pendingCount,
-      fromCache: cached.pendingCount > 0,
+      stuckCount: cached.stuckCount,
+      fromCache: cached.unsyncedCount > 0,
     );
   }
 

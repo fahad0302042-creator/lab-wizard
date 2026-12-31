@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/database/local_database.dart';
 import '../domain/models.dart';
+import '../domain/outbox.dart';
 
 class InventorySnapshot {
   const InventorySnapshot({
@@ -12,6 +13,7 @@ class InventorySnapshot {
     required this.logs,
     required this.pendingCount,
     required this.fromCache,
+    this.stuckCount = 0,
   });
 
   final List<Chemical> chemicals;
@@ -19,6 +21,16 @@ class InventorySnapshot {
   final List<ConsumptionLog> logs;
   final int pendingCount;
   final bool fromCache;
+
+  /// Changes the server has refused [outboxAttemptBudget] times.
+  ///
+  /// Kept apart from [pendingCount] because they need different sentences: a
+  /// pending change wants "syncing", a stuck one wants "this was never saved".
+  /// Together they are the whole outbox, and `pendingCount` alone is not.
+  final int stuckCount;
+
+  /// Anything at all that the server does not have yet.
+  int get unsyncedCount => pendingCount + stuckCount;
 }
 
 class InventoryRepository {
@@ -35,6 +47,7 @@ class InventoryRepository {
       local.loadRecords(userId, 'apparatus'),
       local.loadRecords(userId, 'log'),
       local.pendingCount(userId),
+      local.stuckCount(userId),
     ]);
     return InventorySnapshot(
       chemicals: (results[0] as List<Map<String, dynamic>>)
@@ -47,6 +60,7 @@ class InventoryRepository {
           .map(ConsumptionLog.fromMap)
           .toList(),
       pendingCount: results[3] as int,
+      stuckCount: results[4] as int,
       fromCache: true,
     );
   }
@@ -130,6 +144,7 @@ class InventoryRepository {
       apparatus: apparatus.map(Apparatus.fromMap).toList(),
       logs: logs.map(ConsumptionLog.fromMap).toList(),
       pendingCount: await local.pendingCount(userId),
+      stuckCount: await local.stuckCount(userId),
       fromCache: false,
     );
   }
@@ -444,6 +459,7 @@ class InventoryRepository {
       InventoryAction.breakage => currentQuantity + log.amount,
     };
     final table = log.itemType == ItemKind.chemical ? 'chemicals' : 'apparatus';
+    final delta = deltaForUndo(log.action, log.amount);
 
     try {
       if (remote == null) throw const _OfflineException();
@@ -459,9 +475,17 @@ class InventoryRepository {
           id: _uuid.v4(),
           userId: userId,
           type: 'undo_action',
-          payload: {
+          // A delta, never `restored`: the queue may be replayed hours after it
+          // was written, by which time the number the phone is showing here is a
+          // guess about the past, and writing it to the server would erase any
+          // restock made from another device in the meantime.
+          payload: <String, dynamic>{
+            'v': outboxPayloadVersion,
             'log': log.toMap(),
-            'restored_quantity': restored,
+            'item_id': log.itemId,
+            'item_type': log.itemType.name,
+            'delta_action': delta.action.name,
+            'delta_amount': delta.amount,
           },
           createdAt: DateTime.now(),
         ),
@@ -506,6 +530,12 @@ class InventoryRepository {
       newAmount: amount,
     );
     final table = log.itemType == ItemKind.chemical ? 'chemicals' : 'apparatus';
+    final delta = deltaForCorrection(
+      oldAction: log.action,
+      oldAmount: log.amount,
+      newAction: action,
+      newAmount: amount,
+    );
     final fields = <String, dynamic>{
       'action': action.name,
       'amount': amount,
@@ -535,7 +565,13 @@ class InventoryRepository {
             'item_id': log.itemId,
             'item_type': log.itemType.name,
             'fields': fields,
-            'quantity': corrected,
+            // Null when the edit does not move the quantity at all — a
+            // breakage rewritten as a consume of the same size. Then only the
+            // log row needs replaying, and no number is touched.
+            if (delta != null) ...<String, dynamic>{
+              'delta_action': delta.action.name,
+              'delta_amount': delta.amount,
+            },
           },
           createdAt: DateTime.now(),
         ),
@@ -580,66 +616,163 @@ class InventoryRepository {
     await local.deleteRecord(userId, type.name, id);
   }
 
+  /// Sends everything queued, oldest first, and returns what is still waiting.
+  ///
+  /// The queue is walked one *item* at a time rather than as a single flat list.
+  /// Two changes to the same bottle must be applied in the order they were made,
+  /// so a failure stops that bottle's chain — but it used to `break` out of the
+  /// whole loop, which meant one rejected operation anywhere in the outbox
+  /// silently stopped every other item from ever syncing again. With a retry
+  /// budget that nothing read, that combination is how a queue wedged forever
+  /// while the badge stayed a number nobody could explain.
   Future<int> syncPending(String userId) async {
     if (remote == null) return local.pendingCount(userId);
     final operations = await local.pendingOperations(userId);
-    for (final operation in operations) {
-      try {
-        if (operation.type == 'add_chemical') {
-          await remote!.from('chemicals').upsert(operation.payload);
-        } else if (operation.type == 'add_apparatus') {
-          await remote!.from('apparatus').upsert(operation.payload);
-        } else if (operation.type == 'inventory_action') {
-          await _applyRemoteAction(userId, operation.payload);
-        } else if (operation.type == 'correct_action') {
-          final fields = Map<String, dynamic>.from(
-            operation.payload['fields'] as Map,
-          );
-          final itemType = operation.payload['item_type'] as String;
-          final table = itemType == 'apparatus' ? 'apparatus' : 'chemicals';
-          await remote!
-              .from('consumption_logs')
-              .update(fields)
-              .eq('id', operation.payload['log_id'] as String);
-          await remote!
-              .from(table)
-              .update({'quantity': operation.payload['quantity']})
-              .eq('id', operation.payload['item_id'] as String);
-        } else if (operation.type == 'undo_action') {
-          final logMap = Map<String, dynamic>.from(
-            operation.payload['log'] as Map,
-          );
-          final log = ConsumptionLog.fromMap(logMap);
-          final table = log.itemType == ItemKind.chemical
-              ? 'chemicals'
-              : 'apparatus';
-          await remote!
-              .from(table)
-              .update({
-                'quantity': operation.payload['restored_quantity'],
-              })
-              .eq('id', log.itemId);
-          await remote!.from('consumption_logs').delete().eq('id', log.id);
-        } else if (operation.type == 'update_item') {
-          final table = operation.payload['item_type'] == 'chemical'
-              ? 'chemicals'
-              : 'apparatus';
-          await remote!
-              .from(table)
-              .update(
-                Map<String, dynamic>.from(operation.payload['changes'] as Map),
-              )
-              .eq('id', operation.payload['id']);
-        } else {
-          throw StateError('Unknown operation ${operation.type}');
+    for (final group in outboxGroups(operations)) {
+      for (final operation in group) {
+        try {
+          await _deliver(operation, userId);
+          await local.completeOperation(operation.id);
+        } catch (error) {
+          await local.markAttempt(operation.id, error);
+          break;
         }
-        await local.completeOperation(operation.id);
-      } catch (error) {
-        await local.markAttempt(operation.id, error);
-        break;
       }
     }
     return local.pendingCount(userId);
+  }
+
+  /// Everything the app will do on the user's behalf for one queued change.
+  Future<void> _deliver(
+    PendingOperation operation,
+    String userId,
+  ) async {
+    final payload = operation.payload;
+    switch (operation.type) {
+      case 'add_chemical':
+        await remote!.from('chemicals').upsert(payload);
+      case 'add_apparatus':
+        await remote!.from('apparatus').upsert(payload);
+      case 'inventory_action':
+        await _applyRemoteAction(userId, payload);
+      case 'update_item':
+        final table = payload['item_type'] == 'chemical'
+            ? 'chemicals'
+            : 'apparatus';
+        await remote!
+            .from(table)
+            .update(Map<String, dynamic>.from(payload['changes'] as Map))
+            .eq('id', payload['id']);
+      case 'undo_action':
+        await _replayUndo(payload);
+      case 'correct_action':
+        await _replayCorrect(payload);
+      default:
+        throw StateError('Unknown operation ${operation.type}');
+    }
+  }
+
+  Future<void> _replayUndo(Map<String, dynamic> payload) async {
+    final log = ConsumptionLog.fromMap(
+      Map<String, dynamic>.from(payload['log'] as Map),
+    );
+    final table = log.itemType == ItemKind.chemical
+        ? 'chemicals'
+        : 'apparatus';
+    // The log goes first, deliberately. Undo is two writes with no transaction
+    // across them, so the order decides what a retry does: apply the quantity and
+    // then fail to delete the log, and the next attempt reads the moved quantity,
+    // passes the compare-and-set, and credits the same amount a second time — a
+    // silent error that compounds on every retry. Delete the log first, and a
+    // retry re-deletes nothing (a no-op) and applies the delta exactly once. The
+    // leftover case is a log removed with the quantity not yet restored, which is
+    // recoverable: the payload still carries the amount, and Settings names it.
+    await remote!.from('consumption_logs').delete().eq('id', log.id);
+    // Derived from the log itself rather than from `payload['v']`, so a queue
+    // written before deltas existed replays correctly too: the log carries the
+    // action and the amount, which is all an inverse needs. Nothing on a phone
+    // has to be rewritten by an upgrade.
+    await _applyDelta(
+      table: table,
+      itemId: log.itemId,
+      delta: deltaForUndo(log.action, log.amount),
+    );
+  }
+
+  Future<void> _replayCorrect(Map<String, dynamic> payload) async {
+    final itemType = payload['item_type'] as String;
+    final table = itemType == 'apparatus' ? 'apparatus' : 'chemicals';
+    await remote!
+        .from('consumption_logs')
+        .update(Map<String, dynamic>.from(payload['fields'] as Map))
+        .eq('id', payload['log_id'] as String);
+    final action = payload['delta_action'];
+    final amount = payload['delta_amount'];
+    if (action is String && amount is num) {
+      await _applyDelta(
+        table: table,
+        itemId: payload['item_id'] as String,
+        delta: QuantityDelta(
+          InventoryAction.values.byName(action),
+          amount.toDouble(),
+        ),
+      );
+      return;
+    }
+    // A correction queued by an older build carries no `v`, only an absolute
+    // quantity, and it carries no old action or amount, so the delta cannot be
+    // recovered from it. Apply it as it was always applied. A *versioned* payload
+    // with no delta is the note-only edit above, and must not touch a quantity
+    // even if a `quantity` key ever appears in it for another reason. Once every
+    // phone in use has queued at least one correction, this branch has no readers.
+    final legacy = payload['quantity'];
+    if (legacy is num && payload['v'] == null) {
+      await remote!
+          .from(table)
+          .update({'quantity': legacy.toDouble()})
+          .eq('id', payload['item_id'] as String);
+    }
+  }
+
+  /// Applies a quantity change to whatever the server holds at replay time.
+  ///
+  /// Read, adjust, then write back only if the row still holds the value that was
+  /// read — the same compare-and-set the transactional RPC uses internally. If it
+  /// does not, another device moved this bottle while the phone was offline, so
+  /// the operation is retried against the new value rather than over it. A change
+  /// that would take the quantity below zero fails loudly instead of clamping:
+  /// an undo that quietly lands as a partial number is a ledger that no longer
+  /// balances, and `apply_inventory_action` raises rather than clamps too.
+  Future<void> _applyDelta({
+    required String table,
+    required String itemId,
+    required QuantityDelta delta,
+  }) async {
+    final client = remote!;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final row = await client
+          .from(table)
+          .select('quantity')
+          .eq('id', itemId)
+          .maybeSingle();
+      if (row == null) {
+        throw StateError('this item was deleted on another device');
+      }
+      final observed = _asNum(row['quantity']);
+      if (delta.effect < 0 && observed + delta.effect < -0.0001) {
+        throw StateError(
+          'only $observed left, and this change needs ${delta.amount}',
+        );
+      }
+      final updated = await client
+          .from(table)
+          .update({'quantity': observed + delta.effect})
+          .eq('id', itemId)
+          .eq('quantity', observed)
+          .select('id');
+      if (updated.isNotEmpty) return;
+    }
+    throw StateError('still changing on another device; will try again');
   }
 
   static List<Map<String, dynamic>> _mapList(dynamic value) => (value as List)
