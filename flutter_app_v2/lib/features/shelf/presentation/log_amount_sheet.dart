@@ -310,11 +310,19 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                                 ),
                               ),
                             ),
-                            ChalkMark(
-                              kind: ChalkKind.line,
-                              seedKey: 'amount-rule',
-                              color: chalk.chalk,
-                              width: 2.2,
+                            // A Column gives its children an unbounded height —
+                            // that is the whole point of one — so a ChalkMark put
+                            // directly in one resolves to infinity and throws in
+                            // layout. It needs a height like this one, or an
+                            // IntrinsicHeight around whatever holds it.
+                            SizedBox(
+                              height: 12,
+                              child: ChalkMark(
+                                kind: ChalkKind.line,
+                                seedKey: 'amount-rule',
+                                color: chalk.chalk,
+                                width: 2.2,
+                              ),
                             ),
                           ],
                         ),
