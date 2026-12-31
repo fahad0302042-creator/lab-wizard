@@ -293,10 +293,13 @@ app still runs Aurora while this settles.
 sandbox (`storage.googleapis.com` is blocked), so every claim above was checked
 by pushing to the PR and reading `flutter analyze` / `flutter test` output from
 GitHub Actions. `flutter analyze --fatal-infos` is clean and the suite is green
-there; `dart format` has still never been run on these files, so the formatting
-of hand-written Dart is the one thing in here that is convention rather than
-proof. The first build found 19 analyzer issues and 5 broken tests — all real,
-all mine; see the decisions below for what they taught.
+there — `222 tests passed`, including 67 for the chalk layer — with
+`flutter analyze --fatal-infos` reporting `No issues found!`. `dart format` is a
+non-blocking step in CI, so the formatting of hand-written Dart remains
+convention rather than proof. Across three builds the first real compile found
+19 analyzer issues and 7 broken tests. All of them were mine, and two were
+defects a reviewer would have called a design violation on sight; see the
+decisions below.
 
 ### Decisions the code locked in
 - **`chalkDim` is 62% alpha, not 50%.** At 50% it measures 4.34:1 on the green
@@ -321,6 +324,18 @@ all mine; see the decisions below for what they taught.
   contrast helper read `Color.r/.g/.b`, which on this SDK are *premultiplied*, so
   alpha was applied twice and 62% chalk scored 1.43:1 instead of its true
   ~5.8:1. A test that fails for the wrong reason is worse than no test.
+- **A banded mark is positioned by `box.top`, not by its own height.** The first
+  `chalkLinePath` centred on `box.height / 2` and discarded `box.top`. Every call
+  site passes a box starting at y=0 except the banded marks — so a strike-through
+  in a 40px row painted at y≈3.5, across the top of the name instead of through
+  it. The test that caught it was written as a sanity bound on wobble and found a
+  coordinate bug instead. Wobble is now also clamped to the band's height: a line
+  in a 3px strip cannot throw chalk 4px in either direction.
+- **One shared `chalkDim` is set by the weakest board.** At 50% alpha chalk
+  measures 4.31:1 on green and slate but 4.75:1 on the near-black night board,
+  which passes. Night flatters every colour, so "we checked contrast on all three
+  boards" is not the same as "we checked the board the user has". The test
+  measures the worst board, and requires 50% to fail it.
 - **Semantics tests scope to the widget under test.** `find.byType(Semantics)`
   also matches the nodes `Scaffold` and `Material` insert, so `tester.widget`
   throws "Too many elements" — and even when it resolves, it can prove the
