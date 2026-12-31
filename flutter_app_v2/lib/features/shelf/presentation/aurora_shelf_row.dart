@@ -5,6 +5,9 @@ import '../../../core/aurora_motion.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/aurora.dart';
+import '../../../core/theme/chalk_theme.dart';
+import '../../../core/widgets/chalk/chalk_frame.dart';
+import '../../../core/widgets/chalk/chalk_marks.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
 import '../../quicklog/domain/last_use.dart';
@@ -94,7 +97,12 @@ class AuroraShelfRow extends StatelessWidget {
         child: GlassCard(
           radius: 22,
           padding: EdgeInsets.zero,
-          tint: accent,
+          // Null, not `accent`. GlassCard draws a chalk rectangle when it is
+          // tinted, and a shelf of twenty boxed rows is the opposite of the
+          // design: on a board a list is separated by space and by the marks on
+          // the items that need them, not by enclosing everything. The accent is
+          // still used below, where it means something.
+          tint: null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -114,21 +122,11 @@ class AuroraShelfRow extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
                     child: Row(
                       children: [
-                        Container(
-                          width: 12,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: accent,
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withValues(alpha: .9),
-                                blurRadius: 10,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
+                        // The accent dot is gone. It was a coloured circle whose
+                        // colour was the only statement of an item's state, which
+                        // is the pattern the whole status system replaced: fine
+                        // items now carry no mark at all, and the two that need it
+                        // are underlined or struck through and say so in words.
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -136,22 +134,24 @@ class AuroraShelfRow extends StatelessWidget {
                               Row(
                                 children: [
                                   Flexible(
-                                    child: Text(
-                                      item.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: context.itemName.copyWith(
-                                        fontSize: 16,
-                                      ),
+                                    // IntrinsicWidth so the stroke ends where the
+                                    // name does, and loose fit because it still has
+                                    // to give way to a name longer than the row.
+                                    child: IntrinsicWidth(
+                                      child: _markedName(item.name, signal, signalColor),
                                     ),
                                   ),
                                   if (signal != StockSignal.fine) ...[
-                                    const SizedBox(width: 6),
-                                    _StateChip(
-                                      label: signal == StockSignal.empty
-                                          ? 'EMPTY'
-                                          : 'LOW',
+                                    const SizedBox(width: 8),
+                                    // Words, not a pill. The spec's exact vocabulary,
+                                    // lowercase, handwritten, because a board says
+                                    // 'gone!!!' rather than rendering a badge.
+                                    ChalkNote(
+                                      signal == StockSignal.empty
+                                          ? 'gone!!!'
+                                          : 'low!',
                                       color: signalColor,
+                                      size: 15,
                                     ),
                                   ],
                                 ],
@@ -181,10 +181,22 @@ class AuroraShelfRow extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          '${formatQuantity(item.quantity)} ${item.unit}',
-                          style: context.figure.copyWith(fontSize: 15),
-                        ),
+                        // The quantity of an empty item is the one number worth
+                        // circling: it is the thing the order list exists to fix.
+                        if (signal == StockSignal.empty)
+                          ChalkNumber(
+                            value: formatQuantity(item.quantity),
+                            unit: item.unit,
+                            seedKey: 'qty:${item.id}',
+                            color: signalColor,
+                            size: 17,
+                            mark: ChalkNumberMark.box,
+                          )
+                        else
+                          Text(
+                            '${formatQuantity(item.quantity)} ${item.unit}',
+                            style: context.figure.copyWith(fontSize: 15),
+                          ),
                         const SizedBox(width: 4),
                         AnimatedRotation(
                           turns: expanded ? .5 : 0,
@@ -293,33 +305,41 @@ class AuroraShelfRow extends StatelessWidget {
   }
 }
 
-class _StateChip extends StatelessWidget {
-  const _StateChip({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(99),
-        color: color.withValues(alpha: .22),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: 'JetBrainsMono',
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          letterSpacing: .8,
-          color: color,
-        ),
-      ),
-    );
-  }
+/// The shelf's name, carrying the mark its stock state earns.
+///
+/// Fine is plain chalk with no stroke at all — silence is the default state on a
+/// board, and a list where every row is decorated says nothing. Low gets a yellow
+/// double underline because it is a thing to act on soon. Empty strikes the name
+/// through in pink, which is how a lab board has always marked a bottle that is
+/// done: the item is still on the shelf as a record, and it is crossed off.
+Widget _markedName(String name, StockSignal signal, Color color) {
+  final label = Text(
+    name,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      fontFamily: 'ArchitectsDaughter',
+      fontSize: 16,
+      color: signal == StockSignal.empty
+          ? color.withValues(alpha: .72)
+          : null,
+    ),
+  );
+  return switch (signal) {
+    StockSignal.fine => label,
+    StockSignal.order => ChalkDoubleUnderline(
+      seedKey: 'low:$name',
+      color: color,
+      child: label,
+    ),
+    StockSignal.empty => ChalkStrike(
+      seedKey: 'gone:$name',
+      color: color,
+      child: label,
+    ),
+  };
 }
+
 
 class _StepButton extends StatelessWidget {
   const _StepButton({
@@ -374,7 +394,7 @@ class _StepButton extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontFamily: 'Outfit',
+                      fontFamily: 'ArchitectsDaughter',
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: Colors.white,

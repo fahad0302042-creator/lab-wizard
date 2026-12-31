@@ -41,9 +41,7 @@ const auroraSheetDecoration = BoxDecoration(
     colors: [Color(0xFF211F52), Color(0xFF15133A)],
   ),
   border: Border(top: BorderSide(color: Color(0x2EFFFFFF))),
-  boxShadow: [
-    BoxShadow(color: Color(0x66000000), blurRadius: 30, offset: Offset(0, -8)),
-  ],
+  
 );
 
 /// The glass panel behind a sheet's contents. [title] and [eyebrow] are

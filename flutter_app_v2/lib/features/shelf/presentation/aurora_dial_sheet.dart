@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../../core/widgets/chalk/chalk_marks.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -242,7 +243,7 @@ class _DialSheetState extends ConsumerState<_DialSheet> {
                     child: Text(
                       _symbol(item),
                       style: const TextStyle(
-                        fontFamily: 'Outfit',
+                        fontFamily: 'ArchitectsDaughter',
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF08071C),
@@ -259,7 +260,7 @@ class _DialSheetState extends ConsumerState<_DialSheet> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontFamily: 'Outfit',
+                            fontFamily: 'ArchitectsDaughter',
                             fontSize: 20,
                             fontWeight: FontWeight.w600,
                             color: Colors.white,
@@ -375,7 +376,7 @@ class _DialSheetState extends ConsumerState<_DialSheet> {
                     disabledBackgroundColor: Colors.white.withValues(alpha: .10),
                     disabledForegroundColor: Colors.white.withValues(alpha: .45),
                     textStyle: const TextStyle(
-                      fontFamily: 'Outfit',
+                      fontFamily: 'ArchitectsDaughter',
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
                     ),
@@ -451,13 +452,7 @@ class _SegmentedToggle extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
         color: const Color(0xFF1B1946),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .5),
-            blurRadius: 10,
-            offset: const Offset(5, 5),
-          ),
-        ],
+        
       ),
       child: Row(
         children: [
@@ -501,25 +496,19 @@ class _SegmentedToggle extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               color: selected ? const Color(0xFF26245C) : Colors.transparent,
-              boxShadow: selected
-                  ? [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: .45),
-                        blurRadius: 8,
-                        offset: const Offset(3, 3),
-                      ),
-                    ]
-                  : null,
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: selected ? accent : Colors.white.withValues(alpha: .75),
-              ),
-            ),
+            // The shadow this replaced was doing nothing a board can use, and
+            // taking it away left `selected` signalled by colour alone — which
+            // rule 3 forbids outright, in a control where picking the wrong
+            // quantity spends reagents. So the state now gets a stroke: an
+            // underline drawn under the label, in the accent it already wears.
+            child: selected
+                ? ChalkUnderline(
+                    seedKey: 'dial:$label',
+                    color: accent,
+                    child: _chipLabel(label, accent),
+                  )
+                : _chipLabel(label, null),
           ),
         ),
       ),
@@ -562,14 +551,7 @@ class _TankPreview extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           color: const Color(0xFF16143B),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: .55),
-              blurRadius: 12,
-              offset: const Offset(5, 5),
-              spreadRadius: -2,
-            ),
-          ],
+          
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(24),
@@ -705,13 +687,7 @@ class _DialKnob extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: const Color(0xFF1B1946),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: .55),
-                        blurRadius: 16,
-                        offset: const Offset(6, 6),
-                      ),
-                    ],
+                    
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -730,7 +706,7 @@ class _DialKnob extends StatelessWidget {
                       Text(
                         amount,
                         style: TextStyle(
-                          fontFamily: 'Outfit',
+                          fontFamily: 'ArchitectsDaughter',
                           fontSize: face * .31,
                           height: 1,
                           fontWeight: FontWeight.w600,
@@ -742,7 +718,7 @@ class _DialKnob extends StatelessWidget {
                       Text(
                         unit,
                         style: TextStyle(
-                          fontFamily: 'Outfit',
+                          fontFamily: 'ArchitectsDaughter',
                           fontSize: 13,
                           color: Colors.white.withValues(alpha: .75),
                         ),
@@ -849,3 +825,15 @@ class _DialPainter extends CustomPainter {
       oldDelegate.accent != accent ||
       oldDelegate.dragging != dragging;
 }
+
+/// The dial chip's label, so the selected and unselected states differ only by
+/// the stroke drawn under them.
+Widget _chipLabel(String label, Color? accent) => Text(
+  label,
+  style: TextStyle(
+    fontFamily: 'ArchitectsDaughter',
+    fontSize: 15,
+    fontWeight: FontWeight.w500,
+    color: accent ?? Colors.white.withValues(alpha: .75),
+  ),
+);

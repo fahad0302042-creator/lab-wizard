@@ -8,6 +8,8 @@ import '../../../core/error_text.dart';
 import '../../../core/sound/sound_service.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/chalk_theme.dart';
+import '../../../core/widgets/chalk/chalk_frame.dart';
 import '../../../core/theme/aurora_theme.dart';
 import '../../../core/widgets/aurora.dart';
 import '../../../core/widgets/aurora_sheet.dart';
@@ -332,6 +334,7 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
   @override
   Widget build(BuildContext context) {
     final lab = context.lab;
+    final palette = context.chalk;
     final state = ref.watch(inventoryProvider);
     final items = _items(state);
     final all = _shelf(state);
@@ -533,17 +536,50 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
             ],
           ),
         ),
-        if (_undo != null)
-          Positioned(
-            left: 18,
-            right: 18,
-            bottom: 108,
-            child: _UndoToast(
-              log: _undo!,
-              onUndo: _undoLast,
-              onDismiss: () => setState(() => _undo = null),
-            ),
+        // There is no snackbar here any more. The spec is explicit: undo on a
+        // board is an object, not an interruption — the eraser lying in the tray,
+        // in the same place on every visit, inert when there is nothing to undo.
+        //
+        // The toast was worse on both counts. It expired on a timer, so an undo
+        // missed while reading the list was simply gone, and it floated over the
+        // shelf it was talking about. The tray is static, and the sticks beside it
+        // carry the shelf's own counts, so the same row of chalk also answers
+        // 'how bad is it' without a second read of the list.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 92,
+          child: ChalkTray(
+            sticks: <ChalkStick>[
+              ChalkStick(
+                color: palette.pink,
+                length: 14.0 + 7 * (counts[_StockFilter.empty] ?? 0).clamp(0, 4),
+                lit: (counts[_StockFilter.empty] ?? 0) > 0,
+                label: '${counts[_StockFilter.empty] ?? 0} empty',
+              ),
+              ChalkStick(
+                color: palette.yellow,
+                length: 14.0 + 7 * (counts[_StockFilter.low] ?? 0).clamp(0, 4),
+                lit: (counts[_StockFilter.low] ?? 0) > 0,
+                label: '${counts[_StockFilter.low] ?? 0} low',
+              ),
+              // The blue stick is the sync state, and it lights pink on the same
+              // refusal the settings screen names: a change the server rejected
+              // four times has to be visible where the shelf is used, not only
+              // three taps away in a settings page.
+              ChalkStick(
+                color: state.stuckCount > 0 ? palette.pink : palette.blue,
+                length: 14.0,
+                lit: state.stuckCount > 0,
+                label: state.stuckCount > 0
+                    ? '${state.stuckCount} refused'
+                    : 'synced',
+              ),
+            ],
+            onUndo: _undo == null ? null : _undoLast,
+            undoEnabled: _undo != null,
           ),
+        ),
       ],
     );
   }
@@ -613,14 +649,7 @@ class _FilterBar extends StatelessWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(18),
                           gradient: auroraGradient,
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF7C3AED)
-                                  .withValues(alpha: .45),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
+                          
                         ),
                       ),
                     ),
@@ -646,7 +675,7 @@ class _FilterBar extends StatelessWidget {
                                         Text(
                                           label,
                                           style: TextStyle(
-                                            fontFamily: 'Outfit',
+                                            fontFamily: 'ArchitectsDaughter',
                                             fontSize: 13,
                                             fontWeight: FontWeight.w500,
                                             color: value == filter
@@ -730,7 +759,7 @@ class _SyncNotice extends StatelessWidget {
             child: Text(
               message,
               style: TextStyle(
-                fontFamily: 'Outfit',
+                fontFamily: 'ArchitectsDaughter',
                 fontSize: 12.5,
                 color: context.lab.ink,
               ),
@@ -738,60 +767,6 @@ class _SyncNotice extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _UndoToast extends StatelessWidget {
-  const _UndoToast({
-    required this.log,
-    required this.onUndo,
-    required this.onDismiss,
-  });
-
-  final ConsumptionLog log;
-  final VoidCallback onUndo;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final isUse = log.action != InventoryAction.restock;
-    return GestureDetector(
-      onTap: onDismiss,
-      child: GlassCard(
-      radius: 22,
-      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-      child: Row(
-        children: [
-          Icon(
-            isUse ? Icons.remove_rounded : Icons.add_rounded,
-            size: 17,
-            color: isUse ? context.lab.berry : context.lab.sage,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Logged ${formatQuantity(log.amount)} ${log.action.name}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: 'Outfit',
-                fontSize: 13,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: onUndo,
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.white,
-              minimumSize: const Size(0, 38),
-            ),
-            child: const Text('Undo'),
-          ),
-        ],
-      ),
-    ),
     );
   }
 }

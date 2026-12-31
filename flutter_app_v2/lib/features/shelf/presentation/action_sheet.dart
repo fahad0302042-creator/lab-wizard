@@ -214,7 +214,7 @@ class _ActionSheetState extends ConsumerState<_ActionSheet> {
                             ? (item.isChemical ? 'Log use' : 'Log breakage')
                             : 'Restock',
                         style: TextStyle(
-                          fontFamily: 'Outfit',
+                          fontFamily: 'ArchitectsDaughter',
                           fontSize: 30,
                           height: 1,
                           fontWeight: FontWeight.w700,
@@ -298,7 +298,7 @@ class _ActionSheetState extends ConsumerState<_ActionSheet> {
                   icon: const Icon(Icons.event_outlined, size: 17),
                   label: Text(
                     DateFormat('d MMM').format(_date),
-                    style: const TextStyle(fontFamily: 'Outfit', fontSize: 18),
+                    style: const TextStyle(fontFamily: 'ArchitectsDaughter', fontSize: 18),
                   ),
                 ),
                 const Spacer(),

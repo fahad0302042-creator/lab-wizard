@@ -583,7 +583,7 @@ class _AuroraQuickLogScreenState extends ConsumerState<AuroraQuickLogScreen>
                     Text(
                       '${_staged.length}',
                       style: const TextStyle(
-                        fontFamily: 'Outfit',
+                        fontFamily: 'ArchitectsDaughter',
                         fontSize: 22,
                         height: 1.1,
                         fontWeight: FontWeight.w600,
@@ -837,7 +837,7 @@ class _HintChip extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontFamily: 'Outfit',
+              fontFamily: 'ArchitectsDaughter',
               fontSize: 12,
               fontWeight: FontWeight.w500,
               color: color,
@@ -989,7 +989,7 @@ class _LedgerRow extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontFamily: 'Outfit',
+                fontFamily: 'ArchitectsDaughter',
                 fontSize: 13,
                 color: Colors.white,
               ),
@@ -1151,13 +1151,7 @@ class _CardDeck extends StatelessWidget {
                   border: Border.all(
                     color: Colors.white.withValues(alpha: .10),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: .35),
-                      blurRadius: 22,
-                      offset: const Offset(0, 12),
-                    ),
-                  ],
+                  
                 ),
               ),
             ),
@@ -1296,13 +1290,7 @@ class _CardFace extends StatelessWidget {
             ),
             borderRadius: BorderRadius.circular(34),
             border: Border.all(color: Colors.white.withValues(alpha: .16)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: .45),
-                blurRadius: 34,
-                offset: const Offset(0, 18),
-              ),
-            ],
+            
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1332,7 +1320,7 @@ class _CardFace extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontFamily: 'Outfit',
+                                fontFamily: 'ArchitectsDaughter',
                                 fontSize: compact ? 38 : 48,
                                 height: 1.05,
                                 fontWeight: FontWeight.w600,
@@ -1419,7 +1407,7 @@ class _CardFace extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontFamily: 'Outfit',
+                          fontFamily: 'ArchitectsDaughter',
                           fontSize: compact ? 18 : 21,
                           fontWeight: FontWeight.w600,
                           color: Colors.white,
@@ -1455,7 +1443,7 @@ class _CardFace extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontFamily: 'Outfit',
+                                fontFamily: 'ArchitectsDaughter',
                                 fontSize: 11.5,
                                 color: Colors.white.withValues(alpha: .7),
                               ),
@@ -1482,7 +1470,7 @@ class _CardFace extends StatelessWidget {
                                       Text(
                                         formatQuantity(remaining),
                                         style: TextStyle(
-                                          fontFamily: 'Outfit',
+                                          fontFamily: 'ArchitectsDaughter',
                                           fontSize: compact ? 25 : 32,
                                           height: 1,
                                           fontWeight: FontWeight.w600,
@@ -1496,7 +1484,7 @@ class _CardFace extends StatelessWidget {
                                       Text(
                                         'pcs',
                                         style: TextStyle(
-                                          fontFamily: 'Outfit',
+                                          fontFamily: 'ArchitectsDaughter',
                                           fontSize: 11.5,
                                           color: Colors.white.withValues(
                                             alpha: .78,
@@ -1520,7 +1508,7 @@ class _CardFace extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontFamily: 'Outfit',
+                          fontFamily: 'ArchitectsDaughter',
                           fontSize: 12,
                           color: Colors.white.withValues(alpha: .78),
                         ),
@@ -1611,7 +1599,7 @@ class _Stamp extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontFamily: 'Outfit',
+          fontFamily: 'ArchitectsDaughter',
           fontSize: 26,
           fontWeight: FontWeight.w700,
           letterSpacing: 1.5,
@@ -1980,13 +1968,7 @@ class _BenchGlobeState extends State<_BenchGlobe>
                 borderRadius: BorderRadius.circular(30),
                 color: const Color(0xFF171540),
                 border: Border.all(color: Colors.white.withValues(alpha: .16)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: .45),
-                    blurRadius: 30,
-                    offset: const Offset(0, 16),
-                  ),
-                ],
+                
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(30),
@@ -2073,13 +2055,7 @@ class _GlobePlate extends StatelessWidget {
             ],
           ),
           border: Border.all(color: Colors.white.withValues(alpha: .12)),
-          boxShadow: [
-            BoxShadow(
-              color: accent.withValues(alpha: .25),
-              blurRadius: 24,
-              offset: const Offset(0, 10),
-            ),
-          ],
+          
         ),
       ),
     );
@@ -2126,7 +2102,7 @@ class _GlobeFace extends StatelessWidget {
                 child: Text(
                   _symbol(item),
                   style: const TextStyle(
-                    fontFamily: 'Outfit',
+                    fontFamily: 'ArchitectsDaughter',
                     fontSize: 42,
                     height: 1.05,
                     fontWeight: FontWeight.w600,
@@ -2174,7 +2150,7 @@ class _GlobeFace extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontFamily: 'Outfit',
+                    fontFamily: 'ArchitectsDaughter',
                     fontSize: 20,
                     fontWeight: FontWeight.w600,
                     color: Colors.white,
@@ -2205,7 +2181,7 @@ class _GlobeFace extends StatelessWidget {
                               Text(
                                 formatQuantity(item.quantity),
                                 style: const TextStyle(
-                                  fontFamily: 'Outfit',
+                                  fontFamily: 'ArchitectsDaughter',
                                   fontSize: 28,
                                   height: 1,
                                   fontWeight: FontWeight.w600,
@@ -2219,7 +2195,7 @@ class _GlobeFace extends StatelessWidget {
                               Text(
                                 'pcs',
                                 style: TextStyle(
-                                  fontFamily: 'Outfit',
+                                  fontFamily: 'ArchitectsDaughter',
                                   fontSize: 11,
                                   color: Colors.white.withValues(alpha: .78),
                                 ),
@@ -2239,7 +2215,7 @@ class _GlobeFace extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontFamily: 'Outfit',
+                    fontFamily: 'ArchitectsDaughter',
                     fontSize: 12,
                     color: Colors.white.withValues(alpha: .78),
                   ),
@@ -2293,13 +2269,7 @@ class _ActionButton extends StatelessWidget {
               shape: BoxShape.circle,
               color: Colors.white.withValues(alpha: .08),
               border: Border.all(color: Colors.white.withValues(alpha: .17)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: .25),
-                  blurRadius: 22,
-                  offset: const Offset(0, 10),
-                ),
-              ],
+              
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -2309,7 +2279,7 @@ class _ActionButton extends StatelessWidget {
                   label,
                   maxLines: 1,
                   style: TextStyle(
-                    fontFamily: 'Outfit',
+                    fontFamily: 'ArchitectsDaughter',
                     fontSize: 11,
                     height: 1.1,
                     fontWeight: FontWeight.w600,
@@ -2382,15 +2352,6 @@ class _CommitButton extends StatelessWidget {
               border: Border.all(
                 color: Colors.white.withValues(alpha: primary ? .2 : .14),
               ),
-              boxShadow: primary && enabled
-                  ? [
-                      BoxShadow(
-                        color: const Color(0xFF7C3AED).withValues(alpha: .45),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
-                    ]
-                  : null,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -2416,7 +2377,7 @@ class _CommitButton extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: 'Outfit',
+                      fontFamily: 'ArchitectsDaughter',
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: primary ? Colors.white : const Color(0xFFB4B2D8),
@@ -2464,7 +2425,7 @@ class _RoundUndoToast extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontFamily: 'Outfit',
+                  fontFamily: 'ArchitectsDaughter',
                   fontSize: 13,
                   color: Colors.white,
                 ),

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../motion.dart';
 import '../theme/app_theme.dart';
+import 'chalk/chalk_frame.dart';
+import 'chalk/chalk_marks.dart';
 
 /// Aurora Bento surfaces: the drifting glow behind the page and the frosted
 /// glass card that sits on top of it.
@@ -202,10 +204,26 @@ class _AuroraPainter extends CustomPainter {
       oldDelegate.intensity != intensity;
 }
 
-/// A frosted glass card in the Aurora style.
+/// A group of content on the board.
 ///
-/// [frosted] turns on the real `BackdropFilter`. Leave it off inside lists and
-/// use [tint] to colour the card (the bento tiles pass their own accent).
+/// This is the class the whole Aurora look ran through: eleven call sites across
+/// Home, the shelf and Quick log, every one of them a translucent white gradient
+/// with a 28px radius, a hairline border, a 28px drop shadow and — when [frosted]
+/// was set — a real `BackdropFilter` blur. That is three of the design's seven
+/// rules broken inside a single widget, which is also why fixing it here rather
+/// than at the call sites is the whole point: the screens keep their layout, and
+/// the surface underneath them changes once.
+///
+/// There are no cards on a blackboard. Content is grouped by proximity and by a
+/// drawn rule; when a group genuinely needs enclosing, it gets a chalk rectangle,
+/// traced twice and overshooting its corners. [tint] is the only signal that
+/// survives, because colour is meaning and a tinted group is a group the app is
+/// telling you something about.
+///
+/// [radius] and [frosted] remain in the signature so the eleven call sites did
+/// not have to be rewritten to compile, and both are now ignored. They are the
+/// two things a reviewer would expect to still work here, so the honesty is in
+/// this comment rather than in a parameter nobody can see through.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     required this.child,
@@ -233,36 +251,17 @@ class GlassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tintColor = tint;
-    final gradient = LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        if (tintColor != null)
-          Color.alphaBlend(
-            tintColor.withValues(alpha: .38),
-            Colors.white.withValues(alpha: .04),
-          )
-        else
-          Colors.white.withValues(alpha: .10),
-        Colors.white.withValues(alpha: .05),
-      ],
-    );
-
-    Widget surface = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: gradient,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: Colors.white.withValues(alpha: .17)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .28),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Padding(padding: padding, child: child),
-    );
+    Widget surface = tintColor == null
+        ? Padding(padding: padding, child: child)
+        : ChalkBox(
+            // Keyed on the tint rather than on the child, so two groups washed
+            // with the same accent do not draw with an identical wobble and start
+            // reading as a stamped pattern.
+            seedKey: 'glass:${tintColor.toARGB32()}',
+            color: tintColor.withValues(alpha: .85),
+            padding: padding,
+            child: child,
+          );
 
     if (minHeight != null) {
       surface = ConstrainedBox(
@@ -271,21 +270,18 @@ class GlassCard extends StatelessWidget {
       );
     }
 
-    if (frosted) {
-      surface = ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: surface,
-        ),
-      );
-    }
-
+    // `frosted` used to put a real BackdropFilter blur in front of this widget.
+    // It is gone rather than emulated: a blurred rectangle is only legible as
+    // depth-ordering when there is something behind it to blur, and the board is
+    // one flat surface, so the effect cost a full-screen offstage render pass per
+    // card to produce a smear. Mid-range phones were the reason the file already
+    // warned against using it inside lists.
     if (onTap != null) {
       surface = Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(radius),
+          // No radius: the chalk rectangle it would have clipped to is drawn by
+          // ChalkBox and does not follow a clip path anyway.
           onTap: onTap,
           child: surface,
         ),
@@ -304,12 +300,23 @@ class GlassCard extends StatelessWidget {
   }
 }
 
-/// The violet→cyan accent gradient used on the nav indicator, rings and the
-/// primary action.
+
+
+/// The accent fill used by the weekly bars, the rings and the segmented
+/// indicator.
+///
+/// It used to be violet→cyan, the signature of the old skin, and it is kept as a
+/// shared constant rather than rewritten at each site for the same reason it was
+/// introduced: changing it here removes the neon from three screens at once. The
+/// tones are now chalk dust over board, so a filled bar reads as a swept patch of
+/// chalk rather than as a light source.
 const auroraGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFFA78BFA), Color(0xFF22D3EE)],
+  // 0xEB is 92%: chalk at the strength it has left on the board after the second
+  // pass, then the dust-grey it fades to. Both are ARGB constants, because this is
+  // a const and `.withValues()` would have taken the constness away.
+  colors: [Color(0xEBF1EFE4), Color(0xFFB9C4BC)],
 );
 
 /// A round gradient badge with initials — the avatar in a screen header.
@@ -328,18 +335,12 @@ class AuroraAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: auroraGradient,
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF7C3AED).withValues(alpha: .45),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontFamily: 'Outfit',
+          fontFamily: 'ArchitectsDaughter',
           fontSize: size * .34,
           fontWeight: FontWeight.w600,
           color: const Color(0xFF08071C),

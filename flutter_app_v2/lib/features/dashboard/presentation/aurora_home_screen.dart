@@ -1037,12 +1037,7 @@ class _ActivityRow extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: color,
-                    boxShadow: [
-                      BoxShadow(
-                        color: color.withValues(alpha: .8),
-                        blurRadius: 8,
-                      ),
-                    ],
+                    
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1052,7 +1047,7 @@ class _ActivityRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontFamily: 'Outfit',
+                      fontFamily: 'ArchitectsDaughter',
                       fontSize: 13.5,
                       color: Colors.white,
                     ),
@@ -1383,7 +1378,7 @@ class _BentoTile extends StatelessWidget {
 }
 
 TextStyle _tileLabel(BuildContext context) => TextStyle(
-  fontFamily: 'Outfit',
+  fontFamily: 'ArchitectsDaughter',
   fontSize: 13,
   fontWeight: FontWeight.w500,
   color: Colors.white.withValues(alpha: .85),
@@ -1416,7 +1411,7 @@ class _StockHero extends StatelessWidget {
                     builder: (context, value) => Text(
                       '${value.round()}',
                       style: const TextStyle(
-                        fontFamily: 'Outfit',
+                        fontFamily: 'ArchitectsDaughter',
                         fontSize: 34,
                         height: 1,
                         fontWeight: FontWeight.w600,
@@ -1429,7 +1424,7 @@ class _StockHero extends StatelessWidget {
                   Text(
                     '% stocked',
                     style: TextStyle(
-                      fontFamily: 'Outfit',
+                      fontFamily: 'ArchitectsDaughter',
                       fontSize: 11,
                       color: Colors.white.withValues(alpha: .75),
                     ),
@@ -1491,9 +1486,7 @@ class _LegendRow extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: color,
-            boxShadow: [
-              BoxShadow(color: color.withValues(alpha: .7), blurRadius: 8),
-            ],
+            
           ),
         ),
         const SizedBox(width: 9),
@@ -1501,7 +1494,7 @@ class _LegendRow extends StatelessWidget {
           child: Text(
             label,
             style: const TextStyle(
-              fontFamily: 'Outfit',
+              fontFamily: 'ArchitectsDaughter',
               fontSize: 14,
               color: Colors.white,
             ),
@@ -1510,7 +1503,7 @@ class _LegendRow extends StatelessWidget {
         Text(
           '$value',
           style: const TextStyle(
-            fontFamily: 'Outfit',
+            fontFamily: 'ArchitectsDaughter',
             fontSize: 19,
             fontWeight: FontWeight.w600,
             color: Colors.white,
@@ -1583,7 +1576,7 @@ class _Counter extends StatelessWidget {
           builder: (context, v) => Text(
             '${v.round()}$suffix',
             style: const TextStyle(
-              fontFamily: 'Outfit',
+              fontFamily: 'ArchitectsDaughter',
               fontSize: 48,
               height: 1,
               fontWeight: FontWeight.w600,
@@ -1597,7 +1590,7 @@ class _Counter extends StatelessWidget {
         Text(
           caption,
           style: TextStyle(
-            fontFamily: 'Outfit',
+            fontFamily: 'ArchitectsDaughter',
             fontSize: 12,
             color: Colors.white.withValues(alpha: .75),
           ),
@@ -1622,7 +1615,7 @@ class _ApparatusCounter extends StatelessWidget {
           builder: (context, v) => Text(
             '${v.round()}',
             style: const TextStyle(
-              fontFamily: 'Outfit',
+              fontFamily: 'ArchitectsDaughter',
               fontSize: 44,
               height: 1,
               fontWeight: FontWeight.w600,
@@ -1647,7 +1640,7 @@ class _ApparatusCounter extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontFamily: 'Outfit',
+                  fontFamily: 'ArchitectsDaughter',
                   fontSize: 12,
                   color: Colors.white.withValues(alpha: .75),
                 ),
@@ -1728,7 +1721,7 @@ class _MostUsed extends StatelessWidget {
           child: Text(
             initials,
             style: const TextStyle(
-              fontFamily: 'Outfit',
+              fontFamily: 'ArchitectsDaughter',
               fontSize: 17,
               fontWeight: FontWeight.w600,
               color: Colors.white,
@@ -1782,7 +1775,7 @@ class _Activity extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontFamily: 'Outfit',
+                        fontFamily: 'ArchitectsDaughter',
                         fontSize: 13,
                         color: Colors.white,
                       ),

@@ -435,14 +435,17 @@ class _Eraser extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.chalk;
+    // 86, not 62: the label used to sit on top of the felt, which in the render
+    // read as a smudge over a smudge. The body keeps its width and the word gets
+    // clear board to the right of it.
     return SizedBox(
-      width: 62,
+      width: 86,
       height: 30,
       child: Stack(
         children: <Widget>[
           Positioned(
             left: 0,
-            right: 8,
+            right: 32,
             top: 2,
             bottom: 6,
             child: DecoratedBox(
@@ -472,7 +475,7 @@ class _Eraser extends StatelessWidget {
           ),
           Positioned(
             right: 0,
-            bottom: 1,
+            bottom: 5,
             child: Text(
               'undo',
               style: ChalkType.hand(

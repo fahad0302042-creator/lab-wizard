@@ -912,14 +912,7 @@ class _MicButtonState extends State<_MicButton>
                 border: Border.all(
                   color: listening ? lab.sage : lab.hair,
                 ),
-                boxShadow: [
-                  if (glow > 0)
-                    BoxShadow(
-                      color: lab.sage.withValues(alpha: .18 + .18 * glow),
-                      blurRadius: 4 + 12 * glow,
-                      spreadRadius: 1 + 4 * glow,
-                    ),
-                ],
+                
               ),
               child: Icon(
                 listening ? Icons.graphic_eq_rounded : Icons.mic_none_rounded,
