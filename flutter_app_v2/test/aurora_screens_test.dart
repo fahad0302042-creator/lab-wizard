@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lab_wizard_v2/app/app.dart';
 import 'package:lab_wizard_v2/app/home_tabs.dart';
 import 'package:lab_wizard_v2/app/providers.dart';
 import 'package:lab_wizard_v2/core/theme/app_theme.dart';
@@ -102,7 +101,12 @@ Widget _host(
   ],
   child: MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: LabTheme.dark(),
+    // The chalk theme, because that is what the app installs now. It carries
+    // `LabPalette` alongside `ChalkPalette`, so every screen still reading
+    // `context.lab` works here unchanged — and the ones that have moved to chalk
+    // widgets get the palette they require instead of throwing. Hosting a test
+    // under the old theme would mean testing a configuration nobody can run.
+    theme: ChalkTheme.dark(),
     home: Scaffold(body: child),
   ),
 );
