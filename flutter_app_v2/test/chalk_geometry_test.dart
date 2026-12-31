@@ -93,8 +93,8 @@ void main() {
     });
 
     test('a degenerate box draws nothing instead of throwing', () {
-      expect(chalkRectPath(Rect.fromLTWH(0, 0, 2, 2), 5), isTrue));
-      expect(chalkEllipsePath(Rect.fromLTWH(0, 0, 1, 1), 5), isTrue));
+      expect(chalkIsEmpty(chalkRectPath(Rect.fromLTWH(0, 0, 2, 2), 5)), isTrue);
+      expect(chalkIsEmpty(chalkEllipsePath(Rect.fromLTWH(0, 0, 1, 1), 5)), isTrue);
     });
 
     test('an ellipse is deterministic and finite', () {
@@ -134,14 +134,14 @@ void main() {
     });
 
     test('an empty box draws nothing rather than producing NaN', () {
-      expect(chalkTallyPath(Rect.zero, 9, 5), isTrue));
+      expect(chalkIsEmpty(chalkTallyPath(Rect.zero, 9, 5)), isTrue);
     });
   });
 
   group('write-on animation', () {
     test('progress 1 is the whole mark, progress 0 is nothing', () {
       final path = chalkRectPath(Rect.fromLTWH(0, 0, 100, 50), 12);
-      expect(chalkPartial(path, 0), isTrue));
+      expect(chalkIsEmpty(chalkPartial(path, 0)), isTrue);
       expect(
         chalkLength(chalkPartial(path, 1)),
         closeTo(chalkLength(path), 0.5),
@@ -181,7 +181,7 @@ void main() {
     });
 
     test('a zero-area hatch is empty, not a crash', () {
-      expect(chalkHatchPath(Rect.zero, 5), isTrue));
+      expect(chalkIsEmpty(chalkHatchPath(Rect.zero, 5)), isTrue);
     });
 
     test('an arrow flips with its direction', () {
