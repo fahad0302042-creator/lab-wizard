@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lab_wizard_v2/app/providers.dart';
+import 'package:lab_wizard_v2/core/theme/app_theme.dart';
 import 'package:lab_wizard_v2/core/theme/chalk_theme.dart';
 import 'package:lab_wizard_v2/core/widgets/chalk/chalk_frame.dart';
 import 'package:lab_wizard_v2/core/widgets/chalk/chalk_marks.dart';

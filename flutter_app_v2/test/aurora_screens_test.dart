@@ -325,6 +325,10 @@ void main() {
     // The armed state does not leak to the other rows.
     expect(find.text('sure?'), findsNothing);
   });
+
+}
+
+
 /// Events on three different days, one of them for an item that is gone. The
 /// deleted id is the point: `consumption_logs` rows survive their item, so the list
 /// has to show them rather than drop the user's history at render time.
@@ -403,6 +407,4 @@ class _LoggedInventory extends InventoryController {
       logs: state.logs.where((value) => value.id != log.id).toList(),
     );
   }
-}
-
 }
