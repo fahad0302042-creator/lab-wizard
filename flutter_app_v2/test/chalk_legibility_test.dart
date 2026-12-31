@@ -168,6 +168,31 @@ Future<void> _open(WidgetTester tester, Widget screen) async {
   await tester.pumpAndSettle();
 }
 
+/// What the widget tree says about a piece of text that produced no pixels:
+/// the colour it asked for, and the opacity of everything it is nested in. The
+/// colour alone is not the answer — a `Colors.white` figure with no ink means
+/// something between it and the board is swallowing it — so the whole chain goes
+/// into the message and the failure reads as a diagnosis instead of a mystery.
+String _explain(WidgetTester tester, Finder handle) {
+  final element = tester.element(handle);
+  final style = handle.evaluate().first.widget is RichText
+      ? (handle.evaluate().first.widget as RichText).text.style
+      : null;
+  final asked = style?.color ?? DefaultTextStyle.of(element).style.color;
+  final paint = <String>[
+    'colour ${asked == null ? "inherited" : "#${asked.toARGB32().toRadixString(16).padLeft(8, "0")}"}',
+    'alpha ${asked == null ? "?" : asked.a.toStringAsFixed(2)}',
+  ];
+  for (final ancestor in find.ancestor(of: handle, matching: find.byType(Opacity)).evaluate()) {
+    paint.add('opacity ${(ancestor.widget as Opacity).opacity.toStringAsFixed(2)}');
+  }
+  for (final ancestor in find.ancestor(of: handle, matching: find.byType(Transform)).evaluate()) {
+    final matrix = (ancestor.widget as Transform).transform;
+    paint.add('offset ${matrix.getTranslation().x.round()},${matrix.getTranslation().y.round()}');
+  }
+  return paint.join(', ');
+}
+
 /// Reports every piece of text on screen that has no ink in its own box.
 Future<void> _expectAllInk(WidgetTester tester, String screen) async {
   final found = find.byType(RichText);
@@ -177,7 +202,7 @@ Future<void> _expectAllInk(WidgetTester tester, String screen) async {
   }
 
   // Layout first, while the tree is still ours to walk.
-  final pending = <(String, Rect)>[];
+  final pending = <(String, Rect, String)>[];
   final offenders = <String>[];
   for (var n = 0; n < count; n++) {
     final handle = found.at(n);
@@ -196,17 +221,18 @@ Future<void> _expectAllInk(WidgetTester tester, String screen) async {
       // Off the board entirely. Normal for a scrolled list, not a legibility bug.
       continue;
     }
-    pending.add((text, box));
+    pending.add((text, box, _explain(tester, handle)));
   }
 
   final shot = await _shoot(tester);
-  for (final (text, box) in pending) {
+  for (final (text, box, why) in pending) {
     final range = shot.spread(box);
     if (range < 30) {
       offenders.add(
         '"$text" has no ink in its own '
-        '${box.width.round()}x${box.height.round()} box '
-        '(brightness spans ${range.toStringAsFixed(1)} of 255)',
+        '${box.width.round()}x${box.height.round()} box at '
+        '(${box.left.round()},${box.top.round()}) — '
+        'brightness spans ${range.toStringAsFixed(1)} of 255; $why',
       );
     }
   }
