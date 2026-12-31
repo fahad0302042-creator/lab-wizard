@@ -81,6 +81,12 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # The offline database tests run sqflite against the desktop SQLite
+      # library instead of a phone. Installing the linker name is what lets them
+      # execute here rather than only on a device.
+      - name: Install SQLite for the database tests
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-dev
+
       - name: Report formatting
         continue-on-error: true
         run: dart format --output=none --set-exit-if-changed lib test > "$RUNNER_TEMP/format.txt" 2>&1
