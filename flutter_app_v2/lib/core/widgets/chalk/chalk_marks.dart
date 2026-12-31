@@ -708,10 +708,13 @@ class ChalkTick extends StatelessWidget {
 /// flat `Container`. It sits above the board and below the content, is never
 /// animated, and disappears entirely in marker mode.
 class ChalkGrain extends StatelessWidget {
-  const ChalkGrain({super.key, this.blendMode = BlendMode.plus});
+  const ChalkGrain({super.key});
 
-  final BlendMode blendMode;
-
+  // There is deliberately no BlendMode here. `BoxDecoration.backgroundBlendMode`
+  // asserts unless a colour or gradient is present, and even then it composites
+  // the decoration's background, never the `DecorationImage` — so the only blend
+  // it could have named was one that would never have reached the dust. The tile
+  // carries its own alpha, and the `Opacity` above is the strength control.
   @override
   Widget build(BuildContext context) {
     final palette = context.chalk;
@@ -721,9 +724,8 @@ class ChalkGrain extends StatelessWidget {
       child: Opacity(
         opacity: opacity,
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            backgroundBlendMode: blendMode,
-            image: const DecorationImage(
+          decoration: const BoxDecoration(
+            image: DecorationImage(
               image: AssetImage('assets/images/chalk_grain.png'),
               repeat: ImageRepeat.repeat,
             ),

@@ -318,22 +318,19 @@ class ChalkStick extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stick = AnimatedContainer(
+    // Rule 4: no glow. So "lit" cannot mean a shadow — on a board a fresh stroke
+    // is simply denser than a dusty one, and a dead one is the same mark with
+    // most of its chalk swept away. Rule 2: no rounded container either, which
+    // is why this is a drawn bar and not an `AnimatedContainer`.
+    final stick = TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: length),
       duration: const Duration(milliseconds: 180),
-      width: length,
-      height: 9,
-      decoration: BoxDecoration(
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => ChalkBar(
+        seedKey: 'stick-${color.toARGB32()}',
+        width: value,
+        height: 9,
         color: lit ? color : color.withValues(alpha: .3),
-        borderRadius: BorderRadius.circular(2),
-        boxShadow: lit
-            ? <BoxShadow>[
-                BoxShadow(
-                  color: color.withValues(alpha: .28),
-                  blurRadius: 7,
-                  spreadRadius: .5,
-                ),
-              ]
-            : null,
       ),
     );
     final labelled = label == null
