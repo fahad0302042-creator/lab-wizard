@@ -253,40 +253,6 @@ Future<void> _setUpView(WidgetTester tester) async {
   addTearDown(tester.view.reset);
 }
 
-/// The app's theme with the bundled Outfit face as the base, so the copy is
-/// legible in a golden (the test environment has no system sans).
-///
-/// Button labels are the exception: the app leaves them on the theme's font,
-/// and a test has no device font — they would render as a row of boxes. They
-/// are swapped onto Outfit here, and nowhere else.
-ThemeData _themeForShots(ThemeData base) {
-  ButtonStyle? relabel(ButtonStyle? style) => style?.copyWith(
-    textStyle: const WidgetStatePropertyAll<TextStyle?>(
-      TextStyle(fontFamily: 'Outfit', fontSize: 13, fontWeight: FontWeight.w600),
-    ),
-  );
-  return base.copyWith(
-    textTheme: base.textTheme.apply(fontFamily: 'Outfit'),
-    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: 'Outfit'),
-    filledButtonTheme: FilledButtonThemeData(
-      style: relabel(base.filledButtonTheme.style),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: relabel(base.textButtonTheme.style),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: relabel(base.outlinedButtonTheme.style),
-    ),
-  );
-}
-
-/// Chalk theme for the renders.
-///
-/// `_themeForShots` cannot be used here: it rewrites the whole text theme onto
-/// Outfit, which would erase the exact thing these shots exist to show. Only
-/// button labels are moved off the missing device font, because a Material
-/// button that inherits the theme's handwritten face at 13px is illegible on a
-/// board and illegible in a golden.
 ThemeData _chalkForShots(ChalkBoard skin, {bool marker = false}) {
   final base = ChalkTheme.dark(skin: skin, markerMode: marker);
   WidgetStateProperty<TextStyle?> label() =>
