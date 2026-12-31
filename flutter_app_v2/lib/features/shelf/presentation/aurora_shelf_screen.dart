@@ -575,7 +575,13 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                     : 'synced',
               ),
             ],
-            onUndo: _undo == null ? null : _undoLast,
+            // Always handed a callback, enabled only when there is something to
+            // undo. `onUndo: _undo == null ? null : _undoLast` used to remove the
+            // eraser entirely between edits, which quietly destroyed the whole
+            // point of the tray: an affordance that appears only when it works is
+            // an affordance nobody learns. It is furniture in a fixed place, and
+            // it dims rather than vanishes.
+            onUndo: _undoLast,
             undoEnabled: _undo != null,
           ),
         ),

@@ -350,7 +350,57 @@ decisions below.
   throws "Too many elements" — and even when it resolves, it can prove the
   framework's announcement rather than ours.
 
-### Phase 2 — next
-Shelf and Today, converted for real, then `app.dart` moves to
-`ChalkTheme.dark()` with `ChalkBackdrop`. Nothing is rewired until those two
-screens are chalk-native, because half-chalk-half-glass is worse than either.
+### Phase 2a/2b — landed
+`app.dart` runs `ChalkTheme.dark()` with `ChalkBackdrop` in `MaterialApp.builder`,
+and the bottom rail is `ChalkNav`. The bridge (`LabPalette` installed beside
+`ChalkPalette`) is what let roughly a hundred screens that read `context.lab`
+survive the switch untouched, and it is also a trap: the bridge maps the Aurora
+tokens onto board colours, so `lab.bone` is now *the board itself*. Any text that
+was light-on-dark by way of `lab.bone` is invisible. Use `chalk` for chalk, not
+`bone`.
+
+### Phase 2c — the shelf, and the rules it wrote
+
+- **Silence is a state.** A fine item carries no mark at all. Low is a yellow
+  double underline under the name plus the word `low!`; empty strikes the name
+  through in pink, boxes the quantity and says `gone!!!`. Each state is a shape
+  *and* a word, so marker mode and colour-blindness both still read. The accent
+  dot and the `LOW`/`EMPTY` pill are deleted — a coloured circle whose colour was
+  the only statement of a state is exactly what rule 3 retired.
+- **Tone follows the count.** A zero never wears an alarm colour. `empty 0` in pink
+  teaches a person to ignore pink, which is worse than having no pink at all. This
+  governs the shelf's filter words, the tray's sticks and Home's legend, and it is
+  the reason all three look like one system.
+- **The tray is the undo.** No snackbars, no toasts: the eraser sits in the tray in
+  one fixed place and *is always there*, dimmed when there is nothing to undo. An
+  affordance that appears only when it works is an affordance nobody learns — the
+  toast this replaced expired on a timer, so an undo missed while reading the list
+  was simply lost. The sticks beside it carry the shelf's own counts: empty, low,
+  and the changes the server refused.
+- **`ChalkWord` needs bounded cells.** It draws its underline with
+  `Positioned(left: 11, right: 11)` inside a `Stack`, which has no width to resolve
+  against when a `Wrap` hands it unbounded space. Use it in `Expanded` cells, as
+  `ChalkNav` does, or give it a width.
+
+### Phase 2d — what a render taught about checking
+
+The `aurora_home.png` render came out as a violet field with a header poking
+through, and I called it a `GlassCard` regression. It was the harness: those shots
+still wrapped their screens in the old `AuroraBackdrop`, which paints its gradient
+*over* its child. Three rules came out of being wrong about that in public:
+
+- **The harness must composite the way the app does.** The board now comes from
+  `MaterialApp.builder` in the screenshots too. A host that layers differently is
+  not a preview of the app.
+- **`flutter test` has no fonts.** A glyph with no face is drawn as a filled box in
+  the text colour, so a 48pt `1` becomes a solid white square covering its own
+  rect. Every pixel test must load the faces first — one list, in
+  `test/font_fixture.dart`, shared with the goldens. `MaterialIcons` is in it for
+  the same reason: without it every `Icon` is a rectangle and looks like a design
+  decision.
+- **A screen is not done until something has looked at it.** `test/chalk_legibility_test.dart`
+  rasterizes Home, the shelf and Quick log inside the app's real stack and requires
+  ink inside each string's own bounding box, reporting the colour asked for, the
+  opacity chain and whether the failure is "nothing painted" or "brighter than the
+  word behind it". Unit tests find `Sodium hydroxide` in the tree; the tree is not
+  the pixels, and 237 green tests coexisted with a blank screen for two weeks.

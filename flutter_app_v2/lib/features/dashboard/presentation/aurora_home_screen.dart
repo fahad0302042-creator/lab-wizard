@@ -1485,8 +1485,11 @@ class _LegendRow extends StatelessWidget {
           height: 10,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: color,
-            
+            // A row that counts zero keeps its key colour at dust strength rather
+            // than shouting green at '0 healthy'. Same rule the shelf's filter
+            // words now follow: tone follows the number, so the tone means
+            // something when it appears.
+            color: value > 0 ? color : color.withValues(alpha: .22),
           ),
         ),
         const SizedBox(width: 9),
@@ -1502,12 +1505,14 @@ class _LegendRow extends StatelessWidget {
         ),
         Text(
           '$value',
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'ArchitectsDaughter',
             fontSize: 19,
             fontWeight: FontWeight.w600,
-            color: Colors.white,
-            fontFeatures: [FontFeature.tabularFigures()],
+            color: value > 0
+                ? Colors.white
+                : Colors.white.withValues(alpha: .4),
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],
