@@ -206,11 +206,20 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ChalkMark(
-                    kind: ChalkKind.line,
-                    seedKey: 'sheet-rule',
-                    color: chalk.hairline,
-                    width: 2,
+                  // Given a height. Every other mark in the app sits inside a
+                  // bounded box, but this one is a direct child of a Column in a
+                  // scroll view, and ChalkMark resolves to constraints.biggest
+                  // there — infinity — which makes RenderCustomPaint throw and
+                  // takes the whole sheet, plus two unrelated tests that run after
+                  // it in the same file, down with it.
+                  SizedBox(
+                    height: 10,
+                    child: ChalkMark(
+                      kind: ChalkKind.line,
+                      seedKey: 'sheet-rule',
+                      color: chalk.hairline,
+                      width: 2,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   // Which way this swipe went, spelled out — the row can be swiped

@@ -127,7 +127,11 @@ jobs:
             if [ -s "$RUNNER_TEMP/test.txt" ]; then
               grep -E "::group::.*\(failed\)" "$RUNNER_TEMP/test.txt" | head -30
               echo "----- why -----"
-              grep -A 22 -E "::group::.*\(failed\)" "$RUNNER_TEMP/test.txt" | head -c 13000
+              # 40 lines, because Flutter's dump ends with "The relevant error-
+              # causing widget was:" and the widget's own name and file:line, and
+              # that is the part that actually names the culprit. At 22 lines it
+              # was still being cut off.
+              grep -A 40 -E "::group::.*\(failed\)" "$RUNNER_TEMP/test.txt" | head -c 16000
               echo "----- tail -----"
             fi
             tail -c 18000 "$RUNNER_TEMP/test.txt" 2>/dev/null || echo "no output"
