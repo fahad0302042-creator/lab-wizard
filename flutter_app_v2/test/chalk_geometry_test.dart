@@ -1,4 +1,4 @@
-import 'dart:ui' show Offset, Path, Rect;
+import 'dart:ui' show Path, Rect;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lab_wizard_v2/core/widgets/chalk/chalk_geometry.dart';
@@ -93,8 +93,8 @@ void main() {
     });
 
     test('a degenerate box draws nothing instead of throwing', () {
-      expect(chalkRectPath(Rect.fromLTWH(0, 0, 2, 2), 5).isEmpty, isTrue);
-      expect(chalkEllipsePath(Rect.fromLTWH(0, 0, 1, 1), 5).isEmpty, isTrue);
+      expect(chalkRectPath(Rect.fromLTWH(0, 0, 2, 2), 5), isTrue));
+      expect(chalkEllipsePath(Rect.fromLTWH(0, 0, 1, 1), 5), isTrue));
     });
 
     test('an ellipse is deterministic and finite', () {
@@ -109,7 +109,7 @@ void main() {
   group('tallies', () {
     test('zero uses draw nothing', () {
       expect(
-        chalkTallyPath(Rect.fromLTWH(0, 0, 120, 30), 0, 5).isEmpty,
+        chalkIsEmpty(chalkTallyPath(Rect.fromLTWH(0, 0, 120, 30), 0, 5)),
         isTrue,
       );
     });
@@ -134,14 +134,14 @@ void main() {
     });
 
     test('an empty box draws nothing rather than producing NaN', () {
-      expect(chalkTallyPath(Rect.zero, 9, 5).isEmpty, isTrue);
+      expect(chalkTallyPath(Rect.zero, 9, 5), isTrue));
     });
   });
 
   group('write-on animation', () {
     test('progress 1 is the whole mark, progress 0 is nothing', () {
       final path = chalkRectPath(Rect.fromLTWH(0, 0, 100, 50), 12);
-      expect(chalkPartial(path, 0).isEmpty, isTrue);
+      expect(chalkPartial(path, 0), isTrue));
       expect(
         chalkLength(chalkPartial(path, 1)),
         closeTo(chalkLength(path), 0.5),
@@ -181,7 +181,7 @@ void main() {
     });
 
     test('a zero-area hatch is empty, not a crash', () {
-      expect(chalkHatchPath(Rect.zero, 5).isEmpty, isTrue);
+      expect(chalkHatchPath(Rect.zero, 5), isTrue));
     });
 
     test('an arrow flips with its direction', () {

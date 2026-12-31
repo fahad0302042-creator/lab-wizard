@@ -159,10 +159,10 @@ class ChalkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     var path = _path(size);
-    if (path.isEmpty) return;
+    if (chalkIsEmpty(path)) return;
     if (progress < 1) {
       path = chalkPartial(path, progress);
-      if (path.isEmpty) return;
+      if (chalkIsEmpty(path)) return;
     }
 
     final primary = ui.Paint()
@@ -239,8 +239,12 @@ class _ChalkWriteInState extends State<ChalkWriteIn>
   @override
   void initState() {
     super.initState();
-    if (widget.animate) _controller = AnimationController(vsync: this, duration: widget.duration)
-      ..forward();
+    if (widget.animate) {
+      _controller = AnimationController(
+        vsync: this,
+        duration: widget.duration,
+      )..forward();
+    }
   }
 
   @override
@@ -415,6 +419,7 @@ class ChalkStrike extends StatelessWidget {
     band: 7,
     bandOffset: .46,
     wobble: 1.9,
+    animate: false,
     child: child,
   );
 }

@@ -66,14 +66,15 @@ double _contrast(Color foreground, Color background) {
 }
 
 /// What a translucent chalk colour actually looks like once it is on the board.
-/// Chalk is semi-transparent by nature, so contrast has to be measured against
-/// the composited result — never against the raw colour.
-Color _composite(Color foreground, Color background) => Color.fromARGB(
-  0xFF,
-  (foreground.r * foreground.a + background.r * (1 - foreground.a)).round().clamp(0, 255),
-  (foreground.g * foreground.a + background.g * (1 - foreground.a)).round().clamp(0, 255),
-  (foreground.b * foreground.a + background.b * (1 - foreground.a)).round().clamp(0, 255),
-);
+///
+/// This uses the framework's own [Color.alphaBlend] rather than mixing the
+/// channels by hand. The first version of this helper read `Color.r/.g/.b`, and
+/// on this SDK those are *premultiplied* — so alpha got applied twice and every
+/// translucent colour measured around 1.4:1 instead of its real ~5.8:1. The
+/// numbers below are only trustworthy because the blending is done in one place
+/// the framework owns.
+Color _composite(Color foreground, Color background) =>
+    Color.alphaBlend(foreground, background);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

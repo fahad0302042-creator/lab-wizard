@@ -356,3 +356,16 @@ double chalkLength(Path path) {
   }
   return total;
 }
+
+/// Whether a path will paint nothing.
+///
+/// `Path` has no `isEmpty` getter, and `getBounds().isEmpty` would be wrong
+/// here: a single horizontal chalk line has a real length and a height of
+/// about zero, so a bounds test would throw away every underline. Emptiness is
+/// asked of the metrics instead — a path with no contours has none.
+bool chalkIsEmpty(Path path) {
+  for (final _ in path.computeMetrics()) {
+    return false;
+  }
+  return true;
+}

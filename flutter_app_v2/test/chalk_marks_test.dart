@@ -16,7 +16,7 @@ void main() {
   group('marks render', () {
     testWidgets('a box draws around its child and keeps it hit-testable', (
       tester,
-    ) {
+    ) async {
       var taps = 0;
       await tester.pumpWidget(
         _board(
@@ -37,7 +37,7 @@ void main() {
 
     testWidgets('a strike-through does not block the row underneath', (
       tester,
-    ) {
+    ) async {
       var taps = 0;
       await tester.pumpWidget(
         _board(

@@ -318,7 +318,6 @@ class ChalkStick extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.chalk;
     final stick = AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       width: length,
@@ -395,7 +394,7 @@ class ChalkTray extends StatelessWidget {
         children: <Widget>[
           for (final stick in sticks) ...<Widget>[stick, const SizedBox(width: 9)],
           const Spacer(),
-          if (trailing != null) trailing!,
+          ?trailing,
           if (onUndo != null)
             Semantics(
               button: true,
