@@ -493,7 +493,8 @@ class _ItemSheetState extends ConsumerState<_ItemSheet>
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete this item?'),
         content: Text(
-          '${item.name} and everything logged against it will be removed.',
+          'Remove ${item.name} from the shelf? Its past entries stay in the '
+          'Log and in reports.',
         ),
         actions: [
           TextButton(

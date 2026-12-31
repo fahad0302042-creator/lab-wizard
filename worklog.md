@@ -38,3 +38,26 @@ Stage Summary:
 - Mock data layer isolated in lib/store.ts — Supabase swap is a drop-in replacement of method bodies, no consumer changes needed
 - All spec rules respected: apparatus has no QR/condition, no seed data, Kalam for data-bearing text, Caveat reserved for display, hatched fills + restrained decoration (tape on ~1/3, margin notes only on <50% stock), dark mode is warm variant not flat invert, print output clean/functional
 - Files: globals.css (design system), lib/{types,store,utils}.ts, components/notebook/{icons,primitives,modal}.tsx, components/{bottom-nav,theme-provider}.tsx, components/screens/{auth,dashboard,chemicals,apparatus,scanner,reports,settings}-screen.tsx, components/modals/{chemical,apparatus}-modals.tsx, app/{layout,page}.tsx
+
+---
+Task ID: 2
+Agent: main (super-z)
+Task: Make the lab's records unlosable — audit the v2 Flutter app and the web app for anything that could delete, overwrite, double-apply, or silently strand a consumption log, and fix it.
+
+Work Log:
+- Removed the log cascade on item delete, both clients: `flutter_app_v2` `deleteItem()` no longer deletes `consumption_logs`, and the web `deleteChemical`/`deleteApparatus` no longer filter that item's history out of the store. The schema already keeps logs independent of items (item_id has no foreign key), which is what makes "an event survives its item" possible; the clients were working against it
+- Removed the web "clear month" action and its `clearMonth` store method: it deleted a whole month of logs from the database and every device, with no copy left to print or re-derive. Reports are a view over the log, never its owner
+- Fixed undo/correction double-apply across the online→queued handoff: both are two server writes (log row + quantity) with no transaction across them, so a dropped connection used to queue a replay of the half that had already landed. Each half is now recorded in the queued operation (`quantity_written`, `log_written`, `delta_written` via `LocalDatabase.markProgress`) and a replay finishes the change instead of repeating it
+- Undo replay deletes the log first and skips the delta when the shelf was already restored; correction replay verifies the entry still exists (an undone entry is left alone rather than moving a quantity no log explains) and never credits a delta twice
+- Outbox: a connectivity failure no longer consumes a retry attempt. Offline is not a rejection, so a long stretch without signal could previously march the whole queue into "stuck" and stop syncing it
+- Refresh protection now covers *stuck* operations too (not just retryable ones), and protects the `log` payload of a queued undo, suppressing logs an offline undo removed so a pull-to-refresh cannot resurrect them
+- `undoAction` now refreshes the pending/stuck counters and `fromCache` after queueing; Settings gained "Retry refused changes" wired to `stuckOperations`/`retryOperation`, so a change the server refused can be re-queued instead of only being reported
+- Quantity shown after a log is read from the saved row (`cachedQuantity`) instead of re-derived by local arithmetic, so the screen and the ledger cannot disagree after a write from another device
+- Low-stock notifications use a stable FNV-1a id (`stableNotificationId`) instead of `String.hashCode`, which is randomized per process in Dart and therefore could not replace or cancel yesterday's notification after a restart
+- `isConnectivityError` moved to `core/error_text.dart` and checks exception types first, keeping the string fallback for wrapped errors; `friendlyError` and both controller error paths use it, so a server error is no longer reported to the user as "still offline"
+- Added `test/connectivity_and_notification_ids_test.dart`
+
+Stage Summary:
+- Nothing in either client deletes a consumption log except undo (which puts the quantity back and is itself reversible by re-logging) — deletes are now confined to items
+- Data safety over polish: no visual redesign in this pass, only the paths that could lose or double-count a record
+- Not verifiable in this sandbox: no Flutter/Dart SDK, so `flutter analyze` / `flutter test` / `dart format` could not run here — CI (format, analyze --fatal-infos, test, goldens) is the validation path

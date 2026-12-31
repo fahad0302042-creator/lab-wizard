@@ -7,6 +7,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+/// A stable 31-bit notification id for [key].
+///
+/// `String.hashCode` is randomized per Dart process, so an id derived from it
+/// cannot cancel or replace yesterday's low-stock notification after a restart.
+/// FNV-1a is deterministic across runs and stays clear of the daily reminder's
+/// reserved id of 90001.
+int stableNotificationId(String key) {
+  var hash = 0x811c9dc5;
+  for (final codeUnit in key.codeUnits) {
+    hash = (hash ^ codeUnit) * 0x01000193;
+    hash &= 0xffffffff;
+  }
+  // 1000–80999: clear of the daily reminder's 90001 and of id 0.
+  return (hash & 0x7fffffff) % 80000 + 1000;
+}
+
 /// Phone notifications, kept in one place.
 ///
 /// The only thing the app sends today is a low-stock warning — and only when a

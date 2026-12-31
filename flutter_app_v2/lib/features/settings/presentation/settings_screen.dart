@@ -245,6 +245,16 @@ class SettingsScreen extends ConsumerWidget {
             ),
             style: TextStyle(fontSize: 13, height: 1.5, color: lab.soft),
           ),
+          if (inventory.stuckCount > 0) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: inventory.refreshing
+                  ? null
+                  : ref.read(inventoryProvider.notifier).retryStuck,
+              icon: const Icon(Icons.replay, size: 17),
+              label: const Text('Retry refused changes'),
+            ),
+          ],
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: inventory.refreshing
