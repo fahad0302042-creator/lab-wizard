@@ -12,10 +12,9 @@ import '../../../core/widgets/chalk/chalk_frame.dart';
 import '../../../core/widgets/chalk/chalk_marks.dart';
 import '../../../core/theme/aurora_theme.dart';
 import '../../../core/widgets/aurora_sheet.dart';
-import '../../copilot/presentation/copilot_screen.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
-import '../../quicklog/domain/last_use.dart';
+import '../../inventory/domain/last_use.dart';
 import '../../reports/presentation/order_plan_screen.dart';
 import '../../session/presentation/session_screen.dart';
 import 'aurora_add_item_sheet.dart';
@@ -278,16 +277,6 @@ class _AuroraStockScreenState extends ConsumerState<AuroraStockScreen> {
                 onTap: () {
                   Navigator.pop(sheetContext);
                   openSession(context);
-                },
-              ),
-              AuroraMenuTile(
-                icon: Icons.mic_none_rounded,
-                title: 'Say what you used',
-                subtitle: 'Speak or type a sentence — it logs it',
-                accent: const Color(0xFFFB7185),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  Navigator.of(context).push(CopilotScreen.route());
                 },
               ),
               AuroraMenuTile(

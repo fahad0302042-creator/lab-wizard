@@ -12,7 +12,7 @@ import '../core/widgets/chalk/chalk_frame.dart';
 import '../features/auth/presentation/auth_screen.dart';
 import '../features/dashboard/presentation/aurora_home_screen.dart';
 import '../features/inventory/domain/models.dart';
-import '../features/quicklog/presentation/aurora_quick_log_screen.dart';
+import '../features/history/presentation/history_screen.dart';
 import '../features/reports/presentation/order_plan_screen.dart';
 import '../features/reports/presentation/reports_screen.dart';
 import '../features/scanner/presentation/scanner_screen.dart';
@@ -56,7 +56,7 @@ class LabWizardApp extends ConsumerWidget {
             textScaler: media.textScaler.clamp(maxScaleFactor: 1.6),
           ),
           // One board behind the whole navigator. Every pushed screen (Settings,
-          // Copilot, the Dial, Reports) is a transparent Scaffold, so they share
+          // the dial, Reports) is a transparent Scaffold, so they share
           // the same surface, the same dust and the same scuffs — which is what
           // makes the app read as one room rather than six views.
           child: ChalkBackdrop(child: child!),
@@ -85,7 +85,7 @@ class _Gate extends ConsumerWidget {
 /// panel full-bleed, and the floating glass nav pill docked near the bottom.
 ///
 /// The tabs are Home, Chemicals, Apparatus, Quick log, Scanner and Reports.
-/// Order plan, Copilot ("Say what you used"), QR labels, sessions and settings
+/// Order plan, QR labels, sessions and settings
 /// remain reachable from the stock overflow menu, the Home tiles and the Home
 /// avatar.
 class HomeShell extends ConsumerStatefulWidget {
@@ -161,7 +161,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
       AuroraHomeScreen(onOpenTab: _open),
       const AuroraStockScreen(kind: ItemKind.chemical),
       const AuroraStockScreen(kind: ItemKind.apparatus),
-      AuroraQuickLogScreen(onOpenTab: _open),
+      const HistoryScreen(),
       ScannerScreen(active: _tab == HomeTab.scanner),
       const ReportsScreen(),
     ];

@@ -8,13 +8,12 @@ import 'package:lab_wizard_v2/core/theme/chalk_theme.dart';
 import 'package:lab_wizard_v2/core/widgets/chalk/chalk_frame.dart';
 import 'package:lab_wizard_v2/core/widgets/chalk/chalk_marks.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
-import 'package:lab_wizard_v2/features/copilot/presentation/copilot_screen.dart';
 import 'package:lab_wizard_v2/features/reports/domain/monthly_report.dart';
 import 'package:lab_wizard_v2/features/reports/presentation/usage_bars.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/item_sheet.dart';
 import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_screen.dart';
-import 'package:lab_wizard_v2/features/quicklog/presentation/aurora_quick_log_screen.dart';
+import 'package:lab_wizard_v2/features/history/presentation/history_screen.dart';
 import 'font_fixture.dart';
 
 /// Screenshots of the real widgets, rendered on a runner and uploaded as an
@@ -61,60 +60,7 @@ void main() {
     );
   });
 
-  testWidgets('the copilot on a past month', (tester) async {
-    await _setUpView(tester);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
-        child: _app(
-          const RepaintBoundary(
-            key: ValueKey<String>('shot'),
-            child: CopilotScreen(),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.byType(TextField),
-      'what did we use in October',
-    );
-    await tester.pump();
-    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
-    await tester.pumpAndSettle();
-
-    await expectLater(
-      find.byKey(const ValueKey<String>('shot')),
-      matchesGoldenFile('goldens/copilot_month.png'),
-    );
-  });
-
-  testWidgets('the copilot', (tester) async {
-    await _setUpView(tester);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [inventoryProvider.overrideWith(_DemoInventory.new)],
-        child: _app(
-          const RepaintBoundary(
-            key: ValueKey<String>('shot'),
-            child: CopilotScreen(),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // A question, not an action: the demo inventory cannot write, and the
-    // answer — jar, level, order point — is the thing worth photographing.
-    await tester.tap(find.text('how much HCl do we have'));
-    await tester.pumpAndSettle();
-
-    await expectLater(
-      find.byKey(const ValueKey<String>('shot')),
-      matchesGoldenFile('goldens/copilot.png'),
-    );
-  });
 
   testWidgets('aurora home', (tester) async {
     await _setUpView(tester);
@@ -180,7 +126,7 @@ void main() {
           child: _app(
             Scaffold(
               backgroundColor: Colors.transparent,
-              body: AuroraQuickLogScreen(onOpenTab: _noopTab),
+              body: const HistoryScreen(),
             )
           ),
         ),
@@ -193,7 +139,7 @@ void main() {
     await tester.pumpAndSettle();
     await expectLater(
       find.byKey(const ValueKey<String>('shot')),
-      matchesGoldenFile('goldens/aurora_quicklog.png'),
+      matchesGoldenFile('goldens/history.png'),
     );
   });
 
@@ -471,7 +417,7 @@ class _DemoInventory extends InventoryController {
         createdAt: DateTime(2026),
       ),
     ],
-    // A month's worth of use, so the copilot has something to report on.
+    // A month's worth of use, so the log and the reports have something to show.
     logs: [
       ConsumptionLog(
         id: 'l1',

@@ -10,7 +10,7 @@ import 'package:lab_wizard_v2/core/theme/chalk_theme.dart';
 import 'package:lab_wizard_v2/core/widgets/chalk/chalk_frame.dart';
 import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
-import 'package:lab_wizard_v2/features/quicklog/presentation/aurora_quick_log_screen.dart';
+import 'package:lab_wizard_v2/features/history/presentation/history_screen.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_screen.dart';
 
 import 'font_fixture.dart';
@@ -282,8 +282,8 @@ void main() {
     await _expectAllInk(tester, 'shelf');
   });
 
-  testWidgets('the board is legible on quick log', (tester) async {
-    await _open(tester, AuroraQuickLogScreen(onOpenTab: (_) {}));
-    await _expectAllInk(tester, 'quick log');
+  testWidgets('the board is legible on the log', (tester) async {
+    await _open(tester, const HistoryScreen());
+    await _expectAllInk(tester, 'log');
   });
 }

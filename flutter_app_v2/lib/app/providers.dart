@@ -166,8 +166,6 @@ class AppPreferences {
     this.compactRows = false,
     this.dailyCheck = false,
     this.dailyCheckHour = 9,
-    this.quickLogIds = const [],
-    this.quickLogPieces = 1,
     this.soundEffects = true,
     this.boardSkin = ChalkBoard.green,
     this.markerMode = false,
@@ -176,16 +174,6 @@ class AppPreferences {
   final ThemeMode themeMode;
   final bool reduceMotion;
 
-  /// Which apparatus pieces sit on the Quick log bench, in card order. Empty
-  /// means "not chosen yet" and the bench falls back to the first six pieces
-  /// of apparatus (lowest stock first). Stored in SharedPreferences, changed
-  /// from Settings or by holding a card on the Quick log screen.
-  final List<String> quickLogIds;
-
-  /// How many pieces one Quick log swipe records (1 by default). A breakage
-  /// of one test tube is the common case; a whole rack at once is a
-  /// deliberate choice made in Settings.
-  final int quickLogPieces;
 
   /// Short feedback sounds on actions (swipes, saves, refusals). On by
   /// default; the phone's own silent mode is honoured on top of this.
@@ -230,8 +218,6 @@ class AppPreferences {
     bool? compactRows,
     bool? dailyCheck,
     int? dailyCheckHour,
-    List<String>? quickLogIds,
-    int? quickLogPieces,
     bool? soundEffects,
     ChalkBoard? boardSkin,
     bool? markerMode,
@@ -242,8 +228,6 @@ class AppPreferences {
     compactRows: compactRows ?? this.compactRows,
     dailyCheck: dailyCheck ?? this.dailyCheck,
     dailyCheckHour: dailyCheckHour ?? this.dailyCheckHour,
-    quickLogIds: quickLogIds ?? this.quickLogIds,
-    quickLogPieces: quickLogPieces ?? this.quickLogPieces,
     soundEffects: soundEffects ?? this.soundEffects,
     boardSkin: boardSkin ?? this.boardSkin,
     markerMode: markerMode ?? this.markerMode,
@@ -288,8 +272,6 @@ class PreferencesController extends Notifier<AppPreferences> {
       compactRows: preferences.getBool('compact_rows') ?? false,
       dailyCheck: preferences.getBool('daily_check') ?? false,
       dailyCheckHour: preferences.getInt('daily_check_hour') ?? 9,
-      quickLogIds: preferences.getStringList('quick_log_ids') ?? const [],
-      quickLogPieces: (preferences.getInt('quick_log_pieces') ?? 1).clamp(1, 9),
       soundEffects: preferences.getBool('sound_effects') ?? true,
     );
     // Keep the sound service in step with the stored switch, so the first
@@ -394,30 +376,6 @@ class PreferencesController extends Notifier<AppPreferences> {
     state = state.copyWith(compactRows: value);
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool('compact_rows', value);
-  }
-
-  /// Replaces the Quick log bench with [ids] (at most six, in card order).
-  Future<void> setQuickLogIds(List<String> ids) async {
-    final next = ids.take(6).toList();
-    state = state.copyWith(quickLogIds: next);
-    try {
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.setStringList('quick_log_ids', next);
-    } catch (_) {
-      // The in-memory bench still applies for this session.
-    }
-  }
-
-  /// How many pieces one Quick log swipe records.
-  Future<void> setQuickLogPieces(int pieces) async {
-    final next = pieces.clamp(1, 9);
-    state = state.copyWith(quickLogPieces: next);
-    try {
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.setInt('quick_log_pieces', next);
-    } catch (_) {
-      // The in-memory setting still applies for this session.
-    }
   }
 
   /// Turning alerts on asks the phone for permission first. If the user says no

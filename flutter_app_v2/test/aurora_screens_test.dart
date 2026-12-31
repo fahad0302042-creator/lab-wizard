@@ -5,10 +5,9 @@ import 'package:lab_wizard_v2/app/home_tabs.dart';
 import 'package:lab_wizard_v2/app/providers.dart';
 import 'package:lab_wizard_v2/core/theme/chalk_theme.dart';
 import 'package:lab_wizard_v2/core/widgets/chalk/chalk_frame.dart';
-import 'package:lab_wizard_v2/features/copilot/presentation/copilot_screen.dart';
 import 'package:lab_wizard_v2/features/dashboard/presentation/aurora_home_screen.dart';
+import 'package:lab_wizard_v2/features/history/presentation/history_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
-import 'package:lab_wizard_v2/features/quicklog/presentation/aurora_quick_log_screen.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_dial_sheet.dart';
 import 'package:lab_wizard_v2/features/settings/presentation/settings_screen.dart';
 import 'package:lab_wizard_v2/features/shelf/presentation/aurora_shelf_screen.dart';
@@ -75,19 +74,8 @@ class _EmptyInventory extends InventoryController {
 
 /// SharedPreferences already holds a bench of items that are gone from the
 /// shelf — the dead end the empty-bench screen has to offer a way out of.
-class _StaleBenchPreferences extends PreferencesController {
-  @override
-  AppPreferences build() => const AppPreferences(quickLogIds: ['gone', 'also-gone']);
-}
 
 /// Preferences with a list of cards chosen — no plugin store involved.
-class _ChosenPreferences extends PreferencesController {
-  _ChosenPreferences(this.ids);
-  final List<String> ids;
-
-  @override
-  AppPreferences build() => AppPreferences(quickLogIds: ids);
-}
 
 Widget _host(
   Widget child, {
@@ -155,141 +143,10 @@ void main() {
     expect(find.textContaining('Turn the dial'), findsOneWidget);
   });
 
-  testWidgets('quick log shows the apparatus bench, not chemicals', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _host(AuroraQuickLogScreen(onOpenTab: (_) {})),
-    );
-    await tester.pump(const Duration(seconds: 2));
 
-    expect(find.text('Your bench round'), findsOneWidget);
-    expect(find.text('Quick log · apparatus'), findsOneWidget);
-    // Every gesture is spelled out on the screen, not only in the docs.
-    expect(find.text('Right = Broke'), findsOneWidget);
-    expect(find.text('Left = Back in'), findsOneWidget);
-    expect(find.text('Up = Next'), findsOneWidget);
-    // Cards are apparatus only — the chemicals stay on the shelf/Dial.
-    expect(find.textContaining('Beaker'), findsOneWidget);
-    expect(find.text('Hydrochloric acid'), findsNothing);
-    expect(find.text('Sodium hydroxide'), findsNothing);
-    // No amount or step control lives on the log screen.
-    expect(find.text('Log round'), findsOneWidget);
-    expect(find.text('Discard'), findsOneWidget);
-    expect(find.text('This round — not saved yet'), findsNothing);
-  });
 
-  testWidgets('a broke swipe stages one piece until Log round', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _host(AuroraQuickLogScreen(onOpenTab: (_) {})),
-    );
-    await tester.pump(const Duration(seconds: 2));
-    // Beaker 250 mL sorts first (both pieces are healthy, alphabetically).
-    await tester.tap(find.text('Broke'));
-    await tester.pump(const Duration(milliseconds: 700));
-    expect(find.text('This round — not saved yet'), findsOneWidget);
-    expect(find.text('Log round (1)'), findsOneWidget);
-    expect(find.text('Broke Beaker 250 mL'), findsOneWidget);
-    // The staged line and the button both read one piece, never an amount.
-    expect(find.text('− 1 pcs'), findsWidgets);
-    // It was staged, not saved — discard leaves the shelf untouched.
-    // (The toast shares the screen with Discard while it is up, so wait for
-    // it to clear before tapping.)
-    await tester.pump(const Duration(seconds: 3));
-    await tester.tap(find.text('Discard'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('This round — not saved yet'), findsNothing);
-    expect(find.text('Log round'), findsOneWidget);
-    // Let the toast timer expire so the test leaves no pending timers.
-    await tester.pump(const Duration(seconds: 3));
-  });
 
-  testWidgets('holding a card opens the globe bench browser', (tester) async {
-    await tester.pumpWidget(
-      _host(
-        AuroraQuickLogScreen(onOpenTab: (_) {}),
-        preferences: () => _ChosenPreferences(['beaker', 'tube']),
-      ),
-    );
-    await tester.pump(const Duration(seconds: 2));
-    final semantics = tester.ensureSemantics();
-    await tester.longPress(find.textContaining('Beaker'));
-    // pumpAndSettle would hang: the blurred bench behind the sheet is still
-    // animating. Pump just past the sheet's arrival instead.
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Browse the bench'), findsOneWidget);
-    // One card face at a time: the front card is named on the globe, and the
-    // neighbour only by the counter under it.
-    expect(find.text('Put Beaker 250 mL on top'), findsOneWidget);
-    expect(find.text('Beaker 250 mL'), findsWidgets);
-    expect(find.text('Test tube'), findsNothing);
-    // The bench's membership is never edited here — that lives in Settings.
-    expect(find.text('Choose cards'), findsNothing);
-    expect(find.text('Clear the bench'), findsNothing);
-    expect(find.text('Done'), findsNothing);
-    semantics.dispose();
-  });
 
-  testWidgets('turning the globe brings the next card face forward', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _host(
-        AuroraQuickLogScreen(onOpenTab: (_) {}),
-        preferences: () => _ChosenPreferences(['beaker', 'tube']),
-      ),
-    );
-    await tester.pump(const Duration(seconds: 2));
-    final semantics = tester.ensureSemantics();
-    await tester.longPress(find.textContaining('Beaker'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
-
-    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
-    // The turn is 420 ms; give it time to finish, with frames in between.
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 120));
-    }
-
-    expect(find.text('Put Test tube on top'), findsOneWidget);
-    expect(find.text('Test tube'), findsWidgets);
-    semantics.dispose();
-  });
-
-  testWidgets('picking a globe card brings it to the top of the deck', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _host(
-        AuroraQuickLogScreen(onOpenTab: (_) {}),
-        preferences: () => _ChosenPreferences(['beaker', 'tube']),
-      ),
-    );
-    await tester.pump(const Duration(seconds: 2));
-    final semantics = tester.ensureSemantics();
-    await tester.longPress(find.textContaining('Beaker'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
-
-    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 120));
-    }
-    semantics.dispose();
-    expect(find.text('Put Test tube on top'), findsOneWidget);
-    await tester.tap(find.text('Put Test tube on top'));
-    // Let the sheet and the blur close.
-    for (var i = 0; i < 4; i++) {
-      await tester.pump(const Duration(milliseconds: 300));
-    }
-
-    // The deck's top card is now the one picked on the globe.
-    expect(find.text('Test tube'), findsOneWidget);
-    expect(find.text('Beaker 250 mL'), findsNothing);
-  });
 
   testWidgets('an empty shelf shows the first-run card instead of zeros', (
     tester,
@@ -308,70 +165,8 @@ void main() {
     expect(find.text('Overall stock'), findsNothing);
   });
 
-  testWidgets('a bench whose cards left the shelf points to Settings', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _host(
-        AuroraQuickLogScreen(onOpenTab: (_) {}),
-        preferences: _StaleBenchPreferences.new,
-      ),
-    );
-    await tester.pump(const Duration(seconds: 2));
 
-    expect(find.text('Your cards left the shelf'), findsOneWidget);
-    // Which cards are on the bench is a Settings setting: the dead end offers
-    // Settings, never a picker on the log tab.
-    expect(find.text('Choose cards'), findsNothing);
-    expect(find.textContaining('Settings → Quick log'), findsOneWidget);
-    await tester.tap(find.text('Open Settings'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SettingsScreen), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
-    // The bench's controls live down in the Quick log section of Settings.
-    final quickLog = find.text('QUICK LOG');
-    await tester.scrollUntilVisible(
-      quickLog,
-      240,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(quickLog, findsOneWidget);
-  });
 
-  testWidgets('the deck shows one dot per card and a card counter', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _host(
-        AuroraQuickLogScreen(onOpenTab: (_) {}),
-        preferences: () => _ChosenPreferences(['beaker', 'tube']),
-      ),
-    );
-    await tester.pump(const Duration(seconds: 2));
-
-    final semantics = tester.ensureSemantics();
-    expect(find.bySemanticsLabel('Card 1 of 2'), findsOneWidget);
-    semantics.dispose();
-  });
-
-  testWidgets('the stock menu opens Say what you used', (tester) async {
-    await tester.pumpWidget(
-      _host(const AuroraStockScreen(kind: ItemKind.chemical)),
-    );
-    await tester.pump(const Duration(seconds: 2));
-
-    await tester.ensureVisible(find.text('Chemicals'));
-    await tester.pumpAndSettle();
-    // The menu button is a real icon now; the count lives in the header line
-    // and on the filter chips.
-    await tester.tap(find.byKey(const ValueKey<String>('stock-menu')));
-    await tester.pumpAndSettle();
-    expect(find.text('Say what you used'), findsOneWidget);
-    await tester.tap(find.text('Say what you used'));
-    await tester.pumpAndSettle();
-    // The Copilot screen is open now.
-    expect(find.byType(CopilotScreen), findsOneWidget);
-  });
 
   testWidgets('the stock header count and the filter chips agree', (
     tester,
@@ -482,4 +277,132 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('CONSUME'), findsOneWidget);
   });
+
+  testWidgets('the log lists what happened, newest first, in words', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(const HistoryScreen(), inventory: _LoggedInventory.new),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.text('Log'), findsOneWidget);
+    expect(find.text('3 entries · newest first'), findsOneWidget);
+    // The verb is written, not coloured: greyscale and marker mode both still read.
+    expect(find.textContaining('used ·'), findsOneWidget);
+    expect(find.textContaining('restocked ·'), findsOneWidget);
+    expect(find.textContaining('broke ·'), findsOneWidget);
+    // Grouped by day, oldest label last.
+    expect(find.text('today'), findsOneWidget);
+    expect(find.text('yesterday'), findsOneWidget);
+    // The event whose item was deleted keeps its row. The history outlives the
+    // bottle, which is the entire reason this screen exists.
+    expect(find.text('an item no longer on the shelf'), findsOneWidget);
+
+    final newest = tester.getTopLeft(find.textContaining('used ·'));
+    final oldest = tester.getTopLeft(find.textContaining('broke ·'));
+    expect(newest.dy, lessThan(oldest.dy), reason: 'newest event first');
+  });
+
+  testWidgets('undoing an entry takes two deliberate taps', (tester) async {
+    await tester.pumpWidget(
+      _host(const HistoryScreen(), inventory: _LoggedInventory.new),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.text('undo'), findsNWidgets(3));
+    await tester.tap(find.text('undo').first);
+    await tester.pump();
+    // Armed, not done: the word asks, and everything else is still there.
+    expect(find.text('sure?'), findsOneWidget);
+    expect(find.text('undo'), findsNWidgets(2));
+    expect(find.textContaining('used ·'), findsOneWidget);
+
+    await tester.tap(find.text('sure?'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('used ·'), findsNothing);
+    expect(find.text('2 entries · newest first'), findsOneWidget);
+    // The armed state does not leak to the other rows.
+    expect(find.text('sure?'), findsNothing);
+  });
+/// Events on three different days, one of them for an item that is gone. The
+/// deleted id is the point: `consumption_logs` rows survive their item, so the list
+/// has to show them rather than drop the user's history at render time.
+class _LoggedInventory extends InventoryController {
+  static final DateTime _now = DateTime.now();
+
+  @override
+  InventoryState build() => InventoryState(
+    chemicals: [
+      Chemical(
+        id: 'hcl',
+        name: 'Hydrochloric acid',
+        formula: 'HCl',
+        unit: 'mL',
+        quantity: 410,
+        initialQuantity: 500,
+        lowStockThreshold: 100,
+        notes: '',
+        qrCode: '',
+        createdAt: DateTime(2026),
+      ),
+      Chemical(
+        id: 'naoh',
+        name: 'Sodium hydroxide',
+        formula: 'NaOH',
+        unit: 'g',
+        quantity: 18,
+        initialQuantity: 500,
+        lowStockThreshold: 100,
+        notes: '',
+        qrCode: '',
+        createdAt: DateTime(2026),
+      ),
+    ],
+    apparatus: const [],
+    logs: [
+      ConsumptionLog(
+        id: 'l-use',
+        itemId: 'hcl',
+        itemType: ItemKind.chemical,
+        action: InventoryAction.consume,
+        amount: 40,
+        note: '',
+        loggedAt: _now.subtract(const Duration(hours: 2)),
+        createdAt: _now.subtract(const Duration(hours: 2)),
+      ),
+      ConsumptionLog(
+        id: 'l-restock',
+        itemId: 'naoh',
+        itemType: ItemKind.chemical,
+        action: InventoryAction.restock,
+        amount: 500,
+        note: 'new bottle, 500 g',
+        loggedAt: _now.subtract(const Duration(days: 1, hours: 3)),
+        createdAt: _now.subtract(const Duration(days: 1, hours: 3)),
+      ),
+      ConsumptionLog(
+        id: 'l-ghost',
+        itemId: 'gone-for-good',
+        itemType: ItemKind.chemical,
+        action: InventoryAction.breakage,
+        amount: 1,
+        note: '',
+        loggedAt: _now.subtract(const Duration(days: 5)),
+        createdAt: _now.subtract(const Duration(days: 5)),
+      ),
+    ],
+  );
+
+  /// The real `undoAction` talks to the repository, which this host has not
+  /// built. Removing the row is what the screen needs to observe, and the second
+  /// tap is the behaviour under test.
+  @override
+  Future<void> undoAction(ConsumptionLog log) async {
+    state = state.copyWith(
+      logs: state.logs.where((value) => value.id != log.id).toList(),
+    );
+  }
+}
+
 }

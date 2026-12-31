@@ -9,7 +9,7 @@ import '../../../core/widgets/chalk/chalk_frame.dart';
 import '../../../core/widgets/chalk/chalk_marks.dart';
 import '../../inventory/domain/item_view.dart';
 import '../../inventory/domain/models.dart';
-import '../../quicklog/domain/last_use.dart';
+import '../../inventory/domain/last_use.dart';
 
 /// One expandable row on the Aurora stock shelf.
 ///

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
-import 'package:lab_wizard_v2/features/quicklog/domain/last_use.dart';
+import 'package:lab_wizard_v2/features/inventory/domain/last_use.dart';
 
 ConsumptionLog _log(
   String id,

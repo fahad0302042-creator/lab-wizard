@@ -236,53 +236,6 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: ref.read(preferencesProvider.notifier).setMarkerMode,
           ),
           const SizedBox(height: 22),
-          Text('QUICK LOG', style: context.label),
-          const SizedBox(height: 6),
-          Text(
-            'This is the only place the Quick log bench is set up: which '
-            'pieces of apparatus sit on the bench (up to 6) and how many '
-            'pieces one Broke or Back in swipe records. On the Quick log tab '
-            'itself, hold a card to browse the bench as a globe.',
-            style: TextStyle(fontSize: 13, height: 1.5, color: lab.soft),
-          ),
-          const SizedBox(height: 6),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Pieces per swipe'),
-            subtitle: const Text(
-              'How many pieces one Broke or Back in swipe logs.',
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Fewer pieces per swipe',
-                  onPressed: preferences.quickLogPieces <= 1
-                      ? null
-                      : () => ref
-                            .read(preferencesProvider.notifier)
-                            .setQuickLogPieces(preferences.quickLogPieces - 1),
-                  icon: const Icon(Icons.remove_circle_outline, size: 20),
-                ),
-                Text(
-                  '${preferences.quickLogPieces}',
-                  style: context.figure.copyWith(fontSize: LabType.small + 1),
-                ),
-                IconButton(
-                  tooltip: 'More pieces per swipe',
-                  onPressed: preferences.quickLogPieces >= 9
-                      ? null
-                      : () => ref
-                            .read(preferencesProvider.notifier)
-                            .setQuickLogPieces(preferences.quickLogPieces + 1),
-                  icon: const Icon(Icons.add_circle_outline, size: 20),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 4),
-          _QuickLogCards(ref: ref),
-          const SizedBox(height: 22),
           Text('SYNC', style: context.label),
           const SizedBox(height: 8),
           Text(
@@ -437,81 +390,6 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// Settings half of the Quick log bench: the same list the hold-a-card sheet
-/// edits on the Quick log screen. Apparatus only — chemicals use the shelf
-/// and the Dial, never a Quick log card.
-class _QuickLogCards extends StatelessWidget {
-  const _QuickLogCards({required this.ref});
-
-  final WidgetRef ref;
-
-  @override
-  Widget build(BuildContext context) {
-    final inventory = ref.watch(inventoryProvider);
-    final preferences = ref.watch(preferencesProvider);
-    final all = inventory.apparatus;
-    if (all.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(
-          'Add apparatus to the shelf and it will appear here as cards you '
-          'can put on the bench.',
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.5,
-            color: context.lab.soft,
-          ),
-        ),
-      );
-    }
-
-    final chosen = preferences.quickLogIds;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          chosen.isEmpty
-              ? 'No cards picked yet — Quick log shows the first 6 by itself.'
-              : '${chosen.length} of 6 cards on the bench.',
-          style: context.label,
-        ),
-        const SizedBox(height: 6),
-        for (final item in all)
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            controlAffinity: ListTileControlAffinity.trailing,
-            title: Text(item.name, style: context.itemName),
-            subtitle: Text(
-              '${formatQuantity(item.quantity)} pcs'
-              '${item.category.isEmpty ? '' : ' · ${item.category}'}',
-              style: context.formula,
-            ),
-            value: chosen.contains(item.id),
-            onChanged: (checked) {
-              final next = [...chosen];
-              if (checked == true) {
-                if (next.length >= 6) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'The bench holds 6 cards — take one off first',
-                      ),
-                    ),
-                  );
-                  return;
-                }
-                next.add(item.id);
-              } else {
-                next.remove(item.id);
-              }
-              ref.read(preferencesProvider.notifier).setQuickLogIds(next);
-            },
-          ),
-      ],
-    );
-  }
-}
 
 /// One line about the outbox, worded so that a refused change is never
 /// described as an upload in progress.
