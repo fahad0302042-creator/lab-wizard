@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lab_wizard_v2/app/home_tabs.dart';
 import 'package:lab_wizard_v2/app/providers.dart';
 import 'package:lab_wizard_v2/core/theme/app_theme.dart';
+import 'package:lab_wizard_v2/core/theme/chalk_theme.dart';
+import 'package:lab_wizard_v2/core/widgets/chalk/chalk_frame.dart';
+import 'package:lab_wizard_v2/core/widgets/chalk/chalk_marks.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
 import 'package:lab_wizard_v2/features/copilot/presentation/copilot_screen.dart';
 import 'package:lab_wizard_v2/features/reports/domain/monthly_report.dart';
@@ -192,6 +195,37 @@ void main() {
     );
   });
 
+  // One render per board, plus marker mode. This is the set that answers the
+  // only question the skin choice actually poses, and it is why the goldens
+  // exist: the boards differ by more than 4:1 in luminance, and no amount of
+  // describing that in words substitutes for looking at it.
+  for (final skin in ChalkBoard.values) {
+    testWidgets('the board, ${skin.name}', (tester) async {
+      await _setUpView(tester);
+      final key = ValueKey<String>('board:${skin.name}');
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: _app(const _BoardDemo(), skin: skin),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(find.byKey(key), matchesGoldenFile('goldens/board_${skin.name}.png'));
+    });
+  }
+
+  testWidgets('the board with a marker instead of chalk', (tester) async {
+    await _setUpView(tester);
+    const key = ValueKey<String>('board:marker');
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: _app(const _BoardDemo(), marker: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await expectLater(find.byKey(key), matchesGoldenFile('goldens/board_marker.png'));
+  });
 }
 
 /// The OFL faces the app bundles. Without them the test font draws every
@@ -203,10 +237,14 @@ Future<void> _loadFonts() async {
     ..addFont(rootBundle.load('assets/fonts/Outfit-Variable.ttf'));
   final mono = FontLoader('JetBrainsMono')
     ..addFont(rootBundle.load('assets/fonts/JetBrainsMono-Variable.ttf'));
-  await Future.wait([
-    outfit.load(),
-    mono.load(),
-  ]);
+  // The two handwritten faces. Without these the chalk renders as a row of
+  // boxes, which is the one outcome that would make the whole golden set
+  // useless for judging this design — the marks are the design.
+  final hand = FontLoader('Caveat')
+    ..addFont(rootBundle.load('assets/fonts/Caveat.ttf'));
+  final written = FontLoader('ArchitectsDaughter')
+    ..addFont(rootBundle.load('assets/fonts/ArchitectsDaughter.ttf'));
+  await Future.wait([outfit.load(), mono.load(), hand.load(), written.load()]);
 }
 
 Future<void> _setUpView(WidgetTester tester) async {
@@ -242,11 +280,39 @@ ThemeData _themeForShots(ThemeData base) {
   );
 }
 
-Widget _app(Widget child) {
+/// Chalk theme for the renders.
+///
+/// `_themeForShots` cannot be used here: it rewrites the whole text theme onto
+/// Outfit, which would erase the exact thing these shots exist to show. Only
+/// button labels are moved off the missing device font, because a Material
+/// button that inherits the theme's handwritten face at 13px is illegible on a
+/// board and illegible in a golden.
+ThemeData _chalkForShots(ChalkBoard skin, {bool marker = false}) {
+  final base = ChalkTheme.dark(skin: skin, markerMode: marker);
+  WidgetStateProperty<TextStyle?> label() =>
+      const WidgetStatePropertyAll<TextStyle?>(
+        TextStyle(fontFamily: 'Outfit', fontSize: 13, fontWeight: FontWeight.w600),
+      );
+  return base.copyWith(
+    filledButtonTheme: FilledButtonThemeData(
+      style: base.filledButtonTheme.style?.copyWith(textStyle: label()),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: base.textButtonTheme.style?.copyWith(textStyle: label()),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: base.outlinedButtonTheme.style?.copyWith(textStyle: label()),
+    ),
+  );
+}
+
+Widget _app(Widget child, {ChalkBoard skin = ChalkBoard.green, bool marker = false}) {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
-    // Aurora is night-only; there is one theme.
-    theme: _themeForShots(LabTheme.dark()),
+    // The chalk theme, because the app runs the chalk theme now. Every screen
+    // below still reads `context.lab`, and the bridge is what this proves: the
+    // Aurora layouts survive the switch untouched while the surface changes.
+    theme: _chalkForShots(skin, marker: marker),
     // Buttons and other widgets that inherit rather than read the theme would
     // otherwise fall back to the test font, which draws every glyph as a box.
     builder: (context, route) => DefaultTextStyle.merge(
@@ -256,6 +322,155 @@ Widget _app(Widget child) {
     home: child,
   );
 }
+
+/// The shelf's status grammar on a board, in the arrangement it is used in.
+///
+/// The marks were built and tested one at a time, which proves they draw and
+/// says nothing about whether a board *carries* them. This is the render to
+/// judge: fine items unmarked, one low item underlined twice in yellow, one
+/// empty name struck through in pink with its quantity boxed, and the words
+/// 'low!' and 'gone!!!' beside them so colour is never the only signal.
+class _BoardDemo extends StatelessWidget {
+  const _BoardDemo();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.chalk;
+    return ChalkBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const ChalkTitle(
+                  text: 'Stock',
+                  caption: 'tuesday 3 july · 6 low',
+                ),
+                const SizedBox(height: 16),
+                _row(context, 'Hydrochloric acid 0.1 M', '450', 'mL'),
+                _row(
+                  context,
+                  'Sodium hydroxide pellets',
+                  '18',
+                  'g',
+                  tone: palette.yellow,
+                  low: true,
+                ),
+                _row(
+                  context,
+                  'Ethanol 95%',
+                  '0',
+                  'mL',
+                  tone: palette.pink,
+                  gone: true,
+                ),
+                _row(context, 'Copper sulfate pentahydrate', '240', 'g'),
+                const SizedBox(height: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    ChalkNote('uses this week', color: palette.chalkDim, size: 16),
+                    const SizedBox(width: 14),
+                    const ChalkTally(count: 9, seedKey: 'shot:tally'),
+                  ],
+                ),
+                const Spacer(),
+                ChalkTray(
+                  sticks: <ChalkStick>[
+                    ChalkStick(
+                      color: palette.pink,
+                      length: 30,
+                      lit: true,
+                      label: '1 empty',
+                    ),
+                    ChalkStick(
+                      color: palette.yellow,
+                      length: 22,
+                      lit: true,
+                      label: '1 to order',
+                    ),
+                    ChalkStick(color: palette.blue, length: 16, label: 'synced'),
+                  ],
+                  onUndo: () {},
+                  undoEnabled: true,
+                ),
+                const SizedBox(height: 2),
+                ChalkNav(
+                  labels: homeTabWords,
+                  index: 1,
+                  onChanged: (_) {},
+                ),
+                const SizedBox(height: 4),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    String name,
+    String qty,
+    String unit, {
+    Color? tone,
+    bool low = false,
+    bool gone = false,
+  }) {
+    final palette = context.chalk;
+    final label = Text(
+      name,
+      style: ChalkType.written(
+        palette,
+        size: 15,
+        color: gone ? palette.chalkDim : palette.chalk,
+      ),
+    );
+    final marked = gone
+        ? ChalkStrike(
+            seedKey: 'shot:gone:$name',
+            color: palette.pink,
+            child: label,
+          )
+        : low
+        ? ChalkDoubleUnderline(
+            seedKey: 'shot:low:$name',
+            color: palette.yellow,
+            child: label,
+          )
+        : label;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: <Widget>[
+          Expanded(child: marked),
+          if (low || gone)
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: ChalkNote(
+                low ? 'low!' : 'gone!!!',
+                color: tone,
+                size: 15,
+              ),
+            ),
+          ChalkNumber(
+            value: qty,
+            unit: unit,
+            seedKey: 'shot:qty:$name',
+            color: tone,
+            size: 22,
+            mark: gone ? ChalkNumberMark.box : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 
 void _noopTab(HomeTab _) {}
 
