@@ -376,10 +376,23 @@ void main() {
     // Named exactly. The panel also carries the sentence "It is not saved until
     // you log it.", so textContaining('log ') matches two widgets and the tap
     // fails on the ambiguity rather than on the behaviour.
-    // By what the button is, not the sentence it is wearing: its label
-    // interpolates the formatted amount, so asserting on that string made this
-    // fail on number formatting instead of on the refusal it is testing.
-    await tester.tap(find.bySemanticsLabel('Log this entry'));
+    // find.bySemanticsLabel needs the semantics tree switched on, which this
+    // host does not do, so it matched nothing. Locate the commit button by what
+    // its label starts with, and if there is none, report every word the panel
+    // did render — the failure message then says what is wrong instead of
+    // guessing at a string.
+    final commit = tester
+        .widgetList<Text>(find.byType(Text))
+        .where((t) => (t.data ?? '').startsWith('log '))
+        .toList();
+    if (commit.isEmpty) {
+      final every = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '~')
+          .join('/');
+      fail('NO-COMMIT-BUTTON: $every');
+    }
+    await tester.tap(find.byWidget(commit.first));
     // One pump, then ask. Settling first let the panel close on a save and the
     // assertion then ran against a torn-down tree, which reported a framework
     // assertion about focus instead of what actually happened.
