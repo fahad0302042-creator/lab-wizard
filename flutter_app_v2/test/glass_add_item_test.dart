@@ -93,7 +93,10 @@ void main() {
     expect(find.text('Remove Hydrochloric acid'), findsOneWidget);
     expect(find.text('Past entries are never deleted with it'), findsOneWidget);
 
-    // First tap only arms it.
+    // First tap only arms it. The sheet scrolls, and the button sits at the
+    // bottom of a taller-than-viewport form.
+    await tester.ensureVisible(find.text('Remove Hydrochloric acid'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Remove Hydrochloric acid'));
     await tester.pumpAndSettle();
     expect(find.text('Tap again to remove it'), findsOneWidget);
