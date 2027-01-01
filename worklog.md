@@ -95,3 +95,9 @@ Stage Summary:
   - New surface: finder with glass corners, a sweep line that only runs when the tab is visible (a background tab must not repaint a camera), torch as a glass circle, and the hand-search fallback underneath
   - Added `test/glass_scan_match_test.dart`: both prefixes, bare codes, wrong id space, missing rows, empty shelf, empty read
 - All five tabs are glass. What remains on the old surface are the routes reached from them (settings, order plan, QR labels, sessions), which still arrive in the glass colour ramp via the `LabPalette` bridge
+- Slice 4a: the door, and Settings on glass
+  - `glass_menu_sheet.dart`: tapping the ⋯ in the top bar opens Log a session, Order plan (with how many are due), Print QR labels, Settings and Sign out. This fixes a regression I introduced in the port — the old shell reached these from the home avatar and an overflow menu, and the glass shell had five tabs and no way out of them
+  - `glass_settings_screen.dart`: account, appearance, alerts (with the blocked-notification explanations), sync and export, built on the same providers as before
+  - Dropped on purpose: the chalk board-skin picker and the marker switch. They control the previous surface; on glass they would be three controls that visibly do nothing. The stored values stay in preferences, so nothing that reads them breaks
+  - Moved the outbox sentence and the CSV into `settings/presentation/sync_summary.dart` and `inventory_csv.dart` so both are testable without a share sheet — `test/glass_settings_copy_test.dart` covers the three mutually exclusive outbox states and the spreadsheet escaping (a note starting with `=` is prefixed, quotes are doubled, so a comma in a name cannot shift a column)
+  - `test/glass_menu_test.dart` opens the door in a widget test, checks every entry, walks into Settings and back, and checks a refused change is reported as refused rather than as uploading
