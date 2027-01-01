@@ -8,6 +8,7 @@ import '../../core/notifications/notification_service.dart';
 import '../../core/sound/sound_service.dart';
 import '../../core/theme/glass_theme.dart';
 import '../../core/widgets/glass/glass.dart';
+import '../reports/presentation/order_plan_screen.dart';
 import 'glass_journal_screen.dart';
 import 'glass_menu_sheet.dart';
 import 'glass_report_screen.dart';
@@ -34,11 +35,25 @@ class _GlassShellState extends ConsumerState<GlassShell>
     with WidgetsBindingObserver {
   int _index = 0;
 
+  /// Tapping a low-stock notification used to open the order plan from the old
+  /// shell. The glass shell never subscribed, so since the port the alert opened
+  /// the app and nothing else — one tap from the alert to the order was the
+  /// whole point of it.
+  void _onNotificationTap(String payload) {
+    if (!mounted || payload != 'order') return;
+    final items = ref.read(inventoryProvider).needsOrdering;
+    if (items.isEmpty) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => OrderPlanScreen(items: items)),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final notifications = ref.read(notificationServiceProvider);
+    notifications.onTap(_onNotificationTap);
     Future.microtask(() async {
       await ref.read(inventoryProvider.notifier).bootstrap(widget.user.id);
       await notifications.init();
@@ -59,6 +74,7 @@ class _GlassShellState extends ConsumerState<GlassShell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    ref.read(notificationServiceProvider).removeTapListener(_onNotificationTap);
     super.dispose();
   }
 

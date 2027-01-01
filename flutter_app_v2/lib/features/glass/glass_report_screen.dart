@@ -8,6 +8,7 @@ import '../../core/error_text.dart';
 import '../../core/theme/glass_theme.dart';
 import '../../core/widgets/glass/glass.dart';
 import '../inventory/domain/models.dart';
+import '../reports/data/closed_months.dart';
 import '../reports/data/report_organization.dart';
 import '../reports/data/report_pdf.dart';
 import '../reports/domain/monthly_report.dart';
@@ -28,6 +29,8 @@ class _GlassReportScreenState extends ConsumerState<GlassReportScreen> {
   late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   ItemKind _kind = ItemKind.chemical;
   bool _exporting = false;
+  bool _closing = false;
+  bool _armedClose = false;
 
   bool get _canGoForward {
     final now = DateTime.now();
@@ -38,6 +41,65 @@ class _GlassReportScreenState extends ConsumerState<GlassReportScreen> {
     setState(() {
       _month = DateTime(_month.year, _month.month + months);
     });
+  }
+
+  /// Closing is the one action here that changes a promise rather than a number,
+  /// so it is two taps in place: the first arm explains what will happen, and
+  /// nothing is written until the second.
+  Future<void> _closeMonth(InventoryState state, MonthlyReport report) async {
+    if (_closing) return;
+    if (!_armedClose) {
+      setState(() => _armedClose = true);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _closing = true);
+    final month = _month;
+    // Both shelves are frozen together: a month is signed off as a month, and
+    // freezing only the pane that happened to be open would let the other one
+    // keep drifting.
+    final reports = [
+      for (final kind in ItemKind.values)
+        buildMonthlyReport(
+          kind: kind,
+          chemicals: state.chemicals,
+          apparatus: state.apparatus,
+          logs: state.logs,
+          month: month,
+        ),
+    ];
+    try {
+      await ref.read(closedMonthsProvider.notifier).close(reports, month);
+      if (!mounted) return;
+      setState(() {
+        _closing = false;
+        _armedClose = false;
+      });
+      GlassToast.showVia(messenger, '${report.periodLabel} closed');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _closing = false;
+        _armedClose = false;
+      });
+      GlassToast.showVia(
+        messenger,
+        'Could not save the closed report on this device.',
+      );
+    }
+  }
+
+  Future<void> _reopen() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final key = ClosedMonth.keyFor(_month);
+    try {
+      await ref.read(closedMonthsProvider.notifier).reopen(_month);
+      if (!mounted) return;
+      GlassToast.showVia(messenger, '$key reopened — it counts again');
+    } catch (_) {
+      if (!mounted) return;
+      GlassToast.showVia(messenger, 'Could not reopen the report on this device.');
+    }
   }
 
   Future<void> _export(MonthlyReport report) async {
@@ -79,14 +141,20 @@ class _GlassReportScreenState extends ConsumerState<GlassReportScreen> {
   @override
   Widget build(BuildContext context) {
     final glass = context.glass;
+    final now = DateTime.now();
     final state = ref.watch(inventoryProvider);
-    final report = buildMonthlyReport(
-      kind: _kind,
-      chemicals: state.chemicals,
-      apparatus: state.apparatus,
-      logs: state.logs,
-      month: _month,
-    );
+    final closed = ref.watch(closedMonthsProvider)[ClosedMonth.keyFor(_month)];
+    // A closed month renders the copy that was signed off, not a fresh count.
+    // Editing an old entry must not quietly change the sheet on the wall.
+    final report = closed != null
+        ? frozenReport(closed, _kind, _month)
+        : buildMonthlyReport(
+            kind: _kind,
+            chemicals: state.chemicals,
+            apparatus: state.apparatus,
+            logs: state.logs,
+            month: _month,
+          );
     final bars = report.usageBars(limit: 3);
 
     return ListView(
@@ -149,6 +217,16 @@ class _GlassReportScreenState extends ConsumerState<GlassReportScreen> {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 10),
+        _FreezeBar(
+          month: _month,
+          closedAt: closed?.closedAt,
+          monthIsPast: _month.isBefore(DateTime(now.year, now.month)),
+          armed: _armedClose,
+          busy: _closing,
+          onClose: () => _closeMonth(state, report),
+          onReopen: closed == null ? null : _reopen,
         ),
         const SizedBox(height: 12),
         Row(
@@ -300,6 +378,122 @@ class _GlassReportScreenState extends ConsumerState<GlassReportScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The difference between a report and a filed report.
+///
+/// An open past month offers to close itself; a closed one says when, and offers
+/// to reopen. The current month says neither, because freezing a month that is
+/// still being written into would make the app lie about the next twenty days.
+class _FreezeBar extends StatelessWidget {
+  const _FreezeBar({
+    required this.month,
+    required this.closedAt,
+    required this.monthIsPast,
+    required this.armed,
+    required this.busy,
+    required this.onClose,
+    required this.onReopen,
+  });
+
+  final DateTime month;
+  final DateTime? closedAt;
+  final bool monthIsPast;
+  final bool armed;
+  final bool busy;
+  final VoidCallback onClose;
+  final VoidCallback? onReopen;
+
+  @override
+  Widget build(BuildContext context) {
+    final glass = context.glass;
+    final closed = closedAt != null;
+    if (!closed && !monthIsPast) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(6, 0, 6, 2),
+        child: Text(
+          'The month is still open — its numbers keep moving.',
+          style: GlassType.caption.copyWith(
+            color: glass.textDim,
+            fontSize: 11,
+          ),
+        ),
+      );
+    }
+
+    final tone = closed ? glass.green : glass.orange;
+    return GlassPanel(
+      radius: GlassRadius.row,
+      blur: 20,
+      padding: const EdgeInsets.fromLTRB(13, 11, 10, 11),
+      child: Row(
+        children: [
+          Icon(
+            closed ? Icons.lock_outline : Icons.lock_open_outlined,
+            size: 15,
+            color: tone,
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  closed
+                      ? 'Closed ${DateFormat('d MMM').format(closedAt!)} — '
+                            'these numbers are frozen'
+                      : armed
+                      ? 'Tap again to close it'
+                      : 'Close ${DateFormat('MMMM').format(month)}',
+                  style: GlassType.rowTitle.copyWith(
+                    color: glass.text,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  closed
+                      ? 'Saved on this device. Share a PDF for safekeeping.'
+                      : armed
+                      ? 'Both shelves freeze together. You can reopen the month '
+                            'if something turns out to be wrong.'
+                      : 'Numbers stop changing; old entries stop rewriting the '
+                            'sheet on the wall.',
+                  style: GlassType.caption.copyWith(
+                    color: glass.textDim,
+                    fontSize: 10.5,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: closed ? onReopen : (busy ? null : onClose),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              decoration: BoxDecoration(
+                color: tone.withValues(alpha: .18),
+                borderRadius: BorderRadius.circular(GlassRadius.control),
+                border: Border.all(color: tone.withValues(alpha: .45), width: .5),
+              ),
+              child: Text(
+                closed ? 'Reopen' : (busy ? 'Saving…' : 'Close'),
+                style: GlassType.caption.copyWith(
+                  color: tone,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
