@@ -101,3 +101,10 @@ Stage Summary:
   - Dropped on purpose: the chalk board-skin picker and the marker switch. They control the previous surface; on glass they would be three controls that visibly do nothing. The stored values stay in preferences, so nothing that reads them breaks
   - Moved the outbox sentence and the CSV into `settings/presentation/sync_summary.dart` and `inventory_csv.dart` so both are testable without a share sheet — `test/glass_settings_copy_test.dart` covers the three mutually exclusive outbox states and the spreadsheet escaping (a note starting with `=` is prefixed, quotes are doubled, so a comma in a name cannot shift a column)
   - `test/glass_menu_test.dart` opens the door in a widget test, checks every entry, walks into Settings and back, and checks a refused change is reported as refused rather than as uploading
+- Slice 4b: the flows the port had lost — add an item, edit an item, remove one
+  - Found by asking what would break before deleting the old shelf screens: the glass tabs could log against the shelf but never put anything on it. `glass_add_item_sheet.dart` and `glass_edit_item_sheet.dart` restore adding (name, formula or category, amount, unit, order level) and editing (all fields, plus removal)
+  - Removal is two taps in place, not a dialog, and the second state says what survives: "its past entries stay in the Journal and in reports". `deleteItem` refuses while a queued write exists, and that refusal is surfaced as a toast rather than swallowed
+  - The stock header's + button opens the add sheet for the pane you are looking at, so the form cannot be started for the wrong kind of item
+  - The item panel's pencil opens the editor above it and closes the panel on the way back, so the row behind cannot keep showing a quantity that was just changed
+  - `glass_controls.dart`: a glass field and the commit button, because Material's underline input was the one thing on these sheets that still looked like Material
+  - `test/glass_add_item_test.dart`: the header opens a new-reagent sheet, an empty form is stopped by validation before any write, and a row → panel → editor → armed removal path

@@ -6,6 +6,7 @@ import '../../core/theme/glass_theme.dart';
 import '../../core/widgets/glass/glass.dart';
 import '../inventory/domain/item_view.dart';
 import '../inventory/domain/models.dart';
+import 'glass_add_item_sheet.dart';
 import 'glass_item_row.dart';
 import 'glass_item_sheet.dart';
 import 'glass_usage.dart';
@@ -94,6 +95,28 @@ class _GlassStockScreenState extends ConsumerState<GlassStockScreen> {
                   child: Text(
                     '${current.length} $side',
                     style: GlassType.caption.copyWith(color: glass.textSoft),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => showGlassAddItemSheet(
+                    context,
+                    _pane == 0 ? ItemKind.chemical : ItemKind.apparatus,
+                  ),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: glass.blue.withValues(alpha: .22),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: glass.blue.withValues(alpha: .5),
+                        width: .5,
+                      ),
+                    ),
+                    child: Icon(Icons.add, size: 18, color: glass.blue),
                   ),
                 ),
               ],

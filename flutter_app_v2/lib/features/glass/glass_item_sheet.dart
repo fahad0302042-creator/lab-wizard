@@ -8,6 +8,7 @@ import '../../core/theme/glass_theme.dart';
 import '../../core/widgets/glass/glass.dart';
 import '../inventory/domain/item_view.dart';
 import '../inventory/domain/models.dart';
+import 'glass_edit_item_sheet.dart';
 
 /// Opens the item panel: quantity, three weeks of use, and a field to type the
 /// amount into.
@@ -55,6 +56,15 @@ class _GlassItemSheetState extends ConsumerState<_GlassItemSheet> {
       ..dispose();
     _note.dispose();
     super.dispose();
+  }
+
+  /// Opens the edit sheet above this one and closes this one on the way back,
+  /// so the row behind it cannot keep showing a quantity that was just changed
+  /// or an item that was just removed.
+  Future<void> _edit() async {
+    await showGlassEditItemSheet(context, item: widget.item);
+    if (!mounted) return;
+    Navigator.of(context).pop();
   }
 
   void _onAmountChanged() {
@@ -197,6 +207,25 @@ class _GlassItemSheetState extends ConsumerState<_GlassItemSheet> {
                     ),
                   ),
                   _SignalCapsule(item: item, quantity: quantity),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: _edit,
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .14),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: glass.hairline, width: .5),
+                      ),
+                      child: Icon(
+                        Icons.edit_outlined,
+                        size: 14,
+                        color: glass.textSoft,
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   GestureDetector(
                     onTap: () => Navigator.of(context).pop(),
