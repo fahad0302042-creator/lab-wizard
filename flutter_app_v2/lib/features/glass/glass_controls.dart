@@ -95,7 +95,7 @@ class GlassField extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trailing != null) trailing!,
+              ?trailing,
               if (suffix != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
