@@ -7,8 +7,10 @@ import '../core/motion.dart';
 import '../core/notifications/notification_service.dart';
 import '../core/sound/sound_service.dart';
 import '../core/theme/app_theme.dart';
-import '../core/theme/chalk_theme.dart';
+import '../core/theme/glass_theme.dart';
 import '../core/widgets/chalk/chalk_frame.dart';
+import '../core/widgets/glass/glass.dart';
+import '../features/glass/glass_shell.dart';
 import '../features/auth/presentation/auth_screen.dart';
 import '../features/dashboard/presentation/aurora_home_screen.dart';
 import '../features/inventory/domain/models.dart';
@@ -29,23 +31,17 @@ class LabWizardApp extends ConsumerWidget {
     return MaterialApp(
       title: 'Lab Wizard',
       debugShowCheckedModeBanner: false,
-      // Chalkboard is night-only: a board has no light mode, and both slots are
-      // the same theme so the OS switch can never flash a pale page. The skin and
-      // marker mode come from preferences, and changing either rebuilds the whole
-      // tree from the root — a board is not something you tint after the fact.
+      // Glass is night-only too, for a different reason: the whole point is that
+      // panels are translucent over a wallpaper, and a pale wallpaper makes the
+      // white hairlines disappear. Both slots are the same theme so an OS switch
+      // cannot flash a pale page under a frosted panel.
       //
-      // `ChalkTheme.dark()` installs `LabPalette` alongside `ChalkPalette`, so the
-      // ~106 screens still reading `context.lab` keep working while they are
-      // converted one at a time. That bridge is the only reason this switch is a
-      // commit rather than a rewrite.
-      theme: ChalkTheme.dark(
-        skin: preferences.boardSkin,
-        markerMode: preferences.markerMode,
-      ),
-      darkTheme: ChalkTheme.dark(
-        skin: preferences.boardSkin,
-        markerMode: preferences.markerMode,
-      ),
+      // `GlassTheme.dark()` installs `LabPalette` alongside `GlassPalette`. Every
+      // screen still reading `context.lab` therefore arrives in the glass colour
+      // ramp without being edited — that bridge is why this is a migration and
+      // not a rewrite, and it comes out screen by screen as they are converted.
+      theme: GlassTheme.dark(),
+      darkTheme: GlassTheme.dark(),
       themeMode: ThemeMode.dark,
       builder: (context, child) {
         final media = MediaQuery.of(context);
@@ -55,11 +51,11 @@ class LabWizardApp extends ConsumerWidget {
                 media.disableAnimations || preferences.reduceMotion,
             textScaler: media.textScaler.clamp(maxScaleFactor: 1.6),
           ),
-          // One board behind the whole navigator. Every pushed screen (Settings,
-          // the amount panel, Reports) is a transparent Scaffold, so they share
-          // the same surface, the same dust and the same scuffs — which is what
-          // makes the app read as one room rather than six views.
-          child: ChalkBackdrop(child: child!),
+          // One wallpaper behind the whole navigator. Every pushed screen is a
+          // transparent Scaffold, so a sheet or a dialog blurs the same light
+          // pools that the tab behind it is sitting on. Two different backdrops
+          // would make the blur mean nothing.
+          child: GlassBackdrop(child: child!),
         );
       },
       home: const _Gate(),
@@ -75,7 +71,7 @@ class _Gate extends ConsumerWidget {
     final auth = ref.watch(authProvider);
     if (auth.phase == AuthPhase.setupRequired) return const _BackendMissing();
     if (auth.phase == AuthPhase.signedIn && auth.user != null) {
-      return HomeShell(user: auth.user!);
+      return GlassShell(user: auth.user!);
     }
     return const AuthScreen();
   }

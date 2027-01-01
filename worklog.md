@@ -61,3 +61,26 @@ Stage Summary:
 - Nothing in either client deletes a consumption log except undo (which puts the quantity back and is itself reversible by re-logging) — deletes are now confined to items
 - Data safety over polish: no visual redesign in this pass, only the paths that could lose or double-count a record
 - Not verifiable in this sandbox: no Flutter/Dart SDK, so `flutter analyze` / `flutter test` / `dart format` could not run here — CI (format, analyze --fatal-infos, test, goldens) is the validation path
+
+---
+Task ID: 3
+Agent: main (arena)
+Task: Port the chosen design — glass surfaces over a dark wallpaper — into `flutter_app_v2`, keeping the data layer untouched.
+
+Work Log:
+- Added `core/theme/glass_theme.dart`: a `GlassPalette` theme extension (base, three text tiers, hairline, one blue accent, the three stock signals), a radius scale, a type scale built on the bundled Outfit + JetBrainsMono faces, and `GlassTheme.dark()`
+- `GlassTheme.dark()` installs `LabPalette` alongside `GlassPalette`, remapped to the glass ramp. That is the migration bridge: the ~40 screens still reading `context.lab` (auth, settings, scanner, history, reports, order plan, QR labels) arrive in the right colour without being edited, and can be converted to real panels one at a time
+- Added `core/widgets/glass/glass.dart`: `GlassBackdrop` (four static light pools — static on purpose, a drifting wallpaper would repaint every blurred panel each frame), `GlassPanel` (blur + gradient + hairline + shadow), `GlassPill`, `GlassSegmented`, `showGlassSheet`, and `GlassToast` with an undo action
+- Replaced the Chalkboard shell with `GlassShell`: wallpaper, quiet top bar with a live sync pill (queued / refused / synced), five tabs, floating glass tab bar. `HomeShell` is left in place as the rollback path
+- `glass_today_screen.dart`: three stat tiles, needs-attention rows, refused/pending sync banner wired to `retryStuck()` and `refresh()`, recent activity
+- `glass_stock_screen.dart`: one tab with chemicals on the left and apparatus on the right, search, All/Low/Empty filters, pull-to-refresh
+- `glass_item_row.dart`: swipe both ways. Right uncovers Restock, left uncovers Use, and both drawers show 21-day consumption rather than an action-only strip. The drawer paints over the row because two translucent panels stacked the other way let the row's text show through the buttons
+- `glass_item_sheet.dart`: the amount is typed, never preset — a 42pt field with the keyboard up, quick picks as shortcuts, a live "after this" line, and a refusal when the amount exceeds what is on the shelf. Confirm writes through the existing `applyAction` and offers undo through the existing `undoAction`, so the outbox and journal rules are unchanged
+- `glass_usage.dart`: usage totals and daily buckets, restocks excluded, breakage counted
+- Swapped `app.dart` to `GlassTheme.dark()` and `GlassBackdrop`, and pointed `_Gate` at `GlassShell`
+- Added `test/glass_usage_test.dart`: window arithmetic, restock exclusion, per-item separation, daily bucket placement, both theme extensions present, panel renders, segmented switch reports taps
+
+Stage Summary:
+- The data layer is untouched: same providers, same repository, same outbox, same undo. This is a surface change only
+- Scan, Journal and Report still render the old screens, now in the glass colour ramp — converting them is the next slice, and the app works in between
+- Not verifiable in this sandbox: no Flutter/Dart SDK, so `flutter analyze` / `flutter test` cannot run here. CI (analyze --fatal-infos, test, APK) is the validation path
