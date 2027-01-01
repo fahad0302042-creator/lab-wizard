@@ -151,7 +151,7 @@ class _GlassItemSheetState extends ConsumerState<_GlassItemSheet> {
     final tooMuch = !restocking && amount > quantity;
     final after = restocking
         ? quantity + amount
-        : (quantity - amount).clamp(0, double.infinity);
+        : (quantity - amount).clamp(0.0, double.infinity).toDouble();
     final usage = _dailyUsage();
     final peak = usage.fold<double>(1, (a, b) => b > a ? b : a);
     final quick = item.piecewise

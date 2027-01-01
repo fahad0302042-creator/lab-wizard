@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/providers.dart';
+import '../../core/notifications/notification_service.dart';
 import '../../core/sound/sound_service.dart';
 import '../../core/theme/glass_theme.dart';
 import '../../core/widgets/glass/glass.dart';
