@@ -115,3 +115,9 @@ Stage Summary:
   - Deleted their tests too (aurora screens, shelf swipe, item sheet drag, usage bars, chalk geometry/marks, tab arrival, write-in, jar notch, home metrics, last use, screenshots, chalk legibility). A test for a screen that no longer exists is not coverage, it is a tax
   - Kept: `chalk_theme.dart`, because `AppPreferences.boardSkin` stores a `ChalkBoard` and dropping that is a preferences migration rather than a cleanup. `app_theme.dart` stays for `context.lab`, which the four remaining old screens (auth, session, QR labels, order plan) still read
   - 45 files in lib, down from 76. Every lib file is reachable from `main.dart`: checked by walking imports, not by eye
+- Slice 5a: login, the order plan and the QR sheet move to glass
+  - `glass_auth_screen.dart` replaces the last screen a person sees before the app: same three fields, same three validations, same two phases (form, "check your inbox"). The one change is that a refused sign-in now states the server's reason in a band above the button instead of as a stray line under the password field, where it read as a complaint about the password
+  - `glass_order_plan_screen.dart`: the draft is unchanged in behaviour — it never touches stock, it is not saved, and the sweep over every controller before sharing is kept, because rows scroll off-screen and `validate()` only reaches mounted fields
+  - `glass_qr_labels_screen.dart`: same sheet geometry (forty a page, five across, eight down), same skip when a chemical has no saved code, but it now says why those are skipped instead of only counting them
+  - `glass_controls.dart` grew a password mode and a trailing slot for the eye toggle, so the auth screen uses the same field as every other sheet
+  - `test/glass_auth_test.dart`: an empty form is stopped locally, a short password is refused without a sign-in call, and the sign-up mode adds the name field

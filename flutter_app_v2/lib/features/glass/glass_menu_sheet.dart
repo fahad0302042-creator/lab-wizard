@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/theme/glass_theme.dart';
 import '../../core/widgets/glass/glass.dart';
-import '../reports/presentation/order_plan_screen.dart';
+import 'glass_order_plan_screen.dart';
 import '../session/presentation/session_screen.dart';
-import '../shelf/presentation/qr_labels_screen.dart';
+import 'glass_qr_labels_screen.dart';
 import 'glass_settings_screen.dart';
 
 /// The door.
@@ -86,14 +86,14 @@ class GlassMenuSheet extends ConsumerWidget {
               dim: ordering == 0,
               onTap: () => _open(
                 context,
-                (_) => OrderPlanScreen(items: inventory.needsOrdering),
+                (_) => GlassOrderPlanScreen(items: inventory.needsOrdering),
               ),
             ),
             _MenuRow(
               icon: Icons.print_outlined,
               label: 'Print QR labels',
               detail: 'A4 sheet',
-              onTap: () => _open(context, (_) => const QrLabelScreen()),
+              onTap: () => _open(context, (_) => const GlassQrLabelsScreen()),
             ),
             _MenuRow(
               icon: Icons.settings_outlined,

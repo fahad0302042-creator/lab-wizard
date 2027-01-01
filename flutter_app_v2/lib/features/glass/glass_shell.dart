@@ -8,7 +8,7 @@ import '../../core/notifications/notification_service.dart';
 import '../../core/sound/sound_service.dart';
 import '../../core/theme/glass_theme.dart';
 import '../../core/widgets/glass/glass.dart';
-import '../reports/presentation/order_plan_screen.dart';
+import 'glass_order_plan_screen.dart';
 import 'glass_journal_screen.dart';
 import 'glass_menu_sheet.dart';
 import 'glass_report_screen.dart';
@@ -44,7 +44,7 @@ class _GlassShellState extends ConsumerState<GlassShell>
     final items = ref.read(inventoryProvider).needsOrdering;
     if (items.isEmpty) return;
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => OrderPlanScreen(items: items)),
+      MaterialPageRoute<void>(builder: (_) => GlassOrderPlanScreen(items: items)),
     );
   }
 

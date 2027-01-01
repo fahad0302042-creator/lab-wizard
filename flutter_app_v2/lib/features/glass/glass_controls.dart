@@ -21,6 +21,8 @@ class GlassField extends StatelessWidget {
     this.textCapitalization = TextCapitalization.none,
     this.validator,
     this.onChanged,
+    this.obscure = false,
+    this.trailing,
     super.key,
   });
 
@@ -35,6 +37,8 @@ class GlassField extends StatelessWidget {
   final TextCapitalization textCapitalization;
   final String? Function(String?)? validator;
   final ValueChanged<String>? onChanged;
+  final bool obscure;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +70,7 @@ class GlassField extends StatelessWidget {
                   controller: controller,
                   enabled: enabled,
                   autofocus: autofocus,
+                  obscureText: obscure,
                   keyboardType: keyboardType,
                   maxLines: maxLines,
                   textCapitalization: textCapitalization,
@@ -90,6 +95,7 @@ class GlassField extends StatelessWidget {
                   ),
                 ),
               ),
+              if (trailing != null) trailing!,
               if (suffix != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 6),

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/theme/app_theme.dart';
 import '../core/theme/glass_theme.dart';
 import '../core/widgets/glass/glass.dart';
-import '../features/auth/presentation/auth_screen.dart';
+import '../features/auth/presentation/glass_auth_screen.dart';
 import '../features/glass/glass_shell.dart';
 import 'providers.dart';
 
@@ -59,7 +58,7 @@ class _Gate extends ConsumerWidget {
     if (auth.phase == AuthPhase.signedIn && auth.user != null) {
       return GlassShell(user: auth.user!);
     }
-    return const AuthScreen();
+    return const GlassAuthScreen();
   }
 }
 
@@ -68,31 +67,51 @@ class _BackendMissing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lab = context.lab;
+    final glass = context.glass;
     return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Not connected',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -.6,
-                  color: lab.ink,
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: GlassPanel(
+                radius: GlassRadius.panel,
+                blur: 30,
+                gradient: glass.liftGradient,
+                padding: const EdgeInsets.fromLTRB(22, 26, 22, 26),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.cloud_off_outlined,
+                      size: 27,
+                      color: glass.orange,
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Not connected',
+                      style: GlassType.sheetTitle.copyWith(
+                        color: glass.text,
+                        fontSize: 21,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'This build has no backend settings. Install the APK from '
+                      'the GitHub release, or run with config/local.json.',
+                      textAlign: TextAlign.center,
+                      style: GlassType.body.copyWith(
+                        color: glass.textSoft,
+                        fontSize: 13,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'This build has no backend settings. Install the APK from the '
-                'GitHub release, or run with config/local.json.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, height: 1.5, color: lab.soft),
-              ),
-            ],
+            ),
           ),
         ),
       ),
