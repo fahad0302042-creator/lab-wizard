@@ -84,3 +84,8 @@ Stage Summary:
 - The data layer is untouched: same providers, same repository, same outbox, same undo. This is a surface change only
 - Scan, Journal and Report still render the old screens, now in the glass colour ramp — converting them is the next slice, and the app works in between
 - Not verifiable in this sandbox: no Flutter/Dart SDK, so `flutter analyze` / `flutter test` cannot run here. CI (analyze --fatal-infos, test, APK) is the validation path
+- Slice 2: `glass_journal_screen.dart` and `glass_report_screen.dart` replace the old Journal and Report tabs
+  - Journal groups by day through `glass_day_groups.dart` (a pure helper, so the midnight-sensitive labels are testable), keeps an entry whose item is gone, keeps the verb as a word, and keeps two-tap undo — now wired to the existing `undoAction` with the error surfaced through a glass toast
+  - Report draws from `buildMonthlyReport` and `ReportPdf`, the same pure function the PDF uses, so screen and paper cannot disagree. Month stepper (cannot walk into the future), shelf switch, three summary tiles, the five/six column table with the added column only when something was added, heaviest draws, and an export that pushes the existing `PdfPreview`
+  - Added `test/glass_journal_grouping_test.dart`: day labels, newest-first ordering inside a day, every entry in exactly one group, and a future-dated entry still placed
+- Remaining old surface: Scan. It keeps the camera screen and its `context.lab` colours for now
