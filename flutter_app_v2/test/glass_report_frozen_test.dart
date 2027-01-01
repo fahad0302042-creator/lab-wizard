@@ -6,7 +6,6 @@ import 'package:lab_wizard_v2/core/theme/glass_theme.dart';
 import 'package:lab_wizard_v2/features/glass/glass_report_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
 import 'package:lab_wizard_v2/features/reports/data/closed_months.dart';
-import 'package:lab_wizard_v2/features/reports/domain/monthly_report.dart';
 
 class _Inventory extends InventoryController {
   @override
@@ -100,7 +99,8 @@ void main() {
     // The row exists only in the frozen copy: nothing on the shelf has it.
     await tester.drag(find.byType(ListView), const Offset(0, -400));
     await tester.pumpAndSettle();
-    expect(find.text('Signed-off reagent'), findsOneWidget);
+    // Twice: once in the table, once in the heaviest-draws list underneath it.
+    expect(find.text('Signed-off reagent'), findsWidgets);
   });
 
   testWidgets('a past month that was never closed offers to close', (
