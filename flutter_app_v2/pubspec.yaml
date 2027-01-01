@@ -54,8 +54,9 @@ flutter:
     - assets/images/
 
   fonts:
-    # Aurora Bento faces, bundled OFL TTFs so the app never asks the network for
-    # a font. Outfit is the whole UI; JetBrains Mono is formulas and readouts.
+    # Bundled OFL TTFs so the app never asks the network for a font. Outfit is
+    # the whole UI; JetBrains Mono is formulas and readouts, and it is also the
+    # fallback that gives subscripts and Greek in formulae like C₂H₅OH.
     - family: Outfit
       fonts:
         - asset: assets/fonts/Outfit-Variable.ttf
@@ -73,26 +74,6 @@ flutter:
         - asset: assets/fonts/JetBrainsMono-Variable.ttf
           weight: 500
         - asset: assets/fonts/JetBrainsMono-Variable.ttf
-          weight: 700
-    # Chalkboard. Caveat is the handwriting — headings, annotations, and any
-    # number that is the point of the row. Architects Daughter is the workhorse
-    # UI face. Both are subset to Latin and kept as the OFL originals in
-    # assets/fonts alongside their licences.
-    #
-    # Architects Daughter has no subscripts and no Greek, so chemical formulae
-    # like C₂H₅OH or µg only render because JetBrainsMono is the font fallback
-    # on every chalk text style. That is asserted in test/chalk_theme_test.dart.
-    - family: Caveat
-      fonts:
-        - asset: assets/fonts/Caveat.ttf
-          weight: 400
-        - asset: assets/fonts/Caveat.ttf
-          weight: 700
-    - family: ArchitectsDaughter
-      fonts:
-        - asset: assets/fonts/ArchitectsDaughter.ttf
-          weight: 400
-        - asset: assets/fonts/ArchitectsDaughter.ttf
           weight: 700
 
 flutter_launcher_icons:

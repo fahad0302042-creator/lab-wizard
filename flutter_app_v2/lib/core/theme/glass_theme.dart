@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'app_theme.dart';
-
 /// The glass register.
 ///
 /// Two inks were the old idea; this one is a single dark surface with a quiet
@@ -219,28 +217,6 @@ abstract final class GlassType {
 }
 
 abstract final class GlassTheme {
-  /// The legacy palette, remapped onto glass.
-  ///
-  /// Most of the app still reads `context.lab`. Installing a palette whose
-  /// "bone" is the glass base and whose "ink" is white means those screens stop
-  /// looking like a chalkboard the moment the theme changes, without touching a
-  /// single one of them. They will be converted to real glass panels one at a
-  /// time; until then they are at least the right colour.
-  static const LabPalette _legacy = LabPalette(
-    bone: Color(0xFF0A0C14),
-    card: Color(0xFF141823),
-    ink: Color(0xFFFFFFFF),
-    soft: Color(0xB3FFFFFF),
-    hair: Color(0x33FFFFFF),
-    sage: Color(0xFF30D158),
-    clay: Color(0xFFFF9F0A),
-    berry: Color(0xFFFF453A),
-    violet: Color(0xFF9B8CFF),
-    cyan: Color(0xFF64D2FF),
-    pink: Color(0xFFFF7EB6),
-    amber: Color(0xFFFFD60A),
-  );
-
   static ThemeData dark() {
     final base = ThemeData(
       useMaterial3: true,
@@ -285,7 +261,6 @@ abstract final class GlassTheme {
       ),
       extensions: const <ThemeExtension<dynamic>>[
         GlassPalette.standard,
-        _legacy,
       ],
     );
   }

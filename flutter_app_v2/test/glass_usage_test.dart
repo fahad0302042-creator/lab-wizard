@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lab_wizard_v2/core/theme/app_theme.dart';
 import 'package:lab_wizard_v2/core/theme/glass_theme.dart';
 import 'package:lab_wizard_v2/core/widgets/glass/glass.dart';
 import 'package:lab_wizard_v2/features/glass/glass_usage.dart';
@@ -90,11 +89,13 @@ void main() {
   });
 
   group('glass theme', () {
-    test('installs the glass palette and the legacy bridge', () {
+    test('installs the glass palette, and it is the only one', () {
       final theme = GlassTheme.dark();
       expect(theme.extension<GlassPalette>(), isNotNull);
-      // Screens that still read `context.lab` must not throw during migration.
-      expect(theme.extension<LabPalette>(), isNotNull);
+      // The chalk bridge used to ride along here for the screens that had not
+      // been converted. There are none left, so nothing else may be installed:
+      // a second palette would be a colour ramp nobody has checked.
+      expect(theme.extensions.length, 1);
     });
 
     test('a build context with no theme falls back instead of crashing', () {

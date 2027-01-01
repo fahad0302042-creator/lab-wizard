@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import '../../core/theme/app_theme.dart';
+import '../../core/theme/stock_signal.dart';
 
 /// Everything the jar needs to draw itself, derived from the three numbers we
 /// already store. Kept free of Flutter widgets so it can be unit-tested — which

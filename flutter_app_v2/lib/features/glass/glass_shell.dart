@@ -18,10 +18,8 @@ import 'glass_today_screen.dart';
 
 /// The shell: a wallpaper, a quiet top bar, five tabs and a floating glass bar.
 ///
-/// All five tabs are glass now. The routes reached from them (settings, the
-/// order plan, QR labels, sessions) still render the old screens, which read
-/// `context.lab` and therefore arrive in the glass colour ramp until they are
-/// converted.
+/// Every screen in the app is now one of these: the five tabs, the panels they
+/// open, and the four routes behind the top-bar menu.
 class GlassShell extends ConsumerStatefulWidget {
   const GlassShell({required this.user, super.key});
 

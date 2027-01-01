@@ -125,3 +125,9 @@ Stage Summary:
   - `glass_session_screen.dart` keeps the batch behaviour exactly: both shelves in one list, a filter that starts on All, one save that writes a chemical as a use and a piece of apparatus as a breakage, and a partial failure that leaves only the unsaved rows for a retry
   - **The ±1 buttons are deliberately gone.** "Never log a preset amount" is a standing rule, and a number that arrived by tapping is a number nobody chose. The amount panel is the same glass sheet as everywhere else, so it is typed
   - `test/batch_log_test.dart` was rewritten rather than deleted: it is the one test that proves a single save writes both shelves with the right verbs, through a fake controller and no database. It now drives the glass screen by typing two amounts
+- Slice 5c: chalk is gone
+  - `StockSignal` moved to `core/theme/stock_signal.dart`. It was the one piece of the old theme that was never about colour — the rule deciding whether a reagent gets reordered in time is domain logic that happened to be declared in a palette file
+  - `AppPreferences` loses `boardSkin` and `markerMode`, along with both setters: they configured a surface that no longer exists. Stored keys are left on the device untouched rather than deleted, because a preference that is simply ignored is recoverable and a migration that rewrites storage on a hunch is not
+  - The `LabPalette` bridge came out of `GlassTheme` — the reason it existed (screens still reading `context.lab`) stopped being true in 5b. A test now asserts glass is the *only* palette installed, so a second ramp cannot sneak back in unnoticed
+  - Deleted: `chalk_theme.dart`, `app_theme.dart`, their two test files, and the two chalk fonts with their licences (Caveat, Architects Daughter) from `pubspec.yaml`. Outfit and JetBrains Mono stay; JetBrains Mono is also the fallback that renders the subscripts in C₂H₅OH
+  - 44 files in lib, 22 test files, all reachable from `main.dart`

@@ -21,10 +21,10 @@ class LabWizardApp extends ConsumerWidget {
       // white hairlines disappear. Both slots are the same theme so an OS switch
       // cannot flash a pale page under a frosted panel.
       //
-      // `GlassTheme.dark()` installs `LabPalette` alongside `GlassPalette`. Every
-      // screen still reading `context.lab` therefore arrives in the glass colour
-      // ramp without being edited — that bridge is why this is a migration and
-      // not a rewrite, and it comes out screen by screen as they are converted.
+      // This is the only theme the app has. During the migration the old
+      // `context.lab` palette rode along on every theme so unconverted screens
+      // arrived in the right colour; the last of those is now glass, and the
+      // bridge is gone with them.
       theme: GlassTheme.dark(),
       darkTheme: GlassTheme.dark(),
       themeMode: ThemeMode.dark,
