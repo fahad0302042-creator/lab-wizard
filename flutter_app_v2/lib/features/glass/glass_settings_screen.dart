@@ -39,26 +39,35 @@ class GlassSettingsScreen extends ConsumerWidget {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    _RoundIcon(
-                      icon: Icons.arrow_back,
-                      onTap: () => Navigator.of(context).pop(),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      'Settings',
-                      style: GlassType.pageTitle.copyWith(
-                        color: glass.text,
-                        fontSize: 24,
+                // Outside the list on purpose: scrolling to the export at the
+                // bottom must not carry the only way out of the screen off the
+                // top with it.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+                  child: Row(
+                    children: [
+                      _RoundIcon(
+                        icon: Icons.arrow_back,
+                        onTap: () => Navigator.of(context).pop(),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 12),
+                      Text(
+                        'Settings',
+                        style: GlassType.pageTitle.copyWith(
+                          color: glass.text,
+                          fontSize: 24,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 18),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 2, 14, 40),
+                    children: [
                 _Section(
                   label: 'ACCOUNT',
                   children: [
@@ -308,6 +317,9 @@ class GlassSettingsScreen extends ConsumerWidget {
                           letterSpacing: 1,
                         ),
                       ),
+                    ],
+                  ),
+                ),
                     ],
                   ),
                 ),

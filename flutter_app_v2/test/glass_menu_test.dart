@@ -91,13 +91,19 @@ void main() {
 
     expect(find.text('ACCOUNT'), findsOneWidget);
     expect(find.text('APPEARANCE'), findsOneWidget);
-    expect(find.text('ALERTS'), findsOneWidget);
-    expect(find.text('SYNC'), findsOneWidget);
-    expect(find.text('EXPORT'), findsOneWidget);
     expect(find.text('Reduce motion'), findsOneWidget);
     // The chalk board picker is gone: there is no board to pick on glass.
     expect(find.text('Marker instead of chalk'), findsNothing);
 
+    // Sync and export are further down the list than a test viewport reaches.
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.pumpAndSettle();
+    expect(find.text('ALERTS'), findsOneWidget);
+    expect(find.text('SYNC'), findsOneWidget);
+    expect(find.text('EXPORT'), findsOneWidget);
+    expect(find.text('Share inventory CSV'), findsOneWidget);
+
+    // The way back does not scroll away with the list.
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
     expect(find.text('open menu'), findsOneWidget);
@@ -124,6 +130,8 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
 
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.pumpAndSettle();
     expect(find.textContaining('have been refused'), findsOneWidget);
     expect(find.text('Retry refused changes'), findsOneWidget);
   });
