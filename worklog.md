@@ -89,3 +89,9 @@ Stage Summary:
   - Report draws from `buildMonthlyReport` and `ReportPdf`, the same pure function the PDF uses, so screen and paper cannot disagree. Month stepper (cannot walk into the future), shelf switch, three summary tiles, the five/six column table with the added column only when something was added, heaviest draws, and an export that pushes the existing `PdfPreview`
   - Added `test/glass_journal_grouping_test.dart`: day labels, newest-first ordering inside a day, every entry in exactly one group, and a future-dated entry still placed
 - Remaining old surface: Scan. It keeps the camera screen and its `context.lab` colours for now
+- Slice 3: `glass_scan_screen.dart` replaces the last old tab
+  - The scanning rules are unchanged on purpose: same controller settings, same detection latch, camera stopped while the item panel is open and restarted in a `finally` even if that throws, torch preserved
+  - The label → item rule was lifted out into `glass_scan_match.dart` so it could be tested: apparatus labels carry the row id, chemical labels carry the QR code (prefixed or bare), and anything unmatched returns null rather than a guess. Crossing the two id spaces is a test, because opening the wrong bottle from a correct scan is worse than not opening one
+  - New surface: finder with glass corners, a sweep line that only runs when the tab is visible (a background tab must not repaint a camera), torch as a glass circle, and the hand-search fallback underneath
+  - Added `test/glass_scan_match_test.dart`: both prefixes, bare codes, wrong id space, missing rows, empty shelf, empty read
+- All five tabs are glass. What remains on the old surface are the routes reached from them (settings, order plan, QR labels, sessions), which still arrive in the glass colour ramp via the `LabPalette` bridge

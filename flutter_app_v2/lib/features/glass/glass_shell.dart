@@ -8,18 +8,18 @@ import '../../core/notifications/notification_service.dart';
 import '../../core/sound/sound_service.dart';
 import '../../core/theme/glass_theme.dart';
 import '../../core/widgets/glass/glass.dart';
-import '../scanner/presentation/scanner_screen.dart';
 import 'glass_journal_screen.dart';
 import 'glass_report_screen.dart';
+import 'glass_scan_screen.dart';
 import 'glass_stock_screen.dart';
 import 'glass_today_screen.dart';
 
 /// The shell: a wallpaper, a quiet top bar, five tabs and a floating glass bar.
 ///
-/// Scan is still the old screen. It reads `context.lab`, which the glass theme
-/// remaps, so it arrives in the right colour and gets converted later — one
-/// screen at a time, with the app working in between, which is the only way this
-/// migration stays shippable.
+/// All five tabs are glass now. The routes reached from them (settings, the
+/// order plan, QR labels, sessions) still render the old screens, which read
+/// `context.lab` and therefore arrive in the glass colour ramp until they are
+/// converted.
 class GlassShell extends ConsumerStatefulWidget {
   const GlassShell({required this.user, super.key});
 
@@ -73,7 +73,7 @@ class _GlassShellState extends ConsumerState<GlassShell>
     final pages = <Widget>[
       const GlassTodayScreen(),
       const GlassStockScreen(),
-      ScannerScreen(active: _index == 2),
+      GlassScanScreen(active: _index == 2),
       const GlassJournalScreen(),
       const GlassReportScreen(),
     ];
