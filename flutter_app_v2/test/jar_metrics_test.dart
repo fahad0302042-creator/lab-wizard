@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lab_wizard_v2/core/theme/app_theme.dart';
+import 'package:lab_wizard_v2/core/theme/stock_signal.dart';
 import 'package:lab_wizard_v2/core/widgets/jar_metrics.dart';
 
 void main() {
