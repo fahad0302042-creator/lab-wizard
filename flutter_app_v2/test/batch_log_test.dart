@@ -119,8 +119,9 @@ void main() {
   ) async {
     final shelf = await _open(tester);
 
-    await _count(tester, '25');
+    // Rows are alphabetical: Beaker first, then Hydrochloric acid.
     await _count(tester, '1');
+    await _count(tester, '25');
 
     expect(find.text('Save 2 items'), findsOneWidget);
     await tester.tap(find.text('Save 2 items'));

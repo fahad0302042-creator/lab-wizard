@@ -72,11 +72,16 @@ void main() {
     expect(find.byIcon(Icons.remove_circle_outline), findsNothing);
     expect(find.text('Nothing counted yet'), findsWidgets);
 
+    // Rows are alphabetical, so the first one is the beaker.
     await tester.tap(find.text('Enter').first);
     await tester.pumpAndSettle();
 
-    // The amount panel asks for a typed number and shows what is on the shelf.
-    expect(find.text('AMOUNT USED'), findsOneWidget);
+    // The amount panel asks for a typed number, names the item, and says what
+    // is on the shelf. Breaking glassware is not the same verb as using a
+    // reagent, and the field says so.
+    expect(find.text('Beaker 250 mL'), findsWidgets);
+    expect(find.text('NUMBER BROKEN'), findsOneWidget);
+    expect(find.textContaining('pcs on shelf now'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField), '25');
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
