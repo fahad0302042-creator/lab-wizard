@@ -18,7 +18,7 @@ import 'glass_settings_screen.dart';
 Future<void> showGlassMenu(BuildContext context) {
   HapticFeedback.selectionClick();
   return showGlassSheet<void>(
-    context: context,
+    context,
     child: const GlassMenuSheet(),
   );
 }
