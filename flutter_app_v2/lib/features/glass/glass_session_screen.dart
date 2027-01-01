@@ -64,107 +64,10 @@ class _GlassSessionScreenState extends ConsumerState<GlassSessionScreen> {
   }
 
   Future<void> _enterAmount(ItemView item) async {
-    final input = TextEditingController(
-      text: _amounts[item.id] == null ? '' : formatQuantity(_amounts[item.id]!),
-    );
-    final form = GlobalKey<FormState>();
     final result = await showGlassSheet<double>(
       context,
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 10,
-          right: 10,
-          bottom: MediaQuery.viewInsetsOf(context).bottom + 10,
-        ),
-        child: GlassPanel(
-          radius: 32,
-          blur: 34,
-          gradient: context.glass.liftGradient,
-          padding: const EdgeInsets.fromLTRB(18, 9, 18, 18),
-          child: Form(
-            key: form,
-            child: SingleChildScrollView(
-              child: Builder(
-                builder: (context) {
-                  final glass = context.glass;
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 38,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .34),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        item.name,
-                        style: GlassType.sheetTitle.copyWith(
-                          color: glass.text,
-                          fontSize: 20,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${formatQuantity(item.quantity)} ${item.unit} on '
-                        'shelf now. Enter 0 to leave it out of the session.',
-                        style: GlassType.caption.copyWith(
-                          color: glass.textSoft,
-                          fontSize: 11.5,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      GlassField(
-                        controller: input,
-                        label: item.isChemical
-                            ? 'Amount used'
-                            : 'Number broken',
-                        suffix: item.unit,
-                        autofocus: true,
-                        keyboardType: TextInputType.numberWithOptions(
-                          decimal: item.isChemical,
-                        ),
-                        validator: (text) {
-                          final value = double.tryParse(
-                            (text ?? '').trim().replaceAll(',', '.'),
-                          );
-                          if (value == null || !value.isFinite || value < 0) {
-                            return 'Enter a valid amount of 0 or more';
-                          }
-                          if (item.piecewise &&
-                              value != value.roundToDouble()) {
-                            return 'Enter a whole number';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      GlassActionButton(
-                        label: 'Done',
-                        onTap: () {
-                          if (form.currentState?.validate() != true) return;
-                          Navigator.pop(
-                            context,
-                            double.parse(input.text.trim().replaceAll(',', '.')),
-                          );
-                        },
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
+      child: _AmountSheet(item: item, initial: _amounts[item.id]),
     );
-    input.dispose();
     if (result == null || !mounted) return;
     setState(() {
       if (result == 0) {
@@ -575,3 +478,122 @@ class _SessionRow extends StatelessWidget {
     );
   }
 }
+
+/// The amount panel for one item.
+///
+/// A widget rather than a builder so that the text controller belongs to the
+/// sheet: disposing it in the caller left the field building against a disposed
+/// controller for the length of the closing animation.
+class _AmountSheet extends StatefulWidget {
+  const _AmountSheet({required this.item, required this.initial});
+
+  final ItemView item;
+  final double? initial;
+
+  @override
+  State<_AmountSheet> createState() => _AmountSheetState();
+}
+
+class _AmountSheetState extends State<_AmountSheet> {
+  late final _input = TextEditingController(
+    text: widget.initial == null ? '' : formatQuantity(widget.initial!),
+  );
+  final _form = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    if (_form.currentState?.validate() != true) return;
+    Navigator.pop(
+      context,
+      double.parse(_input.text.trim().replaceAll(',', '.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final glass = context.glass;
+    final item = widget.item;
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 10,
+        right: 10,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 10,
+      ),
+      child: GlassPanel(
+        radius: 32,
+        blur: 34,
+        gradient: glass.liftGradient,
+        padding: const EdgeInsets.fromLTRB(18, 9, 18, 18),
+        child: Form(
+          key: _form,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .34),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  item.name,
+                  style: GlassType.sheetTitle.copyWith(
+                    color: glass.text,
+                    fontSize: 20,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${formatQuantity(item.quantity)} ${item.unit} on shelf now. '
+                  'Enter 0 to leave it out of the session.',
+                  style: GlassType.caption.copyWith(
+                    color: glass.textSoft,
+                    fontSize: 11.5,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                GlassField(
+                  controller: _input,
+                  label: item.isChemical ? 'Amount used' : 'Number broken',
+                  suffix: item.unit,
+                  autofocus: true,
+                  keyboardType: TextInputType.numberWithOptions(
+                    decimal: item.isChemical,
+                  ),
+                  validator: (text) {
+                    final value = double.tryParse(
+                      (text ?? '').trim().replaceAll(',', '.'),
+                    );
+                    if (value == null || !value.isFinite || value < 0) {
+                      return 'Enter a valid amount of 0 or more';
+                    }
+                    if (item.piecewise && value != value.roundToDouble()) {
+                      return 'Enter a whole number';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                GlassActionButton(label: 'Done', onTap: _done),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
