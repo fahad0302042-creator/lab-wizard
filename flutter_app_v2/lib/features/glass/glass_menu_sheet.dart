@@ -6,7 +6,7 @@ import '../../app/providers.dart';
 import '../../core/theme/glass_theme.dart';
 import '../../core/widgets/glass/glass.dart';
 import 'glass_order_plan_screen.dart';
-import '../session/presentation/session_screen.dart';
+import 'glass_session_screen.dart';
 import 'glass_qr_labels_screen.dart';
 import 'glass_settings_screen.dart';
 
@@ -75,7 +75,7 @@ class GlassMenuSheet extends ConsumerWidget {
               icon: Icons.timer_outlined,
               label: 'Log a session',
               detail: 'many items, one save',
-              onTap: () => _open(context, (_) => const SessionScreen()),
+              onTap: () => _open(context, (_) => const GlassSessionScreen()),
             ),
             _MenuRow(
               icon: Icons.shopping_cart_outlined,

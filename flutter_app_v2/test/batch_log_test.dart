@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lab_wizard_v2/app/providers.dart';
-import 'package:lab_wizard_v2/core/theme/app_theme.dart';
+import 'package:lab_wizard_v2/core/theme/glass_theme.dart';
+import 'package:lab_wizard_v2/features/glass/glass_session_screen.dart';
 import 'package:lab_wizard_v2/features/inventory/domain/models.dart';
-import 'package:lab_wizard_v2/features/session/presentation/session_screen.dart';
 
 /// A batch is a real lab's shape: reagents and glassware in the same session,
 /// written down once. These tests hold the two ways that breaks — the second
@@ -65,29 +65,42 @@ class _Shelf extends InventoryController {
   }
 }
 
-Widget _host(_Shelf shelf) => ProviderScope(
-  overrides: [inventoryProvider.overrideWith(() => shelf)],
-  child: MaterialApp(
-    theme: LabTheme.light(),
-    home: Builder(
-      builder: (context) => Scaffold(
-        body: Center(
-          child: TextButton(
-            onPressed: () => openSession(context),
-            child: const Text('open'),
-          ),
-        ),
-      ),
-    ),
-  ),
-);
+class _Prefs extends PreferencesController {
+  @override
+  AppPreferences build() => const AppPreferences();
+}
+
+class _Auth extends AuthController {
+  @override
+  AuthState build() => const AuthState(phase: AuthPhase.signedIn);
+}
 
 Future<_Shelf> _open(WidgetTester tester) async {
   final shelf = _Shelf();
-  await tester.pumpWidget(_host(shelf));
-  await tester.tap(find.text('open'));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        inventoryProvider.overrideWith(() => shelf),
+        preferencesProvider.overrideWith(_Prefs.new),
+        authProvider.overrideWith(_Auth.new),
+      ],
+      child: MaterialApp(
+        theme: GlassTheme.dark(),
+        home: const GlassSessionScreen(),
+      ),
+    ),
+  );
   await tester.pumpAndSettle();
   return shelf;
+}
+
+/// Types an amount into the row whose button currently reads "Enter".
+Future<void> _count(WidgetTester tester, String amount) async {
+  await tester.tap(find.text('Enter').first);
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextFormField), amount);
+  await tester.tap(find.text('Done'));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -96,30 +109,36 @@ void main() {
 
     expect(find.text('Hydrochloric acid'), findsOneWidget);
     expect(find.text('Beaker'), findsOneWidget);
-    // The tabs are a filter now, and they start on All.
-    expect(find.text('ALL'), findsOneWidget);
+    // The shelves are a filter now, and it starts on All.
+    expect(find.text('All'), findsOneWidget);
+    expect(find.text('Nothing counted yet'), findsWidgets);
   });
 
-  testWidgets('one save writes a chemical and a piece of apparatus together',
-      (tester) async {
+  testWidgets('one save writes a chemical and a piece of apparatus together', (
+    tester,
+  ) async {
     final shelf = await _open(tester);
 
-    await tester.tap(find.byTooltip('Add one mL to Hydrochloric acid'));
-    await tester.pump();
-    await tester.tap(find.byTooltip('Add one pcs to Beaker'));
-    await tester.pump();
+    await _count(tester, '25');
+    await _count(tester, '1');
 
     expect(find.text('Save 2 items'), findsOneWidget);
     await tester.tap(find.text('Save 2 items'));
     await tester.pumpAndSettle();
 
     expect(shelf.writes.length, 2);
-    expect(shelf.writes.where((write) => write.contains('hcl consume')),
-        hasLength(1));
+    expect(
+      shelf.writes.where((write) => write.contains('hcl consume 25.0')),
+      hasLength(1),
+    );
     // Glassware is broken, not consumed — the same distinction the copilot
     // makes sentence by sentence.
-    expect(shelf.writes.where((write) => write.contains('beaker breakage')),
-        hasLength(1));
+    expect(
+      shelf.writes.where((write) => write.contains('beaker breakage 1.0')),
+      hasLength(1),
+    );
+
+    await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('Logged 2 items'), findsOneWidget);
   });
 }

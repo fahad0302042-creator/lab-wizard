@@ -121,3 +121,7 @@ Stage Summary:
   - `glass_qr_labels_screen.dart`: same sheet geometry (forty a page, five across, eight down), same skip when a chemical has no saved code, but it now says why those are skipped instead of only counting them
   - `glass_controls.dart` grew a password mode and a trailing slot for the eye toggle, so the auth screen uses the same field as every other sheet
   - `test/glass_auth_test.dart`: an empty form is stopped locally, a short password is refused without a sign-in call, and the sign-up mode adds the name field
+- Slice 5b: session logging, and the last `context.lab` screen is gone
+  - `glass_session_screen.dart` keeps the batch behaviour exactly: both shelves in one list, a filter that starts on All, one save that writes a chemical as a use and a piece of apparatus as a breakage, and a partial failure that leaves only the unsaved rows for a retry
+  - **The ±1 buttons are deliberately gone.** "Never log a preset amount" is a standing rule, and a number that arrived by tapping is a number nobody chose. The amount panel is the same glass sheet as everywhere else, so it is typed
+  - `test/batch_log_test.dart` was rewritten rather than deleted: it is the one test that proves a single save writes both shelves with the right verbs, through a fake controller and no database. It now drives the glass screen by typing two amounts
